@@ -28,7 +28,6 @@ class HttpExchange(BaseHTTPRequestHandler):
 
     serve_token: str = ""
     read_token: str = ""
-    dispatch_on: bool = False
     # Bounds every blocking socket read (request line, headers, body) so a
     # client that opens a connection and never finishes sending cannot pin a
     # handler thread forever.

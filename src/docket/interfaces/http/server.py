@@ -27,6 +27,7 @@ from pathlib import Path
 from docket import bootstrap as _bootstrap
 from docket.governance import approval
 from docket.hops.application import sweep as _sweep
+from docket.interfaces.http import startup as _startup
 from docket.interfaces.http import sweeps as _sweeps
 from docket.interfaces.http.auth import authorize
 from docket.interfaces.http.exchange import HttpExchange
@@ -64,8 +65,9 @@ DEFAULT_INTERVAL = _bootstrap.DEFAULT_INTERVAL
 WAIT_WAKE_FLOOR_S = 0.25
 
 
-def render_health(dispatch_on: bool = False) -> str:
-    """Render the /health body: status, API version and the dispatch block."""
+def render_health() -> str:
+    """Render the /health body: status, API version and the dispatch block (``on`` is always true:
+    every service dispatches)."""
     with _SWEEP_LOCK:
         inflight = sorted(_sweeps.sweep_inflight)
     body = {
@@ -73,7 +75,7 @@ def render_health(dispatch_on: bool = False) -> str:
         "apiVersion": SERVE_API_VERSION,
         "features": list(FEATURES),
         "dispatch": {
-            "on": dispatch_on,
+            "on": True,
             "inflight": inflight,
             "stopping": sweep_stop.is_set(),
             "workers": current_home().dispatch_sweep_workers,
@@ -173,7 +175,7 @@ def _abandon_sweeps(wait_s: float = SWEEP_ABANDON_WAIT_S) -> bool:
     return _drain_sweeps(timeout=wait_s)
 
 
-def _run_sweeps(dispatch: bool = False) -> None:
+def _run_sweeps() -> None:
     """Run the periodic sweeps once, each best-effort and independently guarded so one failure
     never aborts the others or the server.
 
@@ -191,12 +193,12 @@ def _run_sweeps(dispatch: bool = False) -> None:
     regardless of age, matching the trace sweep's own liveness rule. After the notification
     flush it removes the A2A push channel of every finished task.
 
-    When *dispatch* is set (opt-in, real budget-gated agent turns, never part of the read-only
-    monitor), also refreshes the limits each registered provider's ``/models`` publishes (once a
-    day per provider; ``models.catalog.refresh_observed_models_due``) and drains every dispatchable pod's queue (one run record per pod, source
-    ``"sweep"``) and checks due schedules. Each pod is swept on a pool worker (at most
-    ``DISPATCH_SWEEP_WORKERS`` at once) and a pod whose previous sweep is still running is
-    skipped, so this returns without waiting for the turns; ``_drain_sweeps`` waits."""
+    It also refreshes the limits each registered provider's ``/models`` publishes (once a day per
+    provider; ``models.catalog.refresh_observed_models_due``), drains every dispatchable pod's
+    queue (real budget-gated agent turns, one run record per pod, source ``"sweep"``) and checks
+    due schedules. Each pod is swept on a pool worker (at most ``DISPATCH_SWEEP_WORKERS`` at once)
+    and a pod whose previous sweep is still running is skipped, so this returns without waiting
+    for the turns; ``_drain_sweeps`` waits."""
 
     with contextlib.suppress(Exception):
         trace.sweep_all()
@@ -212,20 +214,19 @@ def _run_sweeps(dispatch: bool = False) -> None:
         prune_settled_escalations()
     with contextlib.suppress(Exception):
         conversations.prune_closed_durable()
-    if dispatch:
-        with contextlib.suppress(Exception):
-            _provider_lifecycle.refresh_observed_models_due()
-        try:
-            pods_to_dispatch = _queue.dispatchable_pods()
-        except Exception as exc:
-            serve_log(f"[serve] sweep: could not list dispatchable pods: {exc}")
-            pods_to_dispatch = []
-        for project in pods_to_dispatch:
-            _submit_pod_sweep(project, rerun=True)
-        try:
-            check_schedules(_clock.epoch())
-        except Exception as exc:
-            serve_log(f"[serve] sweep: schedule check failed: {exc}")
+    with contextlib.suppress(Exception):
+        _provider_lifecycle.refresh_observed_models_due()
+    try:
+        pods_to_dispatch = _queue.dispatchable_pods()
+    except Exception as exc:
+        serve_log(f"[serve] sweep: could not list dispatchable pods: {exc}")
+        pods_to_dispatch = []
+    for project in pods_to_dispatch:
+        _submit_pod_sweep(project, rerun=True)
+    try:
+        check_schedules(_clock.epoch())
+    except Exception as exc:
+        serve_log(f"[serve] sweep: schedule check failed: {exc}")
 
     # Chosen before the flush so the flush still delivers a finished task's closing event.
     finished: list[str] = []
@@ -247,13 +248,11 @@ def _report_notify_flush(report: FlushReport) -> None:
         serve_log(f"[serve] sweep: notify flush: {report.failed} delivery(ies) failed")
 
 
-def _wait_pass(dispatch: bool) -> None:
-    """End the ``wait`` steps whose time has come and, when dispatching, sweep every pod so the
-    tasks they woke (and the probes that fell due) run now rather than at the next full pass."""
+def _wait_pass() -> None:
+    """End the ``wait`` steps whose time has come and sweep every pod, so the tasks they woke (and
+    the probes that fell due) run now rather than at the next full pass."""
     with contextlib.suppress(Exception):
         _escalation_sweep.sweep_waits()
-    if not dispatch:
-        return
     try:
         pods = _queue.dispatchable_pods()
     except Exception as exc:
@@ -263,11 +262,10 @@ def _wait_pass(dispatch: bool) -> None:
         _submit_pod_sweep(project, rerun=True)
 
 
-def _seconds_to_wait_event(dispatch: bool) -> float | None:
-    """Seconds until the soonest ``wait`` deadline this loop can act on (a probe counts only when
-    dispatching, because only a dispatching sweep runs one); ``None`` when none is parked."""
+def _seconds_to_wait_event() -> float | None:
+    """Seconds until the soonest ``wait`` deadline or probe, ``None`` when none is parked."""
     try:
-        moment = _escalation_sweep.next_wait_event(probes=dispatch)
+        moment = _escalation_sweep.next_wait_event()
     except Exception:
         return None
     if moment is None:
@@ -275,21 +273,21 @@ def _seconds_to_wait_event(dispatch: bool) -> float | None:
     return max(WAIT_WAKE_FLOOR_S, moment.timestamp() - _clock.epoch())
 
 
-def _sweep_loop(interval: float, stop: threading.Event, dispatch: bool = False) -> None:
+def _sweep_loop(interval: float, stop: threading.Event) -> None:
     """Run _run_sweeps every *interval* seconds until *stop* is set, then wait for in-flight
     sweeps. Between full passes it also wakes at the soonest ``wait`` deadline and runs only the
     wait pass, so a ``wait`` ends when its time comes, not up to *interval* later."""
     next_full = _clock.monotonic() + interval
     while True:
         delay = next_full - _clock.monotonic()
-        ahead = _seconds_to_wait_event(dispatch)
+        ahead = _seconds_to_wait_event()
         wait_only = ahead is not None and ahead < delay
         if stop.wait(ahead if wait_only and ahead is not None else max(0.0, delay)):
             break
         if wait_only:
-            _wait_pass(dispatch)
+            _wait_pass()
         else:
-            _run_sweeps(dispatch)
+            _run_sweeps()
             next_full = _clock.monotonic() + interval
     _drain_sweeps()
 
@@ -303,7 +301,7 @@ class _DocketHandler(HttpExchange):
         return _submit_pod_sweep(project)
 
     def _render_health(self) -> str:
-        return render_health(self.dispatch_on)
+        return render_health()
 
     def _route(self, method: str) -> bool:
         """Run the table row for *method* and this path; False when no row matches."""
@@ -365,7 +363,6 @@ def run_serve(
     *,
     bind: str = "127.0.0.1",
     interval: int = DEFAULT_INTERVAL,
-    dispatch: bool = False,
     telegram: bool = False,
     token_file: str | None = None,
     before_exit: Callable[[], None] | None = None,
@@ -384,7 +381,6 @@ def run_serve(
             port=port,
             bind=bind,
             interval=interval,
-            dispatch=dispatch,
             telegram=telegram,
             token_file=token_file,
             reuse_token=_reusable_token(token_file),
@@ -397,7 +393,6 @@ def run_serve(
     class _BoundHandler(_DocketHandler):
         serve_token = plan.token
         read_token = plan.read_token
-        dispatch_on = plan.dispatch
 
     global sweep_stop
     stop = sweep_stop = threading.Event()
@@ -410,8 +405,11 @@ def run_serve(
 
     controller = _StopController(stop, _shutdown_server, _abandon_sweeps)
     previous = controller.install()
-    _run_sweeps(dispatch)
-    sweeper = _threads.start_thread(_sweep_loop, (interval, stop, dispatch))
+    will_run = _startup.will_run()
+    if will_run:
+        serve_log(f"[serve] {will_run}")
+    _run_sweeps()
+    sweeper = _threads.start_thread(_sweep_loop, (interval, stop))
 
     if telegram:
         _threads.start_thread(telegram_poll_loop, (stop,))
@@ -421,19 +419,17 @@ def run_serve(
     server_ready.set()
     if on_listening is not None:
         on_listening(actual_port)
-    disp = "  dispatch=on" if dispatch else ""
     tg = "  telegram=on" if telegram else ""
-    print(f"docket start  port={actual_port}  refresh={interval}s{disp}{tg}  (Ctrl-C to stop)")
+    print(f"docket start  port={actual_port}  refresh={interval}s{tg}  (Ctrl-C to stop)")
     print(f"Endpoints at http://localhost:{actual_port}/")
     for route in ROUTES:
         print(f"  {route.method:<5} {route.shown}")
     loopback = bind in ("127.0.0.1", "localhost", "::1")
     bind_note = "loopback-only" if loopback else "WARNING: not loopback — reachable off this host"
     print(f"Bind: {bind}  ({bind_note})")
-    if dispatch:
-        unreached = plan.channels.unreached_warning()
-        if unreached:
-            print(f"WARNING: {unreached}")
+    unreached = plan.channels.unreached_warning()
+    if unreached:
+        print(f"WARNING: {unreached}")
     if token_file:
         token_path = Path(token_file)
         _write_token_file(token_path, plan.token)

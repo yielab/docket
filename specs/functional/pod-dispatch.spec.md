@@ -1,7 +1,7 @@
 # Pod Dispatch Pipeline Specification
 
-**Version**: 12.13.0
-**Status**: Implemented and live. `docket run` and the `docket start --dispatch` sweep claim a pod's
+**Version**: 12.14.0
+**Status**: Implemented and live. `docket run` and the `docket start` sweep claim a pod's
 queued tasks and drive each through its pipeline, one real agent turn per hop, with locked claims,
 crash resume, gates, parked approvals and questions, task worktrees and per-hop evidence.
 **Last Updated**: 2026-11-11
@@ -9,7 +9,7 @@ crash resume, gates, parked approvals and questions, task worktrees and per-hop 
 ## Purpose
 
 This specification defines the pod dispatch pipeline's state machine: how `docket run` (and the
-opt-in `docket start --dispatch` sweep) claims queued tasks and drives them through a pod's roles
+`docket start` sweep) claims queued tasks and drives them through a pod's roles
 hop by hop, how a task survives a crash mid-run, how it retries, blocks, waits for a human decision
 or answer, and resumes, which gates can stop advancement at each hop, and what a caller can observe
 afterwards (task status, per-hop record, trace events). The pipeline a task runs is a
@@ -233,7 +233,7 @@ log naming the project, the task and the channel. `source` stays the origin clas
    runs.
 4b. `dispatch_pod(stop=)` **MUST** evaluate `stop()` before each claim and return once it is true,
    leaving unclaimed tasks `pending`; a task already claimed runs to its terminal or waiting state
-   (the stop is never checked inside a task). The `docket start --dispatch` sweep passes the
+   (the stop is never checked inside a task). The `docket start` sweep passes the
    server's stop event and `resume=True`; `reclaim_stale_running` on a queue with no stale claim
    **MUST NOT** write the queue, trace or audit.
 5. Resuming correctly requires more than "which roles already ran", because a step can
@@ -774,7 +774,7 @@ wired agent's conversation current with the task it is working.
    (`find_schedule_problems`) and report every entry that `is_schedule_due` would silently treat as
    never-due, or an unreadable or malformed file itself -- naming the file, the project key, and the
    reason. It never edits the file.
-4. The `docket start --dispatch` sweep **MUST** print one line naming the project and reason
+4. The `docket start` sweep **MUST** print one line naming the project and reason
    (`[serve] sweep: schedule '<project>' skipped — <reason>`) for each schedule entry
    `describe_spec_error` rejects, once per sweep pass, instead of falling through to
    `is_schedule_due`'s silent skip. This is diagnostic output only -- the schedule is not fired, and
@@ -826,11 +826,16 @@ dispatches the queue that already exists and is unchanged.
    so a restart does not fire a slot again, and a crash between the enqueue and the update fires
    it again as the same key, hence once. A slot older than the saved one is never fired.
 7. `fire_due(now=None)` in `tasks/application/routines.py` **MUST** do the above for every
-   dispatchable pod and return the task ids it created. The `docket start --dispatch` sweep calls
+   dispatchable pod and return the task ids it created. The `docket start` sweep calls
    it once per pass, in `check_schedules`, before it checks schedules; a failure is reported on
-   the sweep's own line and never stops the sweep. `docket run` and a service without `--dispatch`
-   **MUST NOT** fire routines: firing needs the service, and precision is the sweep interval.
-8. `docket pod routine list [--json]` **MUST** print, per routine in the pod's scopes, its name,
+   the sweep's own line and never stops the sweep. `docket run` **MUST NOT** fire routines:
+   firing needs the service, and precision is the sweep interval.
+8. `is_due(pod, routine, moment)` in `tasks/application/routines.py` **MUST** say whether a slot
+   of the routine is due at *moment* by the same window `fire_due` uses, and **MUST** record
+   nothing (not even the first sighting): `docket start` and the foreground service use it to
+   count the due routines they name in the line printed before the service runs (`cli-interface.spec.md`
+   "What a service runs").
+9. `docket pod routine list [--json]` **MUST** print, per routine in the pod's scopes, its name,
    schedule, tz, next slot, last fired slot and whether it is enabled, and read nothing it could
    change (cli-interface.spec.md "docket pod").
 
@@ -861,7 +866,7 @@ dispatches the queue that already exists and is unchanged.
 
 ### Parked approvals (`approvalMode: "park"`, ADR 0016)
 
-1. The `docket start --dispatch` sweep runs each pod on its own worker (see "Sweep workers"); a hop
+1. The `docket start` sweep runs each pod on its own worker (see "Sweep workers"); a hop
    waiting on an `ask` under `"wait"` would hold that worker for up to `TOOL_APPROVAL_TIMEOUT`.
    `"park"` defers the call to a human instead, without losing it the way `"refuse"` does.
 2. **Caller-scoped default.** An *unset* pod `approvalMode` (no key at all in the Lead's stored
@@ -1030,14 +1035,13 @@ dispatches the queue that already exists and is unchanged.
 3. **The tick.** `sweep_waits(now, pod=None, probe=None)` (`tasks/application/escalation_sweep.py`)
    visits every `pending` `wait` escalation whose task is `waiting_input` on it (a record whose pause
    already ended is settled `expired` with no side effect). `sweep_escalations` calls it with no
-   probe, so a due timer wakes on every periodic sweep of `docket start`, dispatching or not; a probe
+   probe, so a due timer wakes on every periodic sweep of `docket start`; a probe
    is a command, so it runs only in a sweep that dispatches: `dispatch_pod` calls it, with the probe
-   and its own pod, before it claims anything (`docket run`, the `docket start --dispatch` sweep,
+   and its own pod, before it claims anything (`docket run`, the `docket start` sweep,
    `POST /dispatch/<pod>`). The periodic interval (`docket start --interval`, default 30 s) is not
-   the precision of a wait: the sweep loop also wakes at the soonest `dueAt` (and, when it
-   dispatches, the soonest `nextProbeAt`) and runs a wait pass, never sooner than 0.25 s after the
-   last, that calls `sweep_waits` with no probe and, when dispatching, sweeps every pod so the task
-   it woke is claimed in that pass. A sweep request for a pod whose sweep is still running makes
+   the precision of a wait: the sweep loop also wakes at the soonest `dueAt` or `nextProbeAt` and
+   runs a wait pass, never sooner than 0.25 s after the last, that calls `sweep_waits` with no probe
+   and sweeps every pod so the task it woke is claimed in that pass. A sweep request for a pod whose sweep is still running makes
    that sweep run once more when it ends, so a task woken meanwhile is not left to the next pass; a
    manual `POST /dispatch/<pod>` that meets a running sweep is still refused and queues nothing. A
    pod with a probe due counts as having work for a dispatching sweep (`has_claimable_work`), so the
@@ -2422,7 +2426,7 @@ hop records. It scores nothing and carries no dollar figure.
 
 ### Sweep workers
 
-1. The `docket start --dispatch` sweep **MUST** sweep each dispatchable pod on a pool worker (one run
+1. The `docket start` sweep **MUST** sweep each dispatchable pod on a pool worker (one run
    record, source `"sweep"`, then `dispatch_pod` with `resume=True`) and return without waiting for
    the turns, so a pod blocked in a hop never delays another pod's task. At most
    `DISPATCH_SWEEP_WORKERS` (env-overridable, default 4; 1 is serial) sweeps run at once. The same
@@ -2510,7 +2514,7 @@ hop records. It scores nothing and carries no dollar figure.
 
 This spec defines behaviour only; the CLI surface that triggers it (`docket task retry <task-id>`,
 `docket run [--pipeline <file>] [--var k=v] [--resume] [--timeout <seconds>] [--dry-run]`,
-`docket start --dispatch`) is documented in `cli-interface.spec.md`. The persisted run-registry
+`docket start`) is documented in `cli-interface.spec.md`. The persisted run-registry
 record each invocation of this pipeline creates (`docket log`, `GET /runs`), including its `pids`
 field and the `"cancelled"` state `docket task cancel <ref>` produces, is documented in
 `serve-read-api.spec.md`/`cli-json-shapes.spec.md`.

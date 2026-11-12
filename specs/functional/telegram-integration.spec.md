@@ -110,8 +110,7 @@ blocked policy verdict never default to granting or denying anything.
 
 ### The bot (docket start --telegram)
 
-1. **MUST** be opt-in (`docket start --telegram`), matching the existing `--dispatch` flag's
-   shape — a real externally-reachable channel is not something `docket start` starts
+1. **MUST** be opt-in (`docket start --telegram`), so a real externally-reachable channel is not something `docket start` starts
    unconditionally.
 2. **MUST** read the bot token through the secrets backend (`secret_value`, so a keyring-stored
    token resolves, not the empty index entry in `secrets.json`) that `docket setup notify

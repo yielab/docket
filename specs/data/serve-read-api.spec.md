@@ -1,8 +1,8 @@
 # serve read API — contract spec
 
-**Version**: 6.9.0
+**Version**: 6.9.1
 **Status**: Stable
-**Last Updated**: 2026-11-07
+**Last Updated**: 2026-11-11
 
 ## Purpose
 
@@ -190,7 +190,7 @@ Liveness check. Always returns HTTP 200 while the process is alive.
 {"status":"ok","apiVersion":"6","features":["taskCurrent", "taskCursor", "podMemory", "readScope", "conversation"],"dispatch":{"on":false,"inflight":[],"stopping":false,"workers":4}}
 ```
 
-`apiVersion` is `SERVE_API_VERSION` and `features` is the list `/status.json` carries (the same names). `dispatch.on` is whether the server runs with `--dispatch`,
+`apiVersion` is `SERVE_API_VERSION` and `features` is the list `/status.json` carries (the same names). `dispatch.on` is `true` for every HTTP service (every `docket start` service dispatches),
 `inflight` the pods with a sweep running, `stopping` whether the first stop signal has arrived and
 `workers` the sweep pool size (`DISPATCH_SWEEP_WORKERS`). Liveness is the HTTP 200 and
 `status="ok"`.

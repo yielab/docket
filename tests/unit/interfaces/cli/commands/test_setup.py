@@ -17,6 +17,7 @@ from typer.testing import CliRunner
 
 from docket.interfaces.cli.app import app
 from docket.interfaces.cli.commands import contract as _contract
+from docket.interfaces.cli.commands import service_options as _service_options
 from docket.interfaces.cli.commands import setup as _setup
 from docket.kernel.home import Home, current_home
 from docket.models.adapters import openai_http as _llm
@@ -287,6 +288,49 @@ class TestServicePiece:
             piece = _setup._service_piece()
 
             assert piece == _setup.Piece("background service", False, "not running", "docket start")
+
+    def test_saved_options_that_differ_from_the_defaults_end_the_reason(
+        self, tmp_path: Path
+    ) -> None:
+        with _home(tmp_path):
+            _service_options.save({"port": 7400, "telegram": True})
+
+            piece = _setup._service_piece()
+
+            assert piece == _setup.Piece(
+                "background service",
+                False,
+                "not running; saved options: port 7400, telegram",
+                "docket start",
+            )
+
+    def test_saved_options_equal_to_the_defaults_are_not_mentioned(self, tmp_path: Path) -> None:
+        with _home(tmp_path):
+            _service_options.save({"port": 7331, "interval": 30})
+
+            assert _setup._service_piece().reason == "not running"
+
+    def test_a_running_service_shows_the_saved_options_too(self, tmp_path: Path) -> None:
+        import fcntl
+        import os
+
+        with _home(tmp_path) as home:
+            state = home / "state"
+            state.mkdir(parents=True, exist_ok=True)
+            _service_options.save({"bind": "0.0.0.0"})
+            fd = os.open(state / "serve.pid", os.O_RDWR | os.O_CREAT, 0o600)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                os.write(fd, f"{os.getpid()}\n7400\n".encode())
+
+                piece = _setup._service_piece()
+
+                assert piece.ok is True
+                assert piece.reason == (
+                    f"running (pid {os.getpid()}, port 7400); saved options: bind 0.0.0.0"
+                )
+            finally:
+                os.close(fd)
 
     def test_the_json_report_carries_the_same_piece_for_the_installer(self, tmp_path: Path) -> None:
         with _home(tmp_path):

@@ -995,13 +995,15 @@ Turn the background service on: the local HTTP API, sweeps, and what you turn on
 
 Returns once the service answers; the system's service manager (systemd or launchd) keeps it
 running after you close the terminal, after a crash and after a reboot. Binds 127.0.0.1
-unless --bind says otherwise. Always runs the sweeps and /status.json /metrics /health.
---dispatch also runs every pod's queue (spends budget), --telegram polls the
-Telegram bot, --foreground runs it here and blocks (no manager, no unit), --mcp serves
-docket's tools over stdio and runs nothing else (--mcp --read-only offers only the read
-tools). Turn it off with `docket stop`.
+unless --bind says otherwise. Runs every pod's queue (spends budget), due routines and
+schedules, and serves /status.json /metrics /health. Before it starts it names what it will
+run. The options you give are saved and a later bare `docket start` reuses them; an option
+given replaces its saved value. --telegram polls the Telegram bot, --foreground runs it
+here and blocks (no manager, no unit, nothing saved), --mcp serves docket's tools over stdio
+and runs nothing else (--mcp --read-only offers only the read tools). Turn it off with
+`docket stop`.
 
-Example: docket start --dispatch
+Example: docket start --port 7400
 
 
 ---
@@ -1103,7 +1105,7 @@ No command emits any other exit code today.
 | `DISPATCH_RETRIES_LEAD`, `DISPATCH_RETRIES_IMPLEMENTER`, `DISPATCH_RETRIES_REVIEWER` | Per-role override of `DISPATCH_RETRIES_DEFAULT` | same as `DISPATCH_RETRIES_DEFAULT` |
 | `DISPATCH_RETRY_BACKOFF_S` | Linear backoff base between retries — attempt N waits N times this many seconds | `2` |
 | `DISPATCH_RETRY_MAX_WAIT_S` | Ceiling on a retry's sleep, whichever of the linear backoff or the endpoint's own `Retry-After` asked for longer | `60` |
-| `DISPATCH_SWEEP_WORKERS` | `docket start --dispatch`: how many pods one sweep tick runs at once (`1` is serial) | `4` |
+| `DISPATCH_SWEEP_WORKERS` | `docket start`: how many pods one sweep tick runs at once (`1` is serial) | `4` |
 | `AGENT_LOOP_MAX_ITERATIONS` | Machine guard on model round-trips within one hop; no step or role declares rounds | `200` |
 | `AGENT_LOOP_MAX_TOOL_CALLS` | Machine guard on tool calls within one hop; no step or role declares tool calls | `400` |
 | `AGENT_LOOP_NO_PROGRESS_ROUNDS` | Stops a turn after this many consecutive tool rounds that only repeat earlier results; `0` disables | `3` |

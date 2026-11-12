@@ -48,7 +48,7 @@ _DRIVER = textwrap.dedent(
         return []
 
     d.dispatch_pod = _blocked
-    server.run_serve(port=0, interval=3600, dispatch=True)
+    server.run_serve(port=0, interval=3600)
     """
 )
 

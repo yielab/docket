@@ -199,7 +199,7 @@ def test_a_task_sleeps_at_a_wait_step_across_runs_and_wakes_on_a_service_tick(
     assert model.by_role("reviewer") == []
 
     w.env["DOCKET_CLOCK_OFFSET_S"] = "7200"
-    with w.service(dispatch=True):
+    with w.service():
         w.wait_for(
             lambda: w.task(task_id)["task"]["status"] == "done", what="the wait to end and run on"
         )
@@ -447,7 +447,7 @@ def test_the_approver_of_a_send_sees_the_whole_call_and_every_other_copy_stays_r
         assert "What leaves" in shown and "action leaves the pod" in shown, shown
         assert "ana@example.test" in shown and "+57 300 1234567" in shown
         assert _FAKE_TOKEN not in shown
-    with w.service(dispatch=False) as svc:
+    with w.service() as svc:
         status, one = svc.get(f"/escalations/{esc_id}")
         assert status == 200 and one["outward"] is True and one["state"] == "pending"
         assert "ana@example.test" in one["call"] and "+57 300 1234567" in one["call"]
@@ -476,7 +476,7 @@ def test_the_approver_of_a_send_sees_the_whole_call_and_every_other_copy_stays_r
     assert len(log.read_text(encoding="utf-8").splitlines()) == 1
     rows = oracles.audit_rows(w)
     assert [r["action"] for r in rows].count("tool.send") == 1
-    with w.service(dispatch=False) as svc:
+    with w.service() as svc:
         status, settled = svc.get(f"/escalations/{esc_id}")
     assert status == 200 and settled["state"] == "resolved" and "call" not in settled
 

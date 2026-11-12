@@ -1,6 +1,6 @@
 """A running service starts the team from a webhook and from a schedule, with no one adding a task.
 
-``docket start --dispatch`` is driven over HTTP: a webhook carries its variables into the
+``docket start`` is driven over HTTP: a webhook carries its variables into the
 pipeline, and a pod's schedule fires on the first sweep. The product runs for real; only the
 model is faked, one scripted reply per turn.
 """
@@ -62,9 +62,9 @@ def test_a_webhook_runs_the_pipeline_with_its_variables(
     w = world(model)
     _provision_the_pod(w, PIPELINE)
     head_before = w.head()
-    task_id = w.add_task("Make app.txt say fixed")
 
-    with w.service(dispatch=False) as svc:
+    with w.service(interval=3600) as svc:
+        task_id = w.add_task("Make app.txt say fixed")
         status, missing = svc.post(f"/dispatch/{w.pod}", {})
         assert status == 400 and "TICKET" in missing["error"]
         status, dispatched = svc.post(f"/dispatch/{w.pod}", {"TICKET": "E2E-42"})

@@ -119,7 +119,7 @@ class Home:
     dispatch_retry_backoff_s: float = 2.0
     # Ceiling on one retry's wait, whether it comes from the backoff or a Retry-After.
     dispatch_retry_max_wait_s: float = 60.0
-    # How many pods `docket start --dispatch` sweeps at once; 1 is serial.
+    # How many pods `docket start` sweeps at once; 1 is serial.
     dispatch_sweep_workers: int = 4
     # Workspace-prompt schema version. Bump it when the generated SOUL/AGENTS/TOOLS prose
     # changes, so `docket setup` flags workspaces written by an older one.
@@ -344,6 +344,11 @@ class Home:
     @property
     def serve_pid_file(self) -> Path:
         return self.state_dir / "serve.pid"
+
+    # The service options a `docket start` was given, reused by the next bare `docket start`.
+    @property
+    def service_options_file(self) -> Path:
+        return self.state_dir / "service-options.json"
 
     @property
     def policies_dir(self) -> Path:

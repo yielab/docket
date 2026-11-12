@@ -68,7 +68,7 @@ class TestPodSettingReaders:
 
     def test_pod_approval_mode_unset_resolves_through_caller_default(self, pod_home: Path) -> None:
         """ADR 0016 SS2: an unset pod ``approvalMode`` defers to the caller, not a fixed
-        "wait" -- `serve --dispatch`'s sweep passes "park", a foreground TTY dispatch "wait"."""
+        "wait" -- `docket start`'s sweep passes "park", a foreground TTY dispatch "wait"."""
         _write_meta("myapp-lead")
         assert _settings.pod_approval_mode("myapp", caller_default="park") == "park"
         assert _settings.pod_approval_mode("myapp", caller_default="wait") == "wait"

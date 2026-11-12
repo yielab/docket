@@ -1,8 +1,8 @@
 # MCP Server Contract Specification
 
-**Version**: 3.0.0
+**Version**: 3.0.1
 **Status**: Implemented
-**Last Updated**: 2026-11-03
+**Last Updated**: 2026-11-11
 
 ## Purpose
 
@@ -75,7 +75,7 @@ unknown tools, and the `instructions` string and the stderr startup list name on
 set. `--read-only` without `--mcp` prints a usage error (to stderr) and exits `2`. The restriction
 is the registered set, not a caller check inside any tool: `resolve` has none.
 
-`docket start --mcp` combined with `--dispatch`, `--telegram` or `--token-file` prints a usage error
+`docket start --mcp` combined with `--telegram` or `--token-file` prints a usage error
 (to stderr — see stdio discipline below) and exits `2`. `--mcp` runs only the MCP server: no HTTP
 listener, no sweeps, no dispatch loop. The MCP client configuration commands
 (`docket setup mcp list|add|remove`, see `mcp-client.spec.md`) are a separate group.
@@ -326,7 +326,7 @@ serving the protocol, until its stdin closes or it is interrupted.
 |------|---------|
 | 0 | `docket start --mcp` shut down cleanly (stdin closed, or Ctrl-C) |
 | 1 | The optional `mcp` SDK is not installed |
-| 2 | `docket start --mcp` combined with `--dispatch`, `--telegram` or `--token-file`, or `--read-only` without `--mcp` (usage error) |
+| 2 | `docket start --mcp` combined with `--telegram` or `--token-file`, or `--read-only` without `--mcp` (usage error) |
 
 A tool call's own success/failure is expressed inside the MCP protocol (`CallToolResult.isError`),
 not as a process exit code — the server process itself only exits when the transport session ends.

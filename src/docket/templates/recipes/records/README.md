@@ -22,7 +22,7 @@ roster it names (`analyst`, `reviewer`, and a writer for the report) is the `rou
 - `routines/weekly-report.yaml` - on Mondays at 08:00 UTC (set `tz` for another zone) the service enqueues a task on the blueprint's
   own pipeline. The Writer exports the set into `report.md` with `rec__export`, without the rows
   passing through the model. Change `schedule` or the description to suit; the service must be running
-  (`docket start --dispatch`) for a routine to fire.
+  (`docket start`) for a routine to fire.
 
 ## Apply it
 

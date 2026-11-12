@@ -69,12 +69,12 @@ def _status(task_id: str) -> str:
 
 
 @pytest.fixture()
-def sweep_loop() -> Iterator[Callable[[bool], None]]:
+def sweep_loop() -> Iterator[Callable[[], None]]:
     stop = threading.Event()
     threads: list[threading.Thread] = []
 
-    def _start(dispatch: bool) -> None:
-        threads.append(_threads.start_thread(_server._sweep_loop, (_LONG_INTERVAL, stop, dispatch)))
+    def _start() -> None:
+        threads.append(_threads.start_thread(_server._sweep_loop, (_LONG_INTERVAL, stop)))
 
     yield _start
     stop.set()
@@ -82,24 +82,14 @@ def sweep_loop() -> Iterator[Callable[[bool], None]]:
         thread.join(timeout=5)
 
 
-def test_a_wait_ends_at_its_deadline_between_periodic_sweeps(
-    home: None, sweep_loop: Callable[[bool], None]
-) -> None:
-    task_id = _park(0.4)
-
-    sweep_loop(False)
-
-    assert _until(lambda: _status(task_id) == "pending")
-
-
-def test_a_woken_wait_dispatches_its_pod_in_the_same_pass(
-    home: None, sweep_loop: Callable[[bool], None], monkeypatch: pytest.MonkeyPatch
+def test_a_wait_ends_at_its_deadline_and_dispatches_its_pod_in_the_same_pass(
+    home: None, sweep_loop: Callable[[], None], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     submitted: list[str] = []
     monkeypatch.setattr(_server, "_submit_pod_sweep", lambda p, **_kw: submitted.append(p) or True)
     task_id = _park(0.4)
 
-    sweep_loop(True)
+    sweep_loop()
 
     assert _until(lambda: _status(task_id) == "pending")
     assert _until(lambda: "demo" in submitted)

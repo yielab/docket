@@ -278,7 +278,7 @@ class UnitContext:
     # `_route_outcome`. Defaulted for the same reason as `step_instructions`.
     route_counts: dict[tuple[str, str], int] = field(default_factory=dict)
     # The caller's own resolution for an *unset* pod ``approvalMode`` (ADR 0016 SS2) --
-    # "wait" for a foreground TTY dispatch, "park" for `serve --dispatch`'s sweep or a
+    # "wait" for a foreground TTY dispatch, "park" for `docket start`'s sweep or a
     # non-TTY foreground dispatch. An explicit pod value always wins over this (see
     # `pod_approval_mode`). Defaulted for the same reason as `step_instructions` above.
     approval_default: Literal["wait", "park"] = "wait"

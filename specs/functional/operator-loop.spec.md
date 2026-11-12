@@ -96,7 +96,7 @@ mechanics are `pod-dispatch.spec.md` "Parked approvals".
    item 5) all key against, so a CLI-issued pre-grant and an in-turn parked approval are
    matched identically by the tool-call gate's single matcher.
 3. An unset pod `approvalMode` MUST NOT resolve to a single fixed posture across every caller.
-   The `docket start --dispatch` sweep and a non-interactive `docket run` MUST resolve it to
+   The `docket start` sweep and a non-interactive `docket run` MUST resolve it to
    `"park"`; an interactive `docket run` (stdin is a TTY) MUST resolve it to `"wait"`. An
    explicit stored `approvalMode` always overrides the caller's own default. `"wait"` applies to a
    `consult` too: in pod dispatch the call waits in the turn for the person at the terminal
@@ -367,8 +367,7 @@ CloudEvents 1.0 structured-mode shape. Area 6.1 holds the remaining dialects.
     or saving the snapshot. `docket setup notify
     test <name>` MUST build one synthetic `channel.test` event (`build_test_event`) and deliver
     it once through that one channel's dialect, regardless of its `on` subscription or `enabled`
-    flag, reporting success or failure (exit 1). Every periodic sweep of `docket start` (with or
-    without `--dispatch`) and `docket run`, after its summary, MUST each call `flush` once;
+    flag, reporting success or failure (exit 1). Every periodic sweep of `docket start` and `docket run`, after its summary, MUST each call `flush` once;
     the sweep MUST print `[serve] sweep: notify flush: <FlushReport.error>` when the report carries an
     `error` and `[serve] sweep: notify flush: <n> delivery(ies) failed` when `failed` is non-zero, and
     nothing for a clean flush;
@@ -386,7 +385,7 @@ CloudEvents 1.0 structured-mode shape. Area 6.1 holds the remaining dialects.
     --fix`) prints a `Notifications:` block, counted as an issue when at least one project agent
     exists and informational otherwise (`--json` carries `checks.notifications {ok,
     delivering}`); bare `docket setup`'s report shows a `notifications` piece (`console only
-    (nobody is told)`, command `docket setup notify enable desktop`); `docket start --dispatch`
+    (nobody is told)`, command `docket setup notify enable desktop`); `docket start`
     prints it once at startup; `docket init` prints it after the created summary; `docket run`
     prints it after the post-run flush when that flush found events. No surface enables a
     channel on its own. Two offers are allowed, each acting only on a yes: `docket init` on a

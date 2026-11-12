@@ -178,9 +178,9 @@ LAUNCHER
     | "$VENV_DIR/bin/python" -c 'import json, sys; print("yes" if any(p["name"] == "background service" and p["ok"] for p in json.load(sys.stdin)["pieces"]) else "")' 2>/dev/null \
     || true)"
   if [[ "$service_up" == "yes" ]]; then
-    echo "The docket service is running the previous version. Restart it with the"
-    echo "flags you started it with (docket stop forgets them):"
-    echo "  docket stop && docket start [your flags]"
+    echo "The docket service is running the previous version. Restart it (it keeps"
+    echo "the options you started it with):"
+    echo "  docket stop && docket start"
     echo ""
   fi
 

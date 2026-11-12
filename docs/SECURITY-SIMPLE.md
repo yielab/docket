@@ -28,7 +28,7 @@
 > "ask" that actually blocks a live tool call (an interactive foreground dispatch, which resolves
 > to `approvalMode: wait`) denies itself after 120 seconds with nobody watching; a pre-hop
 > `approval` gate (the async, pre-dispatch-level kind) denies after 15 minutes. **An unattended
-> pod never blocks on that 120-second wait at all** — `docket start --dispatch`'s sweep and a
+> pod never blocks on that 120-second wait at all** — `docket start`'s sweep and a
 > non-interactive `docket run` both resolve an unset pod to `approvalMode: park`:
 > the in-turn `ask` is recorded and the task is parked `waiting_approval` immediately, with no
 > live wait and no risk of one stuck hop stalling every other pod in the same sweep. A parked
@@ -235,7 +235,7 @@ grep -rn "ignore previous" ~/Sites/myproject/src/
   (comma-separated) for its own turns only — a high-risk-class binary like `git` or `npm` is
   refused at write time, and an allowlisted-by-pod binary is still redirect-sensitive, so
   `tox > /etc/passwd` still asks. **`approvalMode`** is how a pod chooses what an unattended
-  `ask` does: unset, it resolves per caller — `park` under `docket start --dispatch`'s sweep or a
+  `ask` does: unset, it resolves per caller — `park` under `docket start`'s sweep or a
   non-interactive `docket run`, `wait` under an interactive TTY. An explicit `wait` blocks the
   call for the usual 120-second in-turn timeout regardless of caller; `park` records the call and
   parks the task instead of blocking (see "The operator loop" below); `refuse` fails the call
@@ -439,7 +439,7 @@ docket status                          # Profile: lights-out, all requirements m
   entry (`from`, `to`, `host`). Each exported session also carries `docket.privacy`, so the
   destination shows what it was allowed to receive.
 - **A running `docket start` keeps the level it started with.** Export starts once per process,
-  so a change — narrowing included — reaches a long-running `docket start --dispatch` only after
+  so a change — narrowing included — reaches a long-running `docket start` only after
   `docket stop` and a new `docket start`. A one-shot `docket run` picks it up at once. `DOCKET_NO_EXPORT=1`
   turns export off for one process.
 - **No new dependency, no vendor SDK.** The wire format is hand-rolled OTLP/HTTP JSON over the
@@ -468,7 +468,7 @@ docket status                          # Profile: lights-out, all requirements m
   document (`docket setup notify`): seven dialects ship (`console`, `desktop`, `webhook`, `command`,
   `ntfy`, `email`, `telegram`), and only `console` — your own terminal, already the inbox — ships
   enabled. Enabled is not the same as reaching you: console sends nothing, so `docket setup`
-  flags a home with pods and nothing else on, and `docket init`/`docket start --dispatch` warn too; the fix
+  flags a home with pods and nothing else on, and `docket init`/`docket start` warn too; the fix
   is one command, never automatic. Nothing leaves this host to notify you of anything until
   you run `docket setup notify enable <name>`. Each dialect has a closed maximum of what it may do: every dialect can
   `notify`; only `console` and `telegram` may ever `decide` (act on an approval from inside the

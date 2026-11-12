@@ -404,7 +404,7 @@ directly — see "Provider catalog" below.
    documents **MUST NOT** declare a limit; `presets` stay.
    Observations are recorded by `register_provider` (so `setup provider add` records what its
    registration probe saw) and, once a day per provider whose catalog scope is `global` (never an
-   unregistered built-in), by `refresh_observed_models_due`, which `docket start --dispatch`'s
+   unregistered built-in), by `refresh_observed_models_due`, which the `docket start`
    sweep calls. A probe that is not a 200 records nothing and never erases an earlier
    observation. `setup provider add --ctx/--max-tokens` have no numeric default: absent means
    "take what the probe observes, else unknown", a given value is declared on the row `--model`

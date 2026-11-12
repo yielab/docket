@@ -88,7 +88,7 @@ docket setup secret list                      # is TELEGRAM_BOT_TOKEN stored?
 ```bash
 docket setup notify enable telegram --chat <chat-id> --token  # if the token is not already stored
 docket stop                         # if it is running without --telegram
-docket start --telegram             # or: docket start --dispatch --telegram
+docket start --telegram             # or: docket start --telegram
 ```
 
 ## Large Context / Many Tokens
@@ -215,10 +215,10 @@ none). The next session shows the content. An earlier one
 cannot: content is captured only while an exporter grants it.
 
 ### A level change has no effect
-**Cause:** export pipelines start once per process. A running `docket start --dispatch` keeps
+**Cause:** export pipelines start once per process. A running `docket start` keeps
 the exporters and levels it started with, narrowing included.
 
-**Fix:** `docket stop`, then `docket start` with the same flags, after `docket setup export enable`, `disable` or `privacy`. A
+**Fix:** `docket stop`, then `docket start` (it keeps its saved options), after `docket setup export enable`, `disable` or `privacy`. A
 one-shot `docket run` picks the change up at once.
 
 ### Nothing arrives at the destination
@@ -317,7 +317,7 @@ To retry a single blocked task without touching the pod-wide pause, use `docket 
 
 ### A dispatched task stays "waiting_approval" and nobody seems to have noticed
 
-**Cause:** a gated tool call parked. Under `start --dispatch`'s sweep or a non-interactive
+**Cause:** a gated tool call parked. Under `start`'s sweep or a non-interactive
 `docket run` (an unattended caller resolves an unset `approvalMode` to `park`), an
 in-turn `ask` does not block the hop — it records the exact call and parks the task
 immediately, so it never shows up as a long-running turn. Nothing pushes this at you unless a

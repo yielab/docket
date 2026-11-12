@@ -139,7 +139,7 @@ a verdict beyond an exit code, and never decides a merge. Without the new settin
    attended` (the default, nothing recorded). A pod may set `profile: lights-out` to opt in alone;
    a pod can only move toward stricter. `exec` accepts `--profile lights-out` for a caller that
    brings its own `DOCKET_HOME`. The setting and refusals are audited.
-2. **What it requires**, checked before any model call, for every dispatch, `start --dispatch`
+2. **What it requires**, checked before any model call, for every dispatch, `start`
    sweep and `exec`:
    - isolation on, with a usable backend (`_resolve_sandbox` returns `want_sandbox` true);
    - the jail's network `none` for the pod (`effective_network` returns `none` and the jail
@@ -360,7 +360,7 @@ What changes:
 | D1.3 `error` routes as `needs_human` | **Amended.** Four labels `pass`, `fail`, `needs_human`, `error`, each routable by `on:`; an unrouted `fail`, `needs_human` or `error` fails the task (fail closed) with its own failure kind. |
 | D1.5 `--- GATE FAILED ---` carryover | **Kept and generalised** to every backward `on:` route from a gated hop, mechanical included (card P42-1). |
 | D1.6 the `rework/accept/reject` pack, `gateOverridden` | **Cut.** `on: {needs_human: <input step>}` parks with an existing `input` step whose `answered`/`declined` route on (answers question 3). An override that advances past a failed gate has no requester. Trigger: an operator asks for one. |
-| D2 profile | **Kept**, pod dispatch only (`run`, `start --dispatch`); `exec --profile` cut with D1.1 (answers question 12). Checks: isolation usable; network `none` enforced by the jail; an external gate on every Implementer step; no HTTP MCP server in the pod's effective set (question 7); no pod-injected variable named in the secret store (question 6). |
+| D2 profile | **Kept**, pod dispatch only (`run`, `start`); `exec --profile` cut with D1.1 (answers question 12). Checks: isolation usable; network `none` enforced by the jail; an external gate on every Implementer step; no HTTP MCP server in the pod's effective set (question 7); no pod-injected variable named in the secret store (question 6). |
 | D2.5 `lightsOut.domains`, `riskMax`, `requireRisk`, `onNeedsHuman` | **Cut.** The pod is the bounded domain: L4 is some pods `lights-out`, L5 all of them; the caller chooses which pod gets a task. `onNeedsHuman` is a route. |
 | D3.2 directives from `baseCommit` under the profile only | **Every run with a task worktree** (answers question 4): one code path, not a profile branch (P4, D-57). Skills under the codebase's `.docket/skills/` are read the same way. |
 | D3.4 `docket task corrections` and `corrections-v1` | **Deferred.** No consumer exists. Trigger: one does (answers question 10). |

@@ -1,7 +1,7 @@
 """docket pod routine: what a pod creates for itself on a schedule.
 
 A routine is a ``kind: routine`` document (config-format.spec.md); the service fires it under
-``docket start --dispatch`` (pod-dispatch.spec.md "Routines"). This group only reads."""
+``docket start`` (pod-dispatch.spec.md "Routines"). This group only reads."""
 
 from __future__ import annotations
 

@@ -408,7 +408,7 @@ docket task list
 docket run
 docket pod add implementer --verify "<cmd>"   # Implementer's mechanical gate
 docket pod set verify "<cmd>" --member <member-id>
-docket start --dispatch                  # autonomous: drive every pod's queue
+docket start                             # autonomous: drive every pod's queue
 
 # The operator loop: what needs you, and answering it
 docket inbox [--json] [--since <iso>] [--peek]           # everything across every pod that needs you

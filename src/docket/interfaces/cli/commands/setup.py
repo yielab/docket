@@ -13,6 +13,7 @@ import typer
 from docket.governance import policy as _policy
 from docket.interfaces.cli.commands import contract as _contract
 from docket.interfaces.cli.commands import service as _service
+from docket.interfaces.cli.commands import service_options as _service_options
 from docket.interfaces.cli.commands import setup_check as _setup_check
 from docket.interfaces.cli.commands import setup_model_provider as _setup_model_provider
 from docket.interfaces.cli.commands import setup_notify as _setup_notify
@@ -117,12 +118,14 @@ def _shell_piece() -> Piece:
 
 
 def _service_piece() -> Piece:
+    saved = _service_options.describe(_service_options.load())
+    suffix = f"; saved options: {saved}" if saved else ""
     pid = _service.running_pid()
     if pid is None:
-        return Piece("background service", False, "not running", "docket start")
+        return Piece("background service", False, f"not running{suffix}", "docket start")
     port = _service.running_port()
     where = f"pid {pid}, port {port}" if port is not None else f"pid {pid}"
-    return Piece("background service", True, f"running ({where})", "")
+    return Piece("background service", True, f"running ({where}){suffix}", "")
 
 
 def readiness() -> Readiness:

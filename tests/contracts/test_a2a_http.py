@@ -75,7 +75,7 @@ def parked(
     tmp_path: Path, fake_model: Any
 ) -> Iterator[tuple[Service, A2AClient, str, dict[str, str]]]:
     w, task_id = parked_world(tmp_path, fake_model)
-    with w.service(dispatch=False) as service:
+    with w.service() as service:
         _, page = service.get("/escalations")
         names = {task_id: "<task-id>", page["escalations"][0]["id"]: "<escalation-id>"}
         yield service, A2AClient(service), task_id, names
@@ -100,7 +100,7 @@ def test_a_sent_text_creates_a_submitted_task_and_a_retry_finds_the_same_one(
 
     check("send-task", first, created, names)
     assert created["result"]["status"]["state"] == "SUBMITTED"
-    assert again["result"] == created["result"]
+    assert again["result"]["id"] == new_id
     _, listed = service.get("/tasks/e2e")
     assert sorted(t["id"] for t in listed["tasks"]) == sorted([task_id, new_id])
 

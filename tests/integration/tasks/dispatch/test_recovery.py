@@ -164,7 +164,7 @@ class TestSweepDoesNotStallOnAParkedPod:
             _queue.enqueue_task_once("beta", "plain work", channel="cli")
 
             started = time.monotonic()
-            _server._run_sweeps(True)
+            _server._run_sweeps()
             assert _sweeps._drain_sweeps(timeout=30)
             elapsed = time.monotonic() - started
 

@@ -1,6 +1,6 @@
 """Two pods share one service: one waits for a person while the other finishes its task.
 
-``docket start --dispatch`` sweeps a ledger pod and a gallery pod, each with its own repository
+``docket start`` sweeps a ledger pod and a gallery pod, each with its own repository
 and worktrees. The ledger's Implementer meets a gated command and parks for approval; the
 gallery task runs to ``done`` meanwhile and shares no trace, worktree or path with the parked
 one. The operator then approves the ledger task from the CLI and the sweep finishes it. Only

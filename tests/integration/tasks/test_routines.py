@@ -95,3 +95,22 @@ def test_a_fire_is_audited_with_its_slot_and_channel(pod: str) -> None:
     )
     assert "routine=nightly" in details["routine.fire"]
     assert "slot=2026-11-03T08:00:00Z" in details["routine.fire"]
+
+
+def test_a_slot_due_is_reported_without_recording_anything(pod: str) -> None:
+    routines.fire_due(_ts(2, 7))
+    (routine,) = routines.load_routines(pod)[0]
+    before = current_home().routines_state_file.read_text(encoding="utf-8")
+    moment = datetime(2026, 11, 3, 8, 5, tzinfo=UTC)
+
+    assert routines.is_due(pod, routine, moment) is True
+    assert routines.is_due(pod, routine, datetime(2026, 11, 2, 7, 30, tzinfo=UTC)) is False
+    assert current_home().routines_state_file.read_text(encoding="utf-8") == before
+    assert TaskRepository.for_pod(pod).list() == []
+
+
+def test_a_routine_never_seen_is_not_due_and_looking_does_not_make_it_seen(pod: str) -> None:
+    (routine,) = routines.load_routines(pod)[0]
+
+    assert routines.is_due(pod, routine, datetime(2026, 11, 3, 8, 5, tzinfo=UTC)) is False
+    assert not current_home().routines_state_file.exists()

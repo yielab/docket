@@ -16,7 +16,7 @@ _COMMAND = [
     "/opt/docket/bin/docket",
     "start",
     "--foreground",
-    "--dispatch",
+    "--telegram",
     "--port",
     "7400",
     "--token-file",
@@ -31,7 +31,7 @@ def test_the_systemd_unit_is_this_text() -> None:
         "Description=docket service\n"
         "\n"
         "[Service]\n"
-        "ExecStart=/opt/docket/bin/docket start --foreground --dispatch --port 7400"
+        "ExecStart=/opt/docket/bin/docket start --foreground --telegram --port 7400"
         " --token-file /home/u/.docket/token\n"
         "Environment=PYTHONUNBUFFERED=1\n"
         "Restart=on-failure\n"
@@ -68,17 +68,17 @@ def test_the_unit_holds_no_token_value() -> None:
 def test_flags_stay_in_the_order_given_and_a_token_file_is_added_only_when_none_was() -> None:
     launcher = ["/opt/docket/bin/docket"]
     home_token = Path("/home/u/.docket/token")
-    assert _unit.command_line(launcher, ["--port", "7400", "--dispatch"], home_token) == [
+    assert _unit.command_line(launcher, ["--port", "7400", "--telegram"], home_token) == [
         "/opt/docket/bin/docket",
         "start",
         "--foreground",
         "--port",
         "7400",
-        "--dispatch",
+        "--telegram",
         "--token-file",
         "/home/u/.docket/token",
     ]
-    given = ["--token-file", "/x/t", "--dispatch"]
+    given = ["--token-file", "/x/t", "--telegram"]
     assert _unit.command_line(launcher, given, home_token)[2:] == ["--foreground", *given]
 
 

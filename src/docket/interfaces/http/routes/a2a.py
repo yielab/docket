@@ -100,7 +100,7 @@ def _create(h: HttpExchange, params: dict[str, Any], message: dict[str, Any]) ->
     push = configuration.get("pushNotificationConfig") if isinstance(configuration, dict) else None
     if push is not None:
         a2a_push.store(pod, task.id, _object(push, "configuration.pushNotificationConfig"))
-    if created and h.dispatch_on and task.status != Status.waiting_approval:
+    if created and task.status != Status.waiting_approval:
         h._submit_sweep(pod)
     return a2a_task.task_result(pod, task)
 

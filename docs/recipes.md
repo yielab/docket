@@ -418,7 +418,7 @@ summarises, the Writer writes the two report files and the Reviewer checks and c
   enqueues a task on the blueprint's own pipeline (compile -> draft -> review). The Analyst compiles
   with `rec__query`; the Writer exports the last seven days into `report.md` with `rec__export`,
   most commented first, with each story's summary and discussion, and writes `analysis.md` over
-  everything the set holds. The service must be running (`docket start --dispatch`) for the routine
+  everything the set holds. The service must be running (`docket start`) for the routine
   to fire; the same text can be run once by hand with `docket task add`.
 
 ### Apply it
@@ -914,7 +914,7 @@ roster it names (`analyst`, `reviewer`, and a writer for the report) is the `rou
 - `routines/weekly-report.yaml` - on Mondays at 08:00 UTC (set `tz` for another zone) the service enqueues a task on the blueprint's
   own pipeline. The Writer exports the set into `report.md` with `rec__export`, without the rows
   passing through the model. Change `schedule` or the description to suit; the service must be running
-  (`docket start --dispatch`) for a routine to fire.
+  (`docket start`) for a routine to fire.
 
 ### Apply it
 

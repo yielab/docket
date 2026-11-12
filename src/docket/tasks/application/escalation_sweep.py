@@ -136,9 +136,9 @@ def sweep_waits(
     return ended
 
 
-def next_wait_event(*, probes: bool) -> _dt.datetime | None:
-    """When the soonest ``wait`` falls due: its due time, or with *probes* the next probe of a
-    wait that has one. ``None`` when no task is parked on a wait."""
+def next_wait_event() -> _dt.datetime | None:
+    """When the soonest ``wait`` falls due: its due time or the next probe of a wait that has
+    one. ``None`` when no task is parked on a wait."""
     soonest: _dt.datetime | None = None
     for record in list_escalations(state="pending"):
         if record.kind != "wait":
@@ -147,7 +147,7 @@ def next_wait_event(*, probes: bool) -> _dt.datetime | None:
         wait = task.wait if task is not None else None
         if wait is None or task is None or task.status != _state.Status.waiting_input:
             continue
-        stamps = [wait.due_at] + ([wait.next_probe_at or ""] if probes and wait.until else [])
+        stamps = [wait.due_at] + ([wait.next_probe_at or ""] if wait.until else [])
         for moment in (_clock.parse_iso(stamp) for stamp in stamps if stamp):
             if moment is not None and (soonest is None or moment < soonest):
                 soonest = moment

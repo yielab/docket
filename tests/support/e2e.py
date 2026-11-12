@@ -228,7 +228,7 @@ class World:
         return found
 
     @contextlib.contextmanager
-    def service(self, *, dispatch: bool = True, interval: int = 1) -> Iterator[Service]:
+    def service(self, *, interval: int = 1) -> Iterator[Service]:
         """Run ``docket start`` on a free port, wait until it listens, stop it on exit."""
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
@@ -237,8 +237,6 @@ class World:
         token_file.unlink(missing_ok=True)
         command = [sys.executable, "-m", "docket", "start", "--foreground", "--port", str(port)]
         command += ["--interval", str(interval), "--token-file", str(token_file)]
-        if dispatch:
-            command.append("--dispatch")
         process = subprocess.Popen(
             command,
             cwd=self.repo,

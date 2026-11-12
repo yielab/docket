@@ -18,8 +18,6 @@ SUBJECT = "docket.interfaces.http.routes.a2a"
 class FakeExchange:
     """The part of ``HttpExchange`` the A2A handlers use, holding what they send."""
 
-    dispatch_on = False
-
     def __init__(self, body: bytes = b"", host: str = "docket.test:7399") -> None:
         self.body = body
         self.headers = {"Host": host}

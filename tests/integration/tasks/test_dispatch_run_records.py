@@ -2,7 +2,7 @@
 
 Covers the four ways a pod dispatch can be triggered -- CLI, the serve webhook (`POST
 /dispatch/<project>`), a due schedule (`serve.check_schedules`), and the sweep loop
-(`serve._run_sweeps(dispatch=True)`) -- and proves each one creates a run record in
+(`serve._run_sweeps()`) -- and proves each one creates a run record in
 ``tasks.application.runs`` (queryable via ``get_run``/``list_runs``), records a success outcome when
 dispatch succeeds, and records a failure outcome (with the exception text) when dispatch
 raises, without the exception propagating out and killing the caller (CLI exits 1 like any

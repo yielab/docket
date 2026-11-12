@@ -331,7 +331,7 @@ def test_an_unanswered_question_expires_to_blocked(
     assert (asked["id"], asked["state"]) == (task_id, "needs_answer")
 
     w.env["DOCKET_CLOCK_OFFSET_S"] = "7200"
-    with w.service(dispatch=False):
+    with w.service():
         w.wait_for(lambda: _status(w, task_id) == "blocked", what="the question to expire")
     del w.env["DOCKET_CLOCK_OFFSET_S"]
     statuses.append(_status(w, task_id))

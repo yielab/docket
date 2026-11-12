@@ -394,7 +394,7 @@ words for one agent go in its operator-owned `INSTRUCTIONS.md`, in the workspace
 console sends nothing: it is the terminal you are already looking at. Unattended, a gated call
 **parks** its task and waits, silently, until you run `docket inbox` or the approval expires and
 the task fails. `docket setup --fix` counts a home with pods and no delivering channel as a critical issue,
-and `docket init`, `docket run` and `docket start --dispatch` print the same warning. The one shortcut: `init`
+and `docket init`, `docket run` and `docket start` print the same warning. The one shortcut: `init`
 run from a terminal with a desktop session asks `Enable desktop notifications now? [Y/n]` and,
 on yes, turns `desktop` on and sends a test notification so you see it work. Pick the rung you
 need:
@@ -415,7 +415,7 @@ environment, else a hidden prompt on a terminal) and binds every pod's Lead. `we
 else (Slack, n8n, a pager); `email` notifies and never decides.
 
 ```bash
-docket start --dispatch                   # drain every pod's queue each sweep (loopback by default)
+docket start                              # drain every pod's queue each sweep (loopback by default)
 docket pod set schedule "@every 30m"   # or a daily HH:MM in UTC, or 5-field cron
 docket inbox                              # everything across every pod that needs you, derived
 docket stop                               # turn it off
@@ -426,8 +426,11 @@ user unit (systemd on Linux, a LaunchAgent on macOS) and your system keeps the s
 close the terminal and after a crash. It comes back after a reboot when you are logged in, and on Linux
 with nobody logged in once you run `loginctl enable-linger` (`docket start` says so while that is
 off). Its log is `journalctl --user -u docket-serve -f` on Linux and `~/.docket/logs/service.log` on
-macOS. `docket stop` turns the service off and deletes the unit, so it does not come back; start it again
-with the same flags. The unit repeats the flags you gave and keeps the bearer token in
+macOS. `docket stop` turns the service off and deletes the unit, so it does not come back; a bare
+`docket start` brings it back as it was, because the options you gave (`--port`, `--bind`, `--interval`,
+`--telegram`, `--token-file`) are saved in the home and an option you give again replaces its saved value.
+Every service runs every pod's queue, and before it starts it names what it is about to run (for example
+`will run 3 pending tasks in app-dev`). The unit repeats those options and keeps the bearer token in
 `~/.docket/token`, so a restart does not cut a client off; it holds no secret and none of your shell's
 variables. `docket start --foreground` runs the service in the terminal instead (a debugger, or a
 supervisor of your own), and a host with neither systemd nor launchd does the same and says so.
@@ -455,7 +458,7 @@ run registry are in the [Configuration guide](CONFIGURATION.md).
 Start with the lean pod and add a reviewer or vetter once a concrete quality gate
 justifies the extra turns. Give the Implementer an objective check with `docket pod set verify`, so
 advancement blocks on an exit code rather than on how confident the prose sounds. Keep `docket run`
-explicit before enabling schedules or `start --dispatch`, and set a budget cap first
+explicit before enabling schedules or `start`, and set a budget cap first
 (`docket pod set budgetTokens 500000`; over it, the task is left blocked and the Lead
 paused). Read the run, the trace and the audit chain before accepting a consequential change.
 Keep docket behind your own boundary: `docket start` binds loopback and does not terminate TLS.

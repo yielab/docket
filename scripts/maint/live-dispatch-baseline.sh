@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One real dispatch through the HTTP API, recorded: create a task on a pod the running
-# `docket start --dispatch` serves, wait for it to settle, and keep the task, its trace and the
+# `docket start` serves, wait for it to settle, and keep the task, its trace and the
 # raw trace files in one directory. The same command before and after a refactor gives two
 # recordings to compare event by event (ADR 0030, P46-15); it also records a phase's real run.
 #

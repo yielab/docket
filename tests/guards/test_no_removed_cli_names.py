@@ -92,7 +92,7 @@ class TestTable:
             ("docket mcp serve", "docket start --mcp"),
             ("docket completions zsh", "docket setup shell zsh"),
             ("docket doctor --fix", "docket setup --fix"),
-            ("docket serve --dispatch", "docket start --dispatch"),
+            ("docket serve --port 7400", "docket start --port 7400"),
             ("docket audit verify", "docket log verify"),
             ("docket runs show r1", "docket task show r1"),
             ("docket trace tail myapp", "docket task trace --tail"),

@@ -161,7 +161,6 @@ class ServerPlan:
     port: int
     bind: str
     interval: int
-    dispatch: bool
     telegram: bool
     token: str
     read_token: str
@@ -217,7 +216,6 @@ def build_server(
     port: int | None = None,
     bind: str = "127.0.0.1",
     interval: int = DEFAULT_INTERVAL,
-    dispatch: bool = False,
     telegram: bool = False,
     token_file: str | None = None,
     reuse_token: str = "",
@@ -232,7 +230,6 @@ def build_server(
         port=DEFAULT_PORT if port is None else port,
         bind=bind,
         interval=interval,
-        dispatch=dispatch,
         telegram=telegram,
         token=token,
         read_token=read_token,

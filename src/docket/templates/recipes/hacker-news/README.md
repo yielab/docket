@@ -28,7 +28,7 @@ summarises, the Writer writes the two report files and the Reviewer checks and c
   enqueues a task on the blueprint's own pipeline (compile -> draft -> review). The Analyst compiles
   with `rec__query`; the Writer exports the last seven days into `report.md` with `rec__export`,
   most commented first, with each story's summary and discussion, and writes `analysis.md` over
-  everything the set holds. The service must be running (`docket start --dispatch`) for the routine
+  everything the set holds. The service must be running (`docket start`) for the routine
   to fire; the same text can be run once by hand with `docket task add`.
 
 ## Apply it

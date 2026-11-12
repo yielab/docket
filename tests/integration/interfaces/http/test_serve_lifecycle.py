@@ -36,7 +36,7 @@ _BLOCKED_SWEEP = textwrap.dedent(
 
     d.dispatch_pod = _blocked
     from docket.__main__ import main
-    sys.argv = ["docket", "start", "--foreground", "--port", "0", "--dispatch", "--interval", "3600"]
+    sys.argv = ["docket", "start", "--foreground", "--port", "0", "--interval", "3600"]
     main()
     """
 )
@@ -51,7 +51,7 @@ _BROKEN_SWEEP = textwrap.dedent(
 
     q.dispatchable_pods = _boom
     from docket.__main__ import main
-    sys.argv = ["docket", "start", "--foreground", "--port", "0", "--dispatch", "--interval", "3600"]
+    sys.argv = ["docket", "start", "--foreground", "--port", "0", "--interval", "3600"]
     main()
     """
 )

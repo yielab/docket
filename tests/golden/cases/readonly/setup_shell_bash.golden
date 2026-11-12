@@ -30,7 +30,7 @@ _docket_options() {
     "status") echo "--all --json --history --days --pod --help" ;;
     "inbox") echo "--json --since --peek --help" ;;
     "run") echo "--resume --timeout --progress --no-prompt --pipeline --var --dry-run --pod --help" ;;
-    "start") echo "--port --bind --interval --dispatch --telegram --mcp --read-only --token-file --foreground --help" ;;
+    "start") echo "--port --bind --interval --telegram --mcp --read-only --token-file --foreground --help" ;;
     "stop") echo "--wait --help" ;;
     "task") echo "--help" ;;
     "task add") echo "--priority --brief --external-ref --idempotency-key --base-ref --pipeline --gate --max-tokens --autonomy --var --pod --help" ;;

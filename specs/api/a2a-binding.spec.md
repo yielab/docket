@@ -75,7 +75,7 @@ other route (see "Agent card").
   naming the pods. `messageId` becomes the task's `idempotencyKey` (prefixed `a2a-`), so a
   retried send answers the task already created instead of a second one. The task is enqueued
   through the same function as `POST /tasks/<pod>` (channel `http`, so the `pre_input` policy
-  screens the description), and a service running `--dispatch` starts its sweep. The result is
+  screens the description), and the service starts that pod's sweep. The result is
   the `Task` (state `SUBMITTED`). `configuration.pushNotificationConfig`, when present, is
   applied as `tasks/pushNotificationConfig/set` for the new task. `configuration.blocking` is
   ignored: the call never waits for the task.

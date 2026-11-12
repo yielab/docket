@@ -22,7 +22,7 @@ commit `3550cc23`.
   - It runs with no git repository (the basic scenario writes only a README), so no worktree or
     diff is exercised.
   - It runs with `setup sandbox off` and dispatches through foreground `docket run`, not
-    `docket start --dispatch`.
+    `docket start`.
   - It runs about nine subprocesses under the 10 s `integration/` ceiling.
   - Its pipeline declares `on: {REQUEST-CHANGES: {goto: implement}}`, but the scripted reviewer
     always approves, so that branch never runs.

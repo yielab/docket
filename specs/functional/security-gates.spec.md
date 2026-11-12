@@ -819,7 +819,7 @@ rewrite its own gate for the next turn.
     "let a human answer from somewhere else".
     - **Where the mode comes from.** Dispatch resolves each hop's mode: the pod's own
       `approvalMode` (`wait`, `park` or `refuse`) when the pod sets one, otherwise the caller's
-      default (`park` for `docket start --dispatch` and a dispatch without a terminal, `wait` for
+      default (`park` for the `docket start` sweep and a dispatch without a terminal, `wait` for
       a foreground dispatch on a terminal). A `park` or `refuse` mode reaches the driver as the
       internal `DOCKET_APPROVAL_MODE` key of `run_turn`'s `env`, which `DocketDriver` pops into
       this field; it is never read from the process environment, so exporting it does nothing.
@@ -1651,7 +1651,7 @@ of that exact call needs a way to reach a later, re-entered turn without asking 
    planned and before any hop runs. A violation audits `profile.refused` (pod, task and the
    requirements), runs no hop and raises `DispatchError` naming each requirement and its fix; it
    folds into `failure_kind "dispatch_refused"`, which is resumable once the operator fixes the
-   cause. This covers `docket run` and `docket start --dispatch`.
+   cause. This covers `docket run` and the `docket start` sweep.
 5. **One reader.** `docket setup` and `docket status` (and their `--json`, under `profile`) show
    each `lights-out` pod's violations from the same `gather_facts` + `lights_out_violations`
    call; recording `docket setup profile lights-out` lists the fleet-level gaps. With every

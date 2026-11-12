@@ -78,7 +78,7 @@ docket setup model set implementer my-provider/creator/model-id
 
 The exact registered model receives those declared limits in the loop's preflight. A limit you
 do not declare is taken from the provider's own `/models` body when it publishes one (recorded
-in `provider-models.json` at `provider add` and once a day by `docket start --dispatch`), else it
+in `provider-models.json` at `provider add` and once a day by `docket start`), else it
 is unknown; `docket setup provider show <name>` names each limit's source. A second
 `provider add` for the same name replaces its document (an unset field inherits from a built-in of
 the same name). `docket setup provider export <name> [<file>]` prints (or writes) any provider —

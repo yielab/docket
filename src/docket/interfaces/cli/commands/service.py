@@ -18,9 +18,11 @@ import typer
 
 from docket.interfaces.cli.commands import contract as _contract
 from docket.interfaces.cli.commands import mcp as _mcp
+from docket.interfaces.cli.commands import service_options as _options
 from docket.interfaces.cli.commands import service_unit as _unit
 from docket.interfaces.cli.render import ui
 from docket.interfaces.http import server as _server
+from docket.interfaces.http import startup as _startup
 from docket.interfaces.http.sweeps import SERVE_STOP_GRACE_S, SWEEP_ABANDON_WAIT_S
 from docket.kernel import clock as _clock
 from docket.kernel.home import current_home
@@ -123,15 +125,8 @@ def _wait_gone(pid: int, seconds: float) -> bool:
     return running_pid() != pid
 
 
-# The start flags a managed service is run with, in the order `cmd_start` declares them.
-_UNIT_FLAGS = (
-    ("port", "--port"),
-    ("bind", "--bind"),
-    ("interval", "--interval"),
-    ("dispatch", "--dispatch"),
-    ("telegram", "--telegram"),
-    ("token_file", "--token-file"),
-)
+# The start options a service is run with, as `docket start` declares them.
+_OPTION_NAMES = ("port", "bind", "interval", "telegram", "token_file")
 
 
 def _launcher() -> list[str]:
@@ -144,21 +139,18 @@ def _launcher() -> list[str]:
     return [os.path.abspath(first)]
 
 
-def _given_flags(ctx: typer.Context) -> list[str]:
-    """The start flags the user typed, as the unit repeats them; a token file is made absolute."""
-    flags: list[str] = []
-    for name, flag in _UNIT_FLAGS:
+def _given_options(ctx: typer.Context) -> dict[str, object]:
+    """The service options the user typed; a token file is made absolute."""
+    given: dict[str, object] = {}
+    for name in _OPTION_NAMES:
         source = ctx.get_parameter_source(name)
         if source is None or source.name != "COMMANDLINE":
             continue
         value = ctx.params[name]
-        if isinstance(value, bool):
-            flags.append(flag)
-        elif name == "token_file":
-            flags += [flag, os.path.abspath(os.path.expanduser(str(value)))]
-        else:
-            flags += [flag, str(value)]
-    return flags
+        if name == "token_file":
+            value = os.path.abspath(os.path.expanduser(str(value)))
+        given[name] = value
+    return given
 
 
 def _manager() -> str | None:
@@ -248,16 +240,19 @@ def _install_unit(manager: str, command: Sequence[str]) -> tuple[Path, bool]:
     return path, True
 
 
-def _start_managed(ctx: typer.Context, port: int, bind: str) -> bool:
+def _start_managed(options: dict[str, object], port: int, bind: str) -> bool:
     """Hand the service to the host's manager and report; False when there is none to use."""
     manager = _manager()
     if manager is None:
         return False
     token = current_home().root.absolute() / "token"
-    command = _unit.command_line(_launcher(), _given_flags(ctx), token)
+    command = _unit.command_line(_launcher(), _options.flags(options), token)
+    will_run = _startup.will_run()
     _, usable = _install_unit(manager, command)
     if not usable:
         return False
+    if will_run:
+        ui.info(will_run)
     if not _wait_healthy(_probe_host(bind), port, _HEALTH_WAIT_S):
         ui.error(f"docket did not answer on port {port}", "Its last log lines:")
         for line in _log_tail(manager).splitlines():
@@ -281,24 +276,30 @@ def _start_managed(ctx: typer.Context, port: int, bind: str) -> bool:
     return True
 
 
+def _save_options(options: dict[str, object]) -> None:
+    """Keep *options* for the next bare `docket start`; a home that cannot be written to is said,
+    not fatal, because the service is up."""
+    try:
+        _options.save(options)
+    except OSError as exc:
+        ui.warn(f"The service options were not saved: {exc}")
+
+
 def cmd_start(
     ctx: typer.Context,
-    port: int = typer.Option(7331, "--port", "-p", help="Port to bind (default 7331)"),
+    port: int = typer.Option(
+        _options.DEFAULTS["port"], "--port", "-p", help="Port to bind (default 7331)"
+    ),
     bind: str = typer.Option(
-        "127.0.0.1",
+        _options.DEFAULTS["bind"],
         "--bind",
         help="Listen address (default 127.0.0.1, loopback only; any other is reachable off this host)",
     ),
     interval: int = typer.Option(
-        30,
+        _options.DEFAULTS["interval"],
         "--interval",
         "-i",
         help="Sweep refresh interval in seconds (default 30); a wait step ends at its own deadline",
-    ),
-    dispatch: bool = typer.Option(
-        False,
-        "--dispatch",
-        help="Also run each pod's queued tasks through its pipeline (real, costed agent turns)",
     ),
     telegram: bool = typer.Option(
         False, "--telegram", help="Also long-poll docket's own Telegram bot (needs a stored token)"
@@ -324,13 +325,15 @@ def cmd_start(
 
     Returns once the service answers; the system's service manager (systemd or launchd) keeps it
     running after you close the terminal, after a crash and after a reboot. Binds 127.0.0.1
-    unless --bind says otherwise. Always runs the sweeps and /status.json /metrics /health.
-    --dispatch also runs every pod's queue (spends budget), --telegram polls the
-    Telegram bot, --foreground runs it here and blocks (no manager, no unit), --mcp serves
-    docket's tools over stdio and runs nothing else (--mcp --read-only offers only the read
-    tools). Turn it off with `docket stop`.
+    unless --bind says otherwise. Runs every pod's queue (spends budget), due routines and
+    schedules, and serves /status.json /metrics /health. Before it starts it names what it will
+    run. The options you give are saved and a later bare `docket start` reuses them; an option
+    given replaces its saved value. --telegram polls the Telegram bot, --foreground runs it
+    here and blocks (no manager, no unit, nothing saved), --mcp serves docket's tools over stdio
+    and runs nothing else (--mcp --read-only offers only the read tools). Turn it off with
+    `docket stop`.
 
-    Example: docket start --dispatch
+    Example: docket start --port 7400
     """
 
     _process.make_non_dumpable()
@@ -338,22 +341,28 @@ def cmd_start(
         ui.error("--read-only applies to the MCP server", "Add --mcp")
         raise typer.Exit(2)
     if mcp:
-        if dispatch or telegram or token_file is not None:
-            ui.error(
-                "--mcp serves stdio on its own", "Drop --dispatch, --telegram and --token-file"
-            )
+        if telegram or token_file is not None:
+            ui.error("--mcp serves stdio on its own", "Drop --telegram and --token-file")
             raise typer.Exit(2)
 
         raise typer.Exit(_mcp.serve_stdio(read_only=read_only))
 
     if not foreground:
+        options = _options.merge(_options.load(), _given_options(ctx))
+        port = int(str(options.get("port", port)))
+        bind = str(options.get("bind", bind))
+        interval = int(str(options.get("interval", interval)))
+        telegram = bool(options.get("telegram", telegram))
+        token_file = str(options["token_file"]) if "token_file" in options else token_file
         if port == 0:
             ui.error("--port 0 picks a random port", "Give a port, or add --foreground")
             raise typer.Exit(2)
         if is_running():
             ui.error(f"docket is already running (pid {running_pid()})", "Run `docket stop` first")
             raise typer.Exit(1)
-        if _start_managed(ctx, port, bind):
+        started = _start_managed(options, port, bind)
+        _save_options(options)
+        if started:
             return
         ui.info(_FALLBACK)
 
@@ -384,7 +393,6 @@ def cmd_start(
             port=port,
             bind=bind,
             interval=interval,
-            dispatch=dispatch,
             telegram=telegram,
             token_file=token_file,
             before_exit=_release,

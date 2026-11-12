@@ -45,14 +45,23 @@ SUBJECT = "docket.interfaces.http.server"
 _TEST_TOKEN = "test-serve-token-tasks-p22-2"
 
 
+@pytest.fixture(autouse=True)
+def submitted(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Every service sweeps a pod its task was posted to; here that sweep is recorded, not run."""
+    from docket.interfaces.http import server as _server
+
+    seen: list[str] = []
+    monkeypatch.setattr(_server, "_submit_pod_sweep", lambda p: seen.append(p) or True)
+    return seen
+
+
 @contextmanager
-def _live_server(dispatch_on: bool = False) -> Iterator[tuple[str, str]]:
+def _live_server() -> Iterator[tuple[str, str]]:
     """Built inside the seeded home: the server serves the home it was built in."""
 
     class _Handler(_DocketHandler):
         serve_token = _TEST_TOKEN
 
-    _Handler.dispatch_on = dispatch_on
     srv = ContextHTTPServer(("127.0.0.1", 0), _Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
@@ -517,38 +526,26 @@ class TestStructuredTask:
 
 
 class TestPostEnqueueSweep:
-    def test_a_posted_task_starts_its_pods_sweep_when_dispatch_is_on(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
+    def test_a_posted_task_starts_its_pods_sweep(
+        self, tmp_path: Path, submitted: list[str]
     ) -> None:
-        """POST /tasks/<pod> with dispatch on submits one sweep for that pod."""
-        from docket.interfaces.http import server as _server
-
-        with _seed_pod(tmp_path), _live_server(dispatch_on=True) as dispatching_server:
-            submitted: list[str] = []
-            monkeypatch.setattr(_server, "_submit_pod_sweep", lambda p: submitted.append(p) or True)
-            url, token = dispatching_server
-
+        """POST /tasks/<pod> submits one sweep for that pod."""
+        with _seed_pod(tmp_path), _live_server() as (url, token):
             status, _body = _post(f"{url}/tasks/demo", {"description": "go"}, token)
 
             assert status == 201
             assert submitted == ["demo"]
 
-    def test_a_posted_task_starts_no_sweep_when_dispatch_is_off(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    def test_a_repeated_post_of_the_same_task_starts_no_second_sweep(
+        self, tmp_path: Path, submitted: list[str]
     ) -> None:
-        """Without dispatch the enqueue never submits a sweep."""
-        from docket.interfaces.http import server as _server
+        """An idempotent repeat creates nothing, so it submits nothing."""
+        body = {"description": "go", "idempotencyKey": "k1"}
+        with _seed_pod(tmp_path), _live_server() as (url, token):
+            _post(f"{url}/tasks/demo", body, token)
+            _post(f"{url}/tasks/demo", body, token)
 
-        with _seed_pod(tmp_path), _live_server() as live_server:
-            submitted: list[str] = []
-            monkeypatch.setattr(_server, "_submit_pod_sweep", lambda p: submitted.append(p) or True)
-            url, token = live_server
-
-            _post(f"{url}/tasks/demo", {"description": "go"}, token)
-
-            assert submitted == []
+            assert submitted == ["demo"]
 
 
 class TestTokenBudget:

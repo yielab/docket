@@ -91,7 +91,7 @@ def parked(tmp_path: Path, fake_model: Any) -> Iterator[tuple[Service, str]]:
     )
     w, task_id = park(tmp_path, model, PIPELINE)
     assert w.task(task_id)["task"]["status"] == "waiting_input"
-    with w.service(dispatch=False) as service:
+    with w.service() as service:
         yield service, task_id
 
 
@@ -102,7 +102,7 @@ def serving(
     """A service over a task a real run of *pipeline* parked at *status*."""
     w, task_id = park(root, model, pipeline)
     assert w.task(task_id)["task"]["status"] == status
-    with w.service(dispatch=False) as service:
+    with w.service() as service:
         yield service, task_id
 
 
@@ -259,13 +259,13 @@ def test_a_cursor_sees_a_record_that_expires_after_it_was_read(
         script={"implementer": [call("consult", "k1", questions=[QUESTION]), say("done")]}
     )
     w, _ = park(tmp_path, model, PIPELINE)
-    with w.service(dispatch=False) as service:
+    with w.service() as service:
         _, body = service.get("/escalations?since=0")
         (pending,) = body["escalations"]
         cursor = body["next"]
 
     w.env["DOCKET_CLOCK_OFFSET_S"] = str(10 * 86400)
-    with w.service(dispatch=False) as service:
+    with w.service() as service:
         w.wait_for(
             lambda: service.get(f"/escalations?since={cursor}")[1]["escalations"],
             what="the question to expire",

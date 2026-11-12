@@ -12,6 +12,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+import pytest
 from tests.support.fakes import FakeDriver
 from tests.support.http import get as _get
 from tests.support.http import post as _post
@@ -21,6 +22,7 @@ from tests.support.task_unit_harness import _runner
 
 from docket.hops.application import sweep as _sweep
 from docket.interfaces.cli.app import app
+from docket.interfaces.http import server as _server_module
 from docket.interfaces.http.server import _DocketHandler
 from docket.kernel.threads import ContextHTTPServer
 from docket.tasks.application.repository import TaskRepository
@@ -37,12 +39,17 @@ steps:
 """
 
 
+@pytest.fixture(autouse=True)
+def _no_sweeps(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A posted task starts its pod's sweep; the test runs the pod itself, so none is started."""
+    monkeypatch.setattr(_server_module, "_submit_pod_sweep", lambda project: True)
+
+
 @contextmanager
 def _live_server() -> Iterator[str]:
     class _Handler(_DocketHandler):
         serve_token = _TOKEN
 
-    _Handler.dispatch_on = False
     srv = ContextHTTPServer(("127.0.0.1", 0), _Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:

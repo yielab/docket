@@ -63,7 +63,7 @@ def test_build_app_carries_every_handle(home: Home) -> None:
 def test_build_server_defaults_and_pinned_token(home: Home) -> None:
     plan = bootstrap.build_server(replace(home, serve_token="pinned"))
     assert (plan.port, plan.bind, plan.interval) == (7331, "127.0.0.1", 30)
-    assert (plan.dispatch, plan.telegram, plan.token_file) == (False, False, None)
+    assert (plan.telegram, plan.token_file) == (False, None)
     assert plan.token == "pinned"
 
 
@@ -74,11 +74,11 @@ def test_build_server_reuses_a_given_token_unless_the_environment_pins_one(home:
 
 
 def test_build_server_mints_a_fresh_token_per_plan(home: Home) -> None:
-    first = bootstrap.build_server(home, port=0, dispatch=True, token_file="t")
+    first = bootstrap.build_server(home, port=0, token_file="t")
     second = bootstrap.build_server(home)
     assert first.token != second.token
     assert len(first.token) >= 32
-    assert (first.port, first.dispatch, first.token_file) == (0, True, "t")
+    assert (first.port, first.token_file) == (0, "t")
 
 
 def test_build_server_carries_the_homes_read_token(home: Home) -> None:

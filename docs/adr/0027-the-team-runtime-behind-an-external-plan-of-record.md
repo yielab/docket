@@ -13,7 +13,7 @@ to a long-lived pod, through one harness with no modes, and never has to work ar
 
 ## The request, on one screen
 
-1. **One door: HTTP against `docket start --dispatch`, API version 5.** An external plan of
+1. **One door: HTTP against `docket start`, API version 5.** An external plan of
    record enqueues into a pod, follows the pod's trace with the cursor that already exists, and
    reads, cancels, retries and diffs a task over the same routes. `docket exec` and everything
    that existed only for it are deleted in the same release, with no alias, notice, hint,
@@ -99,7 +99,7 @@ Tack merges and counts money; the verifier signs; docket runs the work and recor
 
 One harness, no modes. Tack designs it in its own repository; what it needs from this side:
 
-- Start and supervise `docket start --dispatch --bind 127.0.0.1 --port <n> --token-file <f>`;
+- Start and supervise `docket start --bind 127.0.0.1 --port <n> --token-file <f>`;
   read `apiVersion` from `GET /status.json`; refuse anything but `"5"` by name.
 - Ensure the pod: `POST /pods {"name","location","blueprint":"software","ensure":true}` gives
   the lean default team (lead + implementer); a project with `.docket/teams/<pod>/` gets its
@@ -184,7 +184,7 @@ The server queues; nothing fails. Parallel tasks inside a pod would only wait in
 provider, which is why point 10 defers them to a trigger measured with a remote provider.
 
 **Measurement 3, a stop signal mid-hop** (throwaway `HOME`, local model, one pod, one task,
-`docket start --dispatch --port 7399`, `kill -TERM` while the implementer hop ran):
+`docket start --port 7399`, `kill -TERM` while the implementer hop ran):
 
 - The daemon printed `stopping: waiting for 1 pod sweep(s)` and exited `0` after **91 s**: the
   first signal waits for the whole sweep, which here was the task's remaining two hops. With a

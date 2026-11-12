@@ -1,6 +1,6 @@
 # CLI Interface Contract Specification
 
-**Version**: 5.19.0
+**Version**: 5.20.0
 **Status**: Complete. Every command, verb and flag below is in the live command tree (`docket
 --help`, generated `docs/commands.md`).
 **Last Updated**: 2026-11-11
@@ -441,7 +441,7 @@ running the allowed version (`-> Running with the version you allowed on <date>.
 terminal the allowed version runs and `! The repository changed a command that needs your OK.
 Running with the version you allowed on <date>. To review it, run docket run on a terminal.` is
 printed. A shell-like `allowCommands` in the changed repository is never applied. Only the typed
-`run` reads `.docket/`: `docket start --dispatch` and every other dispatch path never do
+`run` reads `.docket/`: `docket start` and every other dispatch path never do
 (ADR 0012).
 **Output**: the banner of runnable steps, one line per task, one summary line, one `Next:` line.
 **Return**: `0` on success or an expected pause, `1` when a task ended `failed`, the run record
@@ -492,7 +492,7 @@ Each state-changing verb ends with one `Next:` line on stderr.
   slot (`-` when it never fired) and `enabled`, nearest scope first; a file in the pod's scopes that
   does not load is listed with its error and exits 1. `--json` prints a list of `{name, schedule,
   tz, scope, enabled, catchUp, overlap, next, last}`. A pod with none prints `No routines in
-  pod '<pod>'.` and exits 0. A routine fires only under `docket start --dispatch`.
+  pod '<pod>'.` and exits 0. A routine fires only while the service (`docket start`) runs.
 
 - `records [SET] [--sql "<SELECT>"] [--limit N] [--csv FILE] [--json]`: what the pod keeps in its
   records file (pod-records.spec.md "The CLI"), read-only. With no `SET`, one row per set the pod's
@@ -666,7 +666,7 @@ catalog, idempotent, in two modes chosen by the terminal (the interaction contra
 command that fixes it — the model endpoint (the only required piece: a provider, its credential,
 and `lead`/`implementer` resolving to a model), notifications (`console only (nobody is told)` is
 a warning), the sandbox (state and the backend found: landlock, seatbelt or a chosen docker), shell completion and the
-background service (`running (pid <n>, port <n>)` while another process holds the lock on `serve.pid`, else `not running` with the command `docket start`; `ok` means running). The report is computed by `readiness()`, which prints and writes nothing;
+background service (`running (pid <n>, port <n>)` while another process holds the lock on `serve.pid`, else `not running` with the command `docket start`; `ok` means running; when `state/service-options.json` holds options that differ from the defaults, the reason ends with `; saved options: port 7400, telegram`). The report is computed by `readiness()`, which prints and writes nothing;
 `init` and `run` read it.
 - **On a terminal** it continues by asking only for what is missing, required first: choose a
   provider (the catalog's built-ins plus `local`), the credential (stored 0600, never echoed),
@@ -915,20 +915,19 @@ pod is `--pod`, then `DOCKET_POD`, then the registered codebase containing the c
 
 #### docket start
 **Purpose**: Turn the background service on — refresh fleet status, serve the local HTTP API and
-optionally drive pod dispatch pipelines. The operating system keeps it running; docket does not
+drive every pod's dispatch pipelines. The operating system keeps it running; docket does not
 daemonize and does not supervise
-**Syntax**: `docket start [--port <n>] [--bind <addr>] [--interval <s>] [--dispatch] [--telegram] [--mcp] [--read-only] [--token-file <path>] [--foreground]`
+**Syntax**: `docket start [--port <n>] [--bind <addr>] [--interval <s>] [--telegram] [--mcp] [--read-only] [--token-file <path>] [--foreground]`
 **Options**:
 - `--port`/`-p <n>`: Listen port for the HTTP API (default: 7331); `0` (a random port) is accepted only with `--foreground`, otherwise exit 2
 - `--bind <addr>`: Listen address for the HTTP API (default: `127.0.0.1`, loopback only; any other address is reachable off this host)
 - `--interval`/`-i <s>`: Sweep refresh interval in seconds (default: 30). A `wait` step does not wait for it: it ends at its own deadline (pod-dispatch.spec.md "Wait steps")
-- `--dispatch`: On each refresh, also run every pod's pending tasks through its pipeline (real, costed LLM turns; budget-gated and traced). Off by default — plain `docket start` never dispatches on its own.
 - `--telegram`: Long-poll docket's own Telegram bot for `/status` `/delegate`
   `/answer` (needs the stored `TELEGRAM_BOT_TOKEN` credential; without it the channel stays
   idle; see telegram-integration.spec.md)
 - `--mcp`: Serve docket's control plane as an MCP stdio server instead of the HTTP service
   (`mcp-server.spec.md`); it is always a foreground process, prints nothing to stdout but
-  JSON-RPC and exits 2 when combined with `--dispatch`, `--telegram` or `--token-file`
+  JSON-RPC and exits 2 when combined with `--telegram` or `--token-file`
 - `--read-only`: With `--mcp`, register only the seven read tools; exits 2 without `--mcp`
 - `--token-file <path>`: Write the Bearer token for the authenticated routes to this file (0600)
   instead of printing it. When `DOCKET_SERVE_TOKEN` is unset and the path is already a regular
@@ -939,6 +938,31 @@ daemonize and does not supervise
   (for a debugger, or a supervisor that owns the process, such as Tack's runner); it writes no
   unit and touches no service manager
 
+**What a service runs.** Every HTTP service dispatches: on each refresh it runs every pod's
+pending tasks through its pipeline (real, costed LLM turns; budget-gated and traced), fires due
+routines and schedules, and refreshes the providers' published limits once a day. There is no flag
+to turn that off, and `--dispatch` does not exist: an old invocation exits 2 as an unknown option.
+`--mcp` is the one mode that runs nothing. `GET /health` reports `dispatch.on` as `true`.
+
+Before it serves, the service names in one line what it is about to run: for each pod with pending
+tasks, `<n> pending task(s) in <pod>`, then for each pod with a routine already due,
+`<n> routine(s) due in <pod>`, all after `will run ` and joined by `; ` (for example `will run 3
+pending tasks in app-dev; 1 routine due in app-dev`). Nothing pending and nothing due: no line.
+The counts come from the pod queues (`dispatchable_pods`, the task repository) and the routine
+reader (`load_routines`, read-only: the check records nothing); a failure to read them prints no
+line and never stops the start. `docket start` prints the line, and the foreground service logs it
+with `[serve]` (`serve_log`) before its first sweep.
+
+**Saved options.** The service options of a `docket start` without `--foreground` (`--port`,
+`--bind`, `--interval`, `--telegram`, `--token-file`) are saved in `$DOCKET_HOME/state/service-options.json`
+(written only through `platform/store.py`) once the service answers (or, with no manager, just
+before it serves in the foreground). A later `docket start` without `--foreground` uses the saved
+options, and an option typed on that command replaces the saved one for that option (a token path is
+saved absolute). Only the options ever typed are saved, so an option never typed keeps following the
+default. `--telegram` has no negation: a saved `--telegram` is dropped by deleting the file.
+`docket stop` removes the unit and keeps the file. `--foreground` neither reads nor writes it: its
+supervisor, the unit or a plan of record's runner, passes its own options. `--mcp` saves nothing.
+
 **The service manager.** Without `--foreground`, `docket start` returns once the service answers,
 and the service survives a closed terminal, a crash and a reboot. The manager is systemd's user
 manager on Linux (`systemctl` on `PATH`) and launchd on macOS (`launchctl` on `PATH`); there is
@@ -947,14 +971,15 @@ no system-wide unit, no Homebrew `service` block and no other supervisor. In ord
 2. It writes the unit (below) to `~/.config/systemd/user/docket-serve.service`, or the
    LaunchAgent to `~/Library/LaunchAgents/com.docket.serve.plist`. The unit runs the launcher
    (`sys.argv[0]` made absolute; `python -m docket` when run that way) with
-   `start --foreground`, then the flags exactly as given and in the order given, then
-   `--token-file <home>/token` when none was given. It sets `DOCKET_HOME` when the home is not
+   `start --foreground`, then the options in force (the saved ones, replaced by those typed) as the
+   flags `--port`, `--bind`, `--interval`, `--telegram`, `--token-file`, in that order and only
+   those that were ever typed, then `--token-file <home>/token` when none is in force. It sets `DOCKET_HOME` when the home is not
    `~/.docket` and `PYTHONUNBUFFERED=1`; it holds no secret, no token value and no other
    environment.
 3. It calls `systemctl --user daemon-reload`, then `systemctl --user enable --now
    docket-serve.service` (launchd: `launchctl bootout` of a stale label, ignoring failure, then
    `launchctl bootstrap gui/<uid> <plist>`), and waits up to 10 s for `GET /health` on the port.
-4. It prints four lines: "docket is running (pid <pid>, port <port>)."; whether it comes back
+4. It prints the will-run line (above) when there is one, then four lines: "docket is running (pid <pid>, port <port>)."; whether it comes back
    (`It comes back after a reboot.`, or, on Linux when `loginctl show-user` reports `Linger=no`
    or cannot be read, `It comes back at login. To survive a reboot with nobody logged in, run:
    loginctl enable-linger`; on macOS `It comes back when you log in.`); where the log is
@@ -975,7 +1000,7 @@ number and stdout and stderr in `<home>/logs/service.log` (docket does not rotat
 **Output** (foreground): serves the HTTP API on `http://<bind>:<port>/` — three unauthenticated read routes
 (`/status.json`, `/metrics`, `/health`); every other route needs the Bearer token. The route
 contracts live in serve-read-api.spec.md and operator-api.spec.md.
-With `--dispatch`, also logs each dispatch hop. Every `[serve]` and `stopping:` line starts with an
+The service also logs each dispatch hop. Every `[serve]` and `stopping:` line starts with an
 ISO-8601 UTC time (`2026-11-11T09:30:00Z [serve] sweep: ...`).
 `$DOCKET_HOME/serve.pid` is a lock: before serving, the foreground process takes an exclusive,
 non-blocking lock on it, writes its pid into it (first line) and, once listening, its port
@@ -985,7 +1010,8 @@ names, so a stale file naming a pid that now belongs to an unrelated process is 
 **Return**: 0 on clean shutdown (Ctrl-C or `docket stop`) of a foreground process, and 0 once the
 managed service answers; 1 when a service is already running (the message names the pid in the lock
 file) or the managed service does not answer; 2 for `--mcp` with a flag that prints to stdout,
-`--read-only` without `--mcp`, or `--port 0` without `--foreground`. A foreground service exits 143
+`--read-only` without `--mcp`, `--port 0` without `--foreground`, or an option that does not exist
+(`--dispatch` included). A foreground service exits 143
 when the stop deadline abandoned its sweeps after SIGTERM and 130 after SIGINT
 
 #### docket stop
@@ -999,7 +1025,8 @@ When the unit `docket start` wrote is present, `stop` runs `systemctl --user dis
 docket-serve.service` (launchd: `launchctl bootout gui/<uid>/com.docket.serve`), waits on the lock
 until the service is gone, and deletes the unit, so a stopped service does not come back at the
 next boot. A service the lock still shows after that (one run with `--foreground`) and a service
-with no unit are stopped by signal: one SIGTERM, then a second after `--wait` seconds.
+with no unit are stopped by signal: one SIGTERM, then a second after `--wait` seconds. `stop`
+keeps the saved options, so `docket stop` then `docket start` comes back as it was.
 **Output**: "docket stopped." and `Next: docket start`, the same line however it was stopped; nothing
 running (no process holds the lock on `serve.pid` and no unit exists) is reported as "docket is not
 running.", leaves any other process alone and is not an error
@@ -1191,8 +1218,8 @@ opposite decision already won, one that ended, and one with no record.
 - `--progress` forces the rendering above even when stderr is not a TTY.
 - `--no-prompt` disables the in-place prompt even when stdin is a TTY; rendering is unaffected.
 
-Neither flag applies to a non-interactive dispatch caller (`start
---dispatch`, a due schedule, the MCP `dispatch` tool) — this section governs only the foreground
+Neither flag applies to a non-interactive dispatch caller (the `start`
+service, a due schedule, the MCP `dispatch` tool) — this section governs only the foreground
 `docket run`.
 
 ## Error Message Standards

@@ -1,6 +1,6 @@
 """An external plan of record drives a task over HTTP: it is posted, gated, approved and served.
 
-The service runs as ``docket start --dispatch`` and every step is an HTTP call, the way a plan of
+The service runs as ``docket start`` and every step is an HTTP call, the way a plan of
 record such as a project board makes it. The product runs for real: the pod, its review, the
 sweep, the task worktree, the approval queue, the audit log. Only the model is faked, one
 scripted reply per turn.
@@ -219,7 +219,7 @@ def test_a_task_that_asks_for_wider_permissions_is_refused(
         "restrictions": {"policies": [{**allow_bash, "then": "block"}]},
     }
 
-    with w.service(dispatch=False) as svc:
+    with w.service() as svc:
         _, before = svc.get(f"/tasks/{w.pod}")
         status, refused = svc.post(f"/tasks/{w.pod}", wider)
         _, after = svc.get(f"/tasks/{w.pod}")
@@ -231,7 +231,6 @@ def test_a_task_that_asks_for_wider_permissions_is_refused(
     assert (status_narrower, created["created"]) == (201, True)
     enqueued = [r for r in oracles.audit_rows(w) if r["action"] == "task.enqueue"]
     assert [created["task"] in r["detail"] for r in enqueued] == [True]
-    assert model.requests == []
 
 
 CHAT = "name: chat\nsteps:\n  - chat: lead\n"

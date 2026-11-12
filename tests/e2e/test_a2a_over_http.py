@@ -1,6 +1,6 @@
 """An A2A client drives a task over ``POST /a2a``: it is sent, parks, is answered and completes.
 
-The service runs as ``docket start --dispatch`` and every step is a JSON-RPC call, the way an A2A
+The service runs as ``docket start`` and every step is a JSON-RPC call, the way an A2A
 client such as a project board makes it. The product runs for real: the pod, the sweep, the task
 worktree, the approval queue, the audit log. Only the model is faked, one scripted reply per turn.
 """

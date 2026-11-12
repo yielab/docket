@@ -1,13 +1,13 @@
 # Operator API (HTTP, version 6) -- contract spec
 
-**Version**: 7.31.1
+**Version**: 7.32.0
 **Status**: Implemented (ADR 0027, ADR 0029). The server reports `apiVersion` `"6"`.
-**Last Updated**: 2026-11-08
+**Last Updated**: 2026-11-11
 
 ## Purpose
 
 This specification defines the routes an external plan of record (a project manager, a CI job,
-an operator's script) uses to run work on a long-lived pod through `docket start --dispatch`:
+an operator's script) uses to run work on a long-lived pod through `docket start`:
 enqueue an addressable task, follow its hops, cancel, retry and diff it, read and apply a pod's
 configuration, and read the corrections ledger. It is the one door for a program; the CLI is
 the door for a person, and both run the same domain functions: a route exposes what the CLI
@@ -28,7 +28,7 @@ This specification covers:
 - `GET /pods`, `GET /pods/<p>`, `POST /pods` with `ensure`, `POST /pods/<p>/apply`,
   `POST /pods/<p>/resume`, `GET /pods/<p>/corrections`, `GET /pods/<p>/memory`,
   `POST /pods/<p>/memory/<id>`, `GET /pods/<p>/records`, `GET /pods/<p>/records/<set>`
-- The `dispatch` block of `GET /health` under `--dispatch`
+- The `dispatch` block of `GET /health`
 - Re-attaching a client after a restart, and the `check_changed` approval a consumer sees
 - Status codes and error bodies
 
@@ -673,10 +673,10 @@ A task record lists the escalations opened for it as `escalations`, and `GET /in
 one a task waits on as the `escalation` of its task view. An approval's `apr-` token is not an
 address: no response and no request body carries it.
 
-### `/health` under dispatch
+### `/health` dispatch block
 
 The keys and the unauthenticated access of `GET /health` are owned by `serve-read-api.spec.md`.
-Under `docket start --dispatch` its `dispatch` block reads:
+Under `docket start` its `dispatch` block reads:
 
 ```json
 {"status": "ok", "apiVersion": "6",
@@ -684,7 +684,7 @@ Under `docket start --dispatch` its `dispatch` block reads:
 ```
 
 `inflight` lists the pods whose sweep is running, `stopping` is true after the first stop signal,
-and `on` is false when `--dispatch` was not given.
+and `on` is `true` for every HTTP service (every service dispatches; there is no flag to turn it off).
 
 ### Re-attaching after a restart
 
@@ -701,7 +701,7 @@ rule below holds because the pod's task list and the approval records, on disk u
    instance parked. The pause's own `expiresAt` is on its record (`GET /escalations`).
 3. A resolution moves the task to `pending` and starts nothing (a grant of a `check_changed`
    escalation is the exception: it ends the task `done`, see "Check changed" below). The next sweep tick
-   (every 30 s by default under `--dispatch`) or `POST /dispatch/<pod>` resumes it at the hop it stopped on; a
+   (every 30 s by default) or `POST /dispatch/<pod>` resumes it at the hop it stopped on; a
    completed hop is never re-run.
 4. Use one `idempotencyKey` per attempt. The key binds to the task for as long as the task is in
    the pod's queue, whatever its status: a retry that reuses the key after a failure answers
@@ -717,7 +717,7 @@ rule below holds because the pod's task list and the approval records, on disk u
 5a. A task at `L5` whose tool call needs approval fails at once with `failureKind: "needs_human"`
    (`security-gates.spec.md` "Autonomy levels" item 4) and is final until `POST .../retry`, which
    a caller uses to run it again at `L3`.
-6. A `failed` task with `failureKind: "stale_claim"` is transient under `--dispatch`: the sweep
+6. A `failed` task with `failureKind: "stale_claim"` is transient: the sweep
    resumes it from its last persisted hop on the next tick. A `failed` task with any other
    `failureKind` (except a settled `dispatch_refused`, which the sweep also resumes) is final
    until `POST .../retry`.

@@ -1,6 +1,6 @@
 """Pod pipeline dispatch: drives queued tasks through lead -> implementer -> reviewer,
 one real agent turn per present role, with a trace event and budget check per hop. Always within
-a single pod; invoked only by an explicit trigger or the opt-in ``serve --dispatch`` loop.
+a single pod; invoked only by an explicit trigger or the ``docket start`` loop.
 Behavioral contract: specs/functional/pod-dispatch.spec.md (claiming, crash recovery, retries,
 timeouts, budget/auto-pause, require_approval/``waiting_approval``, verify/verdict/PASS-FAIL
 gates) and specs/functional/security-gates.spec.md (``pre_input``/``pre_output``/``pre_tool_call``).

@@ -1,4 +1,4 @@
-"""The sweep loop dispatch path records a run (``serve._run_sweeps(dispatch=True)``).
+"""The sweep loop dispatch path records a run (``serve._run_sweeps()``).
 
 Split from ``test_dispatch_run_records.py``, which covers the CLI, webhook and schedule paths.
 ``dispatch_pod`` is monkeypatched at the call site to stay hermetic -- pipeline internals are
@@ -54,7 +54,7 @@ class TestSweepDispatchPath:
 
             monkeypatch.setattr("docket.hops.application.sweep.dispatch_pod", _fake_dispatch_pod)
 
-            _server._run_sweeps(dispatch=True)
+            _server._run_sweeps()
             assert _sweeps._drain_sweeps(timeout=10)
 
             records = _runs.list_runs("sweepdemo")
@@ -81,7 +81,7 @@ class TestSweepDispatchPath:
 
                 monkeypatch.setattr("docket.hops.application.sweep.dispatch_pod", _selective_boom)
 
-                _server._run_sweeps(dispatch=True)
+                _server._run_sweeps()
                 assert _sweeps._drain_sweeps(timeout=10)  # must not raise
 
                 a_records = _runs.list_runs("pod-a")
@@ -126,7 +126,7 @@ class TestSweepWorkers:
 
             monkeypatch.setattr("docket.hops.application.sweep.dispatch_pod", _fake)
             try:
-                _server._run_sweeps(dispatch=True)
+                _server._run_sweeps()
                 assert b_done.wait(10), "pod-b never ran while pod-a was blocked"
                 assert _sweeps._drain_sweeps(timeout=0.05) is False
             finally:
@@ -157,9 +157,9 @@ class TestSweepWorkers:
 
             monkeypatch.setattr("docket.hops.application.sweep.dispatch_pod", _fake)
             try:
-                _server._run_sweeps(dispatch=True)
+                _server._run_sweeps()
                 assert started.wait(10)
-                _server._run_sweeps(dispatch=True)
+                _server._run_sweeps()
             finally:
                 release.set()
             assert _sweeps._drain_sweeps(timeout=10)
@@ -185,7 +185,7 @@ class TestSweepWorkers:
 
             monkeypatch.setattr("docket.hops.application.sweep.dispatch_pod", _fake)
             try:
-                _server._run_sweeps(dispatch=True)
+                _server._run_sweeps()
                 assert a_started.wait(10)
                 assert _sweeps._drain_sweeps(timeout=0.2) is False
                 assert started == ["pod-a"]
@@ -212,7 +212,7 @@ class TestSweepWorkers:
             monkeypatch.setattr("docket.hops.application.sweep.dispatch_pod", _fake)
             monkeypatch.setattr(_sweeps, "check_schedules", lambda _now: None)
             stop = threading.Event()
-            loop = new_thread(target=_server._sweep_loop, args=(0.01, stop, True), daemon=True)
+            loop = new_thread(target=_server._sweep_loop, args=(0.01, stop), daemon=True)
             loop.start()
             try:
                 assert started.wait(10)

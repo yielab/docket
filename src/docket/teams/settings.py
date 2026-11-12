@@ -84,7 +84,7 @@ def pod_approval_mode(
 ) -> Literal["wait", "park", "refuse"]:
     """The pod's configured unattended-approval posture: an explicit Lead ``approvalMode``
     always wins; an unset one resolves through *caller_default* instead of a fixed "wait"."""
-    # ADR 0016 SS2: `serve --dispatch`'s sweep and a non-TTY foreground dispatch pass
+    # ADR 0016 SS2: `docket start`'s sweep and a non-TTY foreground dispatch pass
     # "park", a TTY foreground dispatch passes "wait" -- see `_compose_hop`.
     if pod_approval_mode_is_set(project):
         return load_pod_settings(project).approval_mode

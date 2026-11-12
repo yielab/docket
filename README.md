@@ -98,7 +98,7 @@ A pod does not have to work on code. `docket init --blueprint <shape>` creates o
 
 - The last three work in a plain directory, not a repository. Plain `docket init` is a lean `build`
   team, a Lead and an Implementer; `--pod full` adds the Reviewer.
-- A routine creates tasks on its schedule while `docket start --dispatch` runs.
+- A routine creates tasks on its schedule while `docket start` runs.
 - A role cannot send anything outside the machine unless it names a send tool, and every send is
   audited. A `respond` pod needs the operator's role overlay to name the Actor's send tool; the
   `outward` recipe adds a daily quota per pod and makes the sender ask a person first.
@@ -201,7 +201,7 @@ What docket does not do, so you know what to arrange yourself:
 - **The model must support tool calling.** Agents act only through tool calls, so an endpoint that
   only chats cannot do the work. Small local models call tools less reliably.
 - **It runs on one machine for one operator.** There are no tenants and no hosted service; a
-  routine fires only while `docket start --dispatch` runs here.
+  routine fires only while `docket start` runs here.
 - **Tokens are measured; dollars are not shown.** docket reports measured token counts and no
   dollar figure, and a pod's budget limit counts tokens.
 

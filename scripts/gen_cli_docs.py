@@ -498,7 +498,7 @@ _ENV_VAR_ROWS: list[tuple[tuple[str, ...], str, str]] = [
     ),
     (
         ("DISPATCH_SWEEP_WORKERS",),
-        "`docket start --dispatch`: how many pods one sweep tick runs at once (`1` is serial)",
+        "`docket start`: how many pods one sweep tick runs at once (`1` is serial)",
         "`4`",
     ),
     (

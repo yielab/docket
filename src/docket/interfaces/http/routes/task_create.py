@@ -133,6 +133,6 @@ def post_task(h: HttpExchange, project: str) -> None:
     if task.status == Status.waiting_approval:
         stored = TaskRepository.for_pod(project).get(task.id)
         task_resp["escalation"] = stored.escalations[-1] if stored and stored.escalations else ""
-    elif created and h.dispatch_on:
+    elif created:
         h._submit_sweep(project)
     h._send(json.dumps(task_resp).encode(), "application/json", status=201 if created else 200)

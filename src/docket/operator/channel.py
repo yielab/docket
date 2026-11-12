@@ -70,7 +70,7 @@ _UNREACHED_WARNING = (
 
 def unreached_warning(delivering: Sequence[str]) -> str | None:
     """The one text every surface prints when nothing delivers beyond the console (doctor,
-    `serve --dispatch`, `init`, the post-dispatch flush); ``None`` once something does."""
+    `start`, `init`, the post-dispatch flush); ``None`` once something does."""
     return None if delivering else _UNREACHED_WARNING
 
 

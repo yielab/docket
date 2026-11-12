@@ -68,7 +68,7 @@ docket pod roles                             # every role: built-in, starter, yo
 docket task add "<task>"            # queue a task
 docket pod plan                         # what would run, without running it
 docket run                     # run the pipeline once, now
-docket start --dispatch                       # drain every pod's queue in the background
+docket start                                  # drain every pod's queue in the background
 
 # What needs you
 docket inbox                                  # every pod's waiting/blocked tasks and pending approvals

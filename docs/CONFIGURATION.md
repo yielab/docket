@@ -65,12 +65,13 @@ noted.
     ├── audit.log                       first change hash-chained record of every mutation (one rotated generation, `audit.log.1`)
     ├── audit.head                      first change the last appended `seq` and hash, which `docket log verify` checks the log's end against
     ├── serve.pid                       start        a lock held by the running service, holding its pid and port; removed when it stops
+    ├── service-options.json            start        the options a `docket start` was given (port, bind, interval, telegram, token file), reused by a bare `docket start`; `docket stop` keeps it
     ├── exporters-health.json           first export delivery counters per enabled exporter
     ├── channels-health.json            first notify delivery counters per enabled channel
     ├── notify-state.json               first notify the dedupe snapshot `docket setup notify flush` diffs against
     ├── inbox-cursor.json               inbox        the last `docket inbox` call's cursor (skipped by --peek/--since)
     ├── docket-schedules.json           pod set      dispatch schedules (`docket pod set schedule`)
-    ├── docket-routines.json            start --dispatch  the last slot each routine fired, per `<pod>/<routine>`
+    ├── docket-routines.json            start             the last slot each routine fired, per `<pod>/<routine>`
     ├── quota.json                      a send ran   per pod, one `[epoch, tool]` pair per send of the last day, which a `limit:` policy counts (§3.6)
     ├── prompt-tests.json               pod test     the result of a prompt's tests per model and prompt hash
     ├── reviewed-repos.json             init, pod update, run  the sets of repository commands you approved, per codebase and pod
@@ -274,7 +275,7 @@ is no per-agent pin. A role file's or a pipeline step's `model:` overrides it fo
 
 `--ctx` and `--max-tokens` are optional: a value you give is the model's declared limit, and
 one you leave out is what the provider's `/models` publishes (recorded at `provider add` and once
-a day by `docket start --dispatch`), else unknown. They are the limits docket checks requests
+a day by `docket start`), else unknown. They are the limits docket checks requests
 against, and `docket setup provider show <name>` prints each with its source (declared, observed
 on a date, or unknown). The `local` profile (below) sizes a tool result and a `read` as a share of the
 model's context window, so a small-context local server needs no extra setting;
@@ -580,7 +581,7 @@ statically, or a redirect outside the pod's roots, which still ask.
   metacharacters, opaque names (`eval`, `source`, …) and high-risk-class bins (`git`, `npm`) are
   rejected at write time; a redirected call still asks unless every target is inside the workspace. Policies remain stricter-only: an `allow`
   policy cannot loosen the classifier.
-- **In an unattended run,** an ask does not block at all by default: `docket start --dispatch`'s
+- **In an unattended run,** an ask does not block at all by default: `docket start`'s
   sweep and a non-interactive `docket run` both resolve an unset `approvalMode` to
   `park` (§3.15) — the first ask records the call and parks the task `waiting_approval`
   immediately, ending the turn rather than eating a 120-second wait. An explicit `approvalMode:
@@ -755,14 +756,14 @@ The command writes `config/docket-mcp-servers.json`. Its tools appear in a turn 
 
 ### 3.8 Run unattended
 
-- **Continuous sweep.** `docket start --dispatch` drains every pod's queue. Add `--telegram` for
+- **Continuous sweep.** `docket start` drains every pod's queue; there is no flag to turn that off. Add `--telegram` for
   the approval channel. A gated tool call an unattended hop hits doesn't block the sweep: it
   resolves to `approvalMode: park` by default (an explicit stored value always wins) and moves on
   — see §3.15 for parking, the derived inbox, and how a human answers.
 - **Schedules.** `docket pod set schedule "<spec>"` validates and writes one
   (`unset schedule` removes it); an invalid spec is refused at `set`, and the `docket start` sweep logs a
   line for any hand-edited spec it has to skip. Schedules fire
-  only while `docket start --dispatch` runs:
+  only while `docket start` runs:
 
   ```json
   {"schedules": {"myapp": "@every 30m", "otherapp": "09:00", "third": "*/15 9-17 * * 1-5"}}
@@ -775,7 +776,7 @@ The command writes `config/docket-mcp-servers.json`. Its tools appear in a turn 
     top-level key.
 - **Routines.** A pod can create its own tasks on a schedule: a `kind: routine` document in the
   pod's overlay (`config/pods/<pod>/routines/`, which a recipe's `routines/` fills) or the operator's
-  `config/routines/` is fired by the `docket start --dispatch` sweep, one task per due slot, evaluated
+  `config/routines/` is fired by the `docket start` sweep, one task per due slot, evaluated
   in the routine's own `tz` (default UTC). `docket pod routine list` shows each one's next and last
   slot; the last fired slot is kept in `state/docket-routines.json`. This is separate from
   `pod set schedule`, which only dispatches the queue that exists.
@@ -1068,7 +1069,7 @@ document, the same shape as a `kind: provider` (§3.1). Five ship in the wheel, 
 `langfuse` a basic-auth pair. Credentials resolve from the environment first, then from the secret store. Nothing is sent until you run `docket setup export enable`, and a
 present credential never turns an exporter on by itself.
 
-Every turn docket runs (a dispatch hop, a `docket start --dispatch` sweep) hands
+Every turn docket runs (a dispatch hop, a `docket start` sweep) hands
 the records it writes to the local trace, already redacted, to `observability/telemetry.py`, which turns
 each session into spans: a `docket.session` root with `gen_ai.chat` and `execute_tool` children,
 their ids derived from the session id so a re-send lands on the same trace. A pod dispatch runs
@@ -1238,8 +1239,8 @@ exporters: [otel-collector, langfuse]
 An unattended pod's gated tool call has three postures. `wait` blocks the hop for up to
 `TOOL_APPROVAL_TIMEOUT` (120s) with nobody watching; `refuse` loses the call outright; `park` records
 the exact call and moves the task to `waiting_approval` without blocking anything — the sweep moves
-on to the next pod in the same pass. `approvalMode` resolves per caller when a pod hasn't set one explicitly: `docket start
---dispatch`'s sweep and a non-interactive `docket run` both resolve to `park`; an
+on to the next pod in the same pass. `approvalMode` resolves per caller when a pod hasn't set one explicitly: the `docket start`
+sweep and a non-interactive `docket run` both resolve to `park`; an
 interactive foreground dispatch (a real TTY) resolves to `wait`. A pod's own stored
 `approvalMode` (`docket pod set approvalMode wait|park|refuse`) always wins over the
 caller's default. A parked approval is granted or denied exactly like any other (CLI, HTTP, MCP,
@@ -1289,7 +1290,7 @@ inbox): `desktop`, `webhook`, `command`, `ntfy`, `email` and `telegram` notify o
 `telegram` may also `decide` (act on an approval from inside the channel). Console sends
 nothing, so with nothing else enabled a parked task waits unseen until `docket inbox`: `docket
 setup` counts that as an issue once a pod exists (`checks.notifications` in `--json`), and
-`docket init`, `docket start --dispatch` and a foreground dispatch that found events print the
+`docket init`, `docket start` and a foreground dispatch that found events print the
 same warning; `docket setup notify enable desktop` is the zero-configuration fix. A channel declares
 `content: minimal|actions|conversation` (default `minimal`) the same way an exporter declares
 `privacy`, and widening it is the same confirmed, audited command shape:
@@ -1331,7 +1332,7 @@ keeps the bad copy as `.corrupt`. Your editor does not take that lock, so **hand
 |---|---|---|---|---|
 | `state/fleet.json` | `agents[{id}]`, `bindings[{agentId,channel,peerKind,peerId}]`, `security{isolationMode,sandboxBackend,networkMode,profile,readOnly}` | init, `setup sandbox`, `setup profile`, `setup notify bind` | isolation and network mode (`isolationMode`, `networkMode`), the sandbox backend, the fleet profile, read-only jail grants (`readOnly`), Telegram auth (`bindings`) | careful. Use commands where they exist. |
 | `config/docket-providers.json` | `providers{<name>: kind: provider document}` (fields in "Provider catalog" above) | `setup provider add/remove` | endpoint resolution (`baseUrl`, `dialect`, `auth`, `models[].id` and any declared `contextWindow`/`maxTokens`) | via `setup provider add/remove/export`. Malformed entries are named by `docket setup`. |
-| `state/provider-models.json` | `providers{<name>: {observedAt, models{<id>: {contextWindow, maxTokens, estimateRatio, estimateRatioAt}}}}`: the limits each registered provider's `/models` published, `null` where it published none, and the ratio of the endpoint's token count to docket's estimate that the model's last turn measured on its first call, with its date | `setup provider add`, the daily `docket start --dispatch` sweep, and each turn that made a call (the ratio) | endpoint resolution: a model's limit when its provider document declares none; the first request of a turn is estimated with the ratio | no. Delete it to forget what was observed. |
+| `state/provider-models.json` | `providers{<name>: {observedAt, models{<id>: {contextWindow, maxTokens, estimateRatio, estimateRatioAt}}}}`: the limits each registered provider's `/models` published, `null` where it published none, and the ratio of the endpoint's token count to docket's estimate that the model's last turn measured on its first call, with its date | `setup provider add`, the daily `docket start` sweep, and each turn that made a call (the ratio) | endpoint resolution: a model's limit when its provider document declares none; the first request of a turn is estimated with the ratio | no. Delete it to forget what was observed. |
 | `config/docket-models.json` | `default`, `roles{role: provider/model}`, `rankAnchors{economy,standard,premium}` | `setup model set/preset/reset` | policy resolution for agents following policy; `economy`/`standard` back `modelClass` cheap/strong | yes, but prefer `setup model set`. A malformed entry is skipped on the live path and named by `docket setup`. |
 | `config/pods/<pod>/roles/<name>.yaml` + `.md` | the role's authored short form (fields in §3.4) | `pod update <file>` | tool narrowing, hop budget, gate contract; templates at provisioning | by hand, or `pod update <file>` |
 | `config/prompts/<layer>/<name>.md`, and the pod's own `config/pods/<pod>/prompts/<layer>/<name>.md` | a `kind: prompt` document: YAML front matter (`kind`, `name`, `version`, `layer`, `for`, and optional keys such as `modelClass`, `inputs`, `output`, `tests`), then the prompt's text | `pod update <dir>` (its `prompts/`), or by hand | the prompt a turn of that scope is built from; the nearest scope that holds the name wins (§2) | by hand, or `pod update <dir>`; `docket pod validate` checks each file |
@@ -1346,8 +1347,9 @@ keeps the bad copy as `.corrupt`. Your editor does not take that lock, so **hand
 | `state/channels-health.json` | `{<name>: {delivered,failed,lastOk,lastError,…}}` | `operator.notify.flush`, after every delivery attempt | the next flush, which carries the counters on; no command prints it | no |
 | `state/notify-state.json` | `{<dedupe-key>: version}` plus an `expiring` list | `operator.notify.flush`, saved before delivering | `operator.notify.diff_events` on the next flush, to avoid re-sending an unchanged item | no |
 | `state/inbox-cursor.json` | `{"next": "<iso timestamp>"}` | a plain `docket inbox` call | the next plain `docket inbox` call's `doneSince` filter | no |
-| `state/docket-schedules.json` | `schedules{pod: spec}`, `lastRun{pod: epoch}` | `pod set/unset schedule`, `docket start` (`lastRun`) | `docket start --dispatch` sweep | via command; `docket setup` names a bad hand edit |
-| `state/docket-routines.json` | `routines{"<pod>/<routine>": {seen, lastSlot}}` | `docket start --dispatch` sweep, after it enqueues a routine's task | the next sweep (which slots are due), `docket pod routine list` | no |
+| `state/docket-schedules.json` | `schedules{pod: spec}`, `lastRun{pod: epoch}` | `pod set/unset schedule`, `docket start` (`lastRun`) | `docket start` sweep | via command; `docket setup` names a bad hand edit |
+| `state/service-options.json` | `{port, bind, interval, telegram, tokenFile}`: only the options ever given to a `docket start` without `--foreground`; delete it to forget them (a saved `--telegram` has no other way off) | `docket start` (not `--foreground`), once the service answers | the next `docket start` (not `--foreground`), `docket setup` | no |
+| `state/docket-routines.json` | `routines{"<pod>/<routine>": {seen, lastSlot}}` | `docket start` sweep, after it enqueues a routine's task | the next sweep (which slots are due), `docket pod routine list` | no |
 | `state/quota.json` | `pods{pod: [[epoch, tool], …]}`: one pair per send of the last day | a `send` call that ran | the quota check of a `limit:` policy (§3.6), `docket status` | no |
 | `state/prompt-tests.json` | `results{model: {<prompt sha256>: {prompt, result, cases, failed}}}` | `docket pod test` | `pod test` (a recorded result is not rerun) and model selection, which refuses a model that failed a prompt in a role's `floor` | no. Delete it to forget the results. |
 | `state/reviewed-repos.json` | `repos{codebase: {pod: [{digest, code, date, items}]}}`: the sets of repository commands you approved | `docket init`, `pod update` and `docket run`, once you approve the repository's commands (at the prompt or with `--accept <code>`) | the check that those commands were already approved | no |
@@ -1426,7 +1428,7 @@ Each one is a reason to check a setting's effect instead of assuming it
   `tool.warn`), not in traces — so `docket task trace`/`docket status` won't show it.
 - **A running `docket start` keeps the exporters it started with.** Export pipelines start once
   per process (§3.14), so `docket setup export enable`, `disable` and `privacy` reach a
-  long-running `docket start --dispatch` only after it restarts, and that includes **narrowing**: until
+  long-running `docket start` only after it restarts, and that includes **narrowing**: until
   the restart, it keeps sending at the old level. Restart it after any change to what leaves.
 - **A destination gets only what was captured while it was allowed to.** Prompts, replies and
   tool output are recorded only while an enabled exporter grants them (§3.14), so a wider level

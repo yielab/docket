@@ -262,13 +262,11 @@ class TestSweepRefreshesObservedModels:
         monkeypatch.setattr(_server, "check_schedules", lambda now: None)
         return calls
 
-    def test_only_a_dispatching_sweep_refreshes_the_providers_limits(
+    def test_every_sweep_refreshes_the_providers_limits(
         self, swept_home: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         calls = self._stub(monkeypatch)
         _server._run_sweeps()
-        assert calls == []
-        _server._run_sweeps(dispatch=True)
         assert calls == [1]
 
     def test_a_failing_refresh_does_not_stop_the_sweep(
@@ -284,5 +282,5 @@ class TestSweepRefreshesObservedModels:
         monkeypatch.setattr(_provider_lifecycle, "refresh_observed_models_due", boom)
         monkeypatch.setattr(_queue, "dispatchable_pods", lambda: seen.append(1) or [])
         monkeypatch.setattr(_server, "check_schedules", lambda now: None)
-        _server._run_sweeps(dispatch=True)
+        _server._run_sweeps()
         assert seen == [1]

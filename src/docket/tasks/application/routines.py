@@ -1,6 +1,6 @@
 """Routines: a pod creates its own tasks on a schedule.
 
-``fire_due`` is called once per ``docket start --dispatch`` sweep. For each dispatchable pod it loads
+``fire_due`` is called once per ``docket start`` sweep. For each dispatchable pod it loads
 the ``kind: routine`` documents of the pod's scopes, works out which slots are due since the routine
 last fired, and enqueues one task for them with ``enqueue_task_once`` and an idempotency key per
 slot. The last fired slot lives in ``Home.routines_state_file`` (written after the enqueue, so a
@@ -174,20 +174,28 @@ def _unfinished(pod: str, routine: Routine, key: str) -> bool:
     )
 
 
-def _window(pod: str, routine: Routine, moment: _dt.datetime) -> Due | None:
-    """The slots of *routine* due at *moment* since it last fired; the first sighting is recorded."""
+def _window(pod: str, routine: Routine, moment: _dt.datetime, *, record: bool = True) -> Due | None:
+    """The slots of *routine* due at *moment* since it last fired; the first sighting is recorded
+    unless *record* is False."""
     state = routine_state(pod, routine.name)
     seen = _clock.parse_iso(state.get("seen"))
     last = _clock.parse_iso(state.get("lastSlot"))
     if seen is None and last is None:
         seen = moment.replace(microsecond=0)
-        _record(pod, routine.name, seen=stamp(seen))
+        if record:
+            _record(pod, routine.name, seen=stamp(seen))
     base = last or seen
     assert base is not None
     interval = _schedule.parse_interval(routine.schedule)
     if last is None and interval is not None:
         base -= _dt.timedelta(seconds=interval)  # the moment it is first seen is its first slot
     return due(routine, base, moment)
+
+
+def is_due(pod: str, routine: Routine, moment: _dt.datetime) -> bool:
+    """Whether a slot of *routine* is due at *moment*, by the window ``fire_due`` uses; it
+    records nothing."""
+    return _window(pod, routine, moment, record=False) is not None
 
 
 def _fire(pod: str, routine: Routine, moment: _dt.datetime) -> list[str]:

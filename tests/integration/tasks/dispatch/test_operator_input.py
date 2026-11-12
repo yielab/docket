@@ -207,7 +207,7 @@ class TestAnswerTaskResumesDispatch:
             # Receiving the answer adds no hop: the claim applies it.
             assert [h.role for h in parked.hops] == ["lead"]
 
-            # The crash/resume boundary: a fresh `dispatch_pod` call (as `serve --dispatch`'s
+            # The crash/resume boundary: a fresh `dispatch_pod` call (as `docket start`'s
             # next sweep would make) claims the re-opened task, applies the answer and must
             # continue past `ask` straight to `implementer`, never re-asking.
             final_results = _sweep.dispatch_pod("demo", runner=FakeDriver())

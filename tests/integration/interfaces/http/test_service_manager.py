@@ -18,7 +18,12 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from tests.support.pods import build_pod
 from tests.support.service_process import read_until
+
+from docket.kernel.home import Home, use_home
+from docket.platform import read_json, write_json
+from docket.tasks.application import queue as _queue
 
 SUBJECT = "docket.interfaces.cli.commands.service"
 
@@ -148,7 +153,7 @@ def test_start_hands_the_service_to_the_manager_and_stop_takes_it_back(
     machine.install_manager()
     port = _free_port()
 
-    started = machine.docket("start", "--dispatch", "--port", str(port), "--interval", "3600")
+    started = machine.docket("start", "--port", str(port), "--interval", "3600")
 
     assert started.returncode == 0, started.stdout + started.stderr
     assert machine.calls() == [
@@ -157,8 +162,7 @@ def test_start_hands_the_service_to_the_manager_and_stop_takes_it_back(
     ]
     unit = machine.unit.read_text()
     assert (
-        f"start --foreground --port {port} --interval 3600 --dispatch"
-        f" --token-file {machine.home}/token\n"
+        f"start --foreground --port {port} --interval 3600 --token-file {machine.home}/token\n"
     ) in unit
     assert f"Environment=DOCKET_HOME={machine.home}\n" in unit
     assert _answers(port)
@@ -211,3 +215,88 @@ def test_foreground_writes_no_unit_and_leaves_the_manager_alone(machine: _Machin
     assert machine.docket("stop").returncode == 0
     assert proc.wait(timeout=30) == 0
     assert machine.calls() == []
+
+
+def test_the_options_given_to_start_come_back_after_a_stop_and_one_given_replaces_its_own(
+    machine: _Machine,
+) -> None:
+    machine.install_manager()
+    first, second = _free_port(), _free_port()
+
+    assert machine.docket("start", "--port", str(first), "--interval", "3600").returncode == 0
+    assert machine.docket("stop").returncode == 0
+    saved = machine.home / "state" / "service-options.json"
+    assert read_json(saved) == {"port": first, "interval": 3600}
+    assert not machine.unit.exists()
+
+    again = machine.docket("start")
+
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert f" --port {first} --interval 3600 --token-file {machine.home}/token\n" in (
+        machine.unit.read_text()
+    )
+    assert _answers(first)
+    assert machine.docket("stop").returncode == 0
+
+    replaced = machine.docket("start", "--port", str(second))
+
+    assert replaced.returncode == 0, replaced.stdout + replaced.stderr
+    assert f" --port {second} --interval 3600 --token-file " in machine.unit.read_text()
+    assert read_json(saved) == {"port": second, "interval": 3600}
+    assert _answers(second) and not _answers(first)
+
+
+def test_a_pending_task_is_named_by_start_before_the_service_runs_it(machine: _Machine) -> None:
+    machine.install_manager()
+    with use_home(Home(machine.home)):
+        build_pod("demo", ("lead", "implementer"), codebase=str(machine.root))
+        _queue.enqueue_task_once("demo", "fix the build", "normal", channel="cli")
+    port = _free_port()
+
+    started = machine.docket("start", "--port", str(port), "--interval", "3600")
+
+    assert started.returncode == 0, started.stdout + started.stderr
+    said = [line.split(" ", 1)[1] for line in started.stdout.strip().splitlines()]
+    assert said[0] == "will run 1 pending task in demo"
+    assert len(said) == 5 and said[1].startswith("docket is running (pid ")
+
+
+def test_start_without_pending_work_prints_no_will_run_line(machine: _Machine) -> None:
+    machine.install_manager()
+    with use_home(Home(machine.home)):
+        build_pod("demo", ("lead", "implementer"), codebase=str(machine.root))
+    port = _free_port()
+
+    started = machine.docket("start", "--port", str(port), "--interval", "3600")
+
+    assert started.returncode == 0, started.stdout + started.stderr
+    assert "will run" not in started.stdout
+    assert len(started.stdout.strip().splitlines()) == 4
+
+
+def test_the_removed_dispatch_flag_exits_two_and_touches_nothing(machine: _Machine) -> None:
+    machine.install_manager()
+
+    refused = machine.docket("start", "--dispatch", "--port", str(_free_port()))
+
+    assert refused.returncode == 2
+    assert "--dispatch" in refused.stdout + refused.stderr
+    assert machine.calls() == [] and not machine.unit.exists()
+    assert not (machine.home / "state" / "service-options.json").exists()
+
+
+def test_foreground_ignores_and_leaves_the_saved_options_alone(machine: _Machine) -> None:
+    machine.install_manager()
+    saved = machine.home / "state" / "service-options.json"
+    saved.parent.mkdir(parents=True)
+    write_json(saved, {"interval": 5, "telegram": True})
+    port = _free_port()
+    proc = machine.spawn("start", "--foreground", "--port", str(port))
+
+    seen = read_until(proc, "Approval API token")
+
+    banner = next(line for line in seen if line.startswith("docket start  port="))
+    assert f"port={port}  refresh=30s" in banner and "telegram" not in banner
+    assert read_json(saved) == {"interval": 5, "telegram": True}
+    assert machine.docket("stop").returncode == 0
+    assert proc.wait(timeout=30) == 0

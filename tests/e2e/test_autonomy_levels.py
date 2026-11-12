@@ -204,7 +204,7 @@ def test_a_level_above_the_ceiling_is_refused_by_the_api_and_the_cli(
     w = world(fake_model(script={}))
     w.make_pod(GATED)
 
-    with w.service(dispatch=False) as svc:
+    with w.service() as svc:
         status, refused = svc.post(f"/tasks/{w.pod}", {"description": "x", "autonomy": "L5"})
         assert status == 422 and "L3" in refused["error"], refused
         status, narrowed = svc.post(f"/tasks/{w.pod}", {"description": "x", "autonomy": "L3"})

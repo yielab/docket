@@ -28,11 +28,11 @@ class TestRenderHealth:
         assert body["apiVersion"] == health.SERVE_API_VERSION
 
     def test_health_dispatch_block(self, fake_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        """The dispatch block reports the flag, in-flight pods, the stop state and the pool size."""
+        """The dispatch block reports on (always), in-flight pods, the stop state and the pool size."""
         stop = threading.Event()
         monkeypatch.setattr(http_server, "sweep_stop", stop)
         monkeypatch.setattr(sweeps, "sweep_inflight", {"demo": None})
-        assert json.loads(http_server.render_health(True))["dispatch"] == {
+        assert json.loads(http_server.render_health())["dispatch"] == {
             "on": True,
             "inflight": ["demo"],
             "stopping": False,

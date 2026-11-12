@@ -116,9 +116,6 @@ from `main`.
 
 **Phase 73 (2026-11-11).** Found by the workers and the real run, none a card yet:
 
-- *`docket stop` forgets the start flags* (P73-2): it deletes the unit, so `docket stop && docket start` comes back
-  without `--dispatch` or `--port`; the installer's hint and the quick start say to repeat the flags. Trigger: the
-  maintainer's choice (keeping the disabled unit and reusing it on a bare `docket start` amends choice 1 of D-92).
 - *The unit carries no shell environment* (P73-2): only `DOCKET_HOME` and `PYTHONUNBUFFERED`; a systemd user unit's
   `PATH` has no `~/.local/bin`, and an exported key does not reach the service. Trigger: the first stdio MCP server
   or tool a unit-run service cannot find.
@@ -323,7 +320,7 @@ that already own the files.
     about 20 characters after "Bearer". `outward` and `call` are additive to `operator-v2`; tell Tack's maintainer.
   - P55-9: the recipe summary line does not name
     routines; cron day-of-month and day-of-week are ANDed, as in the existing parser; `tzdata` is not a declared
-    dependency; no `--tz`-aware `HH:MM` form. A routine fires only under `docket start --dispatch`.
+    dependency; no `--tz`-aware `HH:MM` form. A routine fires only under `docket start`.
     A routine skip is traced as `step_skipped` because `EVENT_TYPES` is closed.
 - *Phase 55 Wave 4.*
   - P55-8: the check and the increment of a quota are not atomic (two concurrent sends in one pod could both pass at
