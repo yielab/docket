@@ -41,6 +41,12 @@ fi
 
 echo ""
 
+# Stop the background service before anything is removed
+if [[ -f "$BIN_FILE" ]]; then
+  echo "→ Stopping docket service..."
+  "$BIN_FILE" stop || true
+fi
+
 # Remove binary
 if [[ -f "$BIN_FILE" ]]; then
   echo "→ Removing docket binary..."

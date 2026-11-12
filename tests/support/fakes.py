@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import os
 import subprocess
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -261,9 +261,15 @@ class FakeProcess:
         self.desktop = desktop
         self.secrets: dict[tuple[str, str], str] = {}
         self.alive: set[int] = set()
+        self.commands: list[list[str]] = []
+        self.answer: Callable[[list[str]], tuple[int, str]] = lambda argv: (0, "")
 
     def which(self, binary: str) -> bool:
         return binary in self.binaries
+
+    def run_command(self, argv: Sequence[str], timeout_s: float = 30.0) -> tuple[int, str]:
+        self.commands.append(list(argv))
+        return self.answer(list(argv))
 
     def secret_tool_available(self) -> bool:
         return "secret-tool" in self.binaries

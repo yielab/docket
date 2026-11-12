@@ -235,7 +235,7 @@ class World:
             port = probe.getsockname()[1]
         token_file = self.root / "service.token"
         token_file.unlink(missing_ok=True)
-        command = [sys.executable, "-m", "docket", "start", "--port", str(port)]
+        command = [sys.executable, "-m", "docket", "start", "--foreground", "--port", str(port)]
         command += ["--interval", str(interval), "--token-file", str(token_file)]
         if dispatch:
             command.append("--dispatch")

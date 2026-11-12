@@ -7,6 +7,7 @@ writing anything; on a scripted terminal the flow calls the same functions the v
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -247,3 +248,49 @@ class TestFix:
 
         assert "baseline policies" in text and "dispatch ledger" in text
         assert "workspace files" not in text and "permissions" not in text
+
+
+class TestServicePiece:
+    """The background service is what is running, not what is installed."""
+
+    def test_a_held_lock_is_running_with_its_pid_and_port(self, tmp_path: Path) -> None:
+        import fcntl
+        import os
+
+        with _home(tmp_path) as home:
+            state = home / "state"
+            state.mkdir(parents=True, exist_ok=True)
+            fd = os.open(state / "serve.pid", os.O_RDWR | os.O_CREAT, 0o600)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                os.write(fd, f"{os.getpid()}\n7400\n".encode())
+
+                piece = _setup._service_piece()
+
+                assert piece == _setup.Piece(
+                    "background service", True, f"running (pid {os.getpid()}, port 7400)", ""
+                )
+            finally:
+                os.close(fd)
+
+    def test_nothing_holding_the_lock_is_not_running_whatever_files_exist(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with _home(tmp_path) as home:
+            monkeypatch.setattr(Path, "home", lambda: tmp_path)
+            unit = tmp_path / ".config" / "systemd" / "user" / "docket-serve.service"
+            unit.parent.mkdir(parents=True)
+            unit.write_text("[Service]\n")
+            (home / "state").mkdir(parents=True, exist_ok=True)
+            (home / "state" / "serve.pid").write_text(f"{os.getpid()}\n")
+
+            piece = _setup._service_piece()
+
+            assert piece == _setup.Piece("background service", False, "not running", "docket start")
+
+    def test_the_json_report_carries_the_same_piece_for_the_installer(self, tmp_path: Path) -> None:
+        with _home(tmp_path):
+            payload = json.loads(_runner.invoke(app, ["setup", "--json"]).stdout)
+
+            (piece,) = [p for p in payload["pieces"] if p["name"] == "background service"]
+            assert piece["ok"] is False and piece["command"] == "docket start"

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import threading
 
+from docket.interfaces.http.sweeps import serve_log
 from docket.interfaces.telegram import bot as _telegram
 
 # The Telegram long-poll loop. `interfaces.telegram.bot.poll_once` never raises for an
@@ -31,14 +32,14 @@ def telegram_poll_loop(stop: threading.Event) -> None:
         try:
             summary = _telegram.poll_once()
         except Exception as exc:  # pragma: no cover - backstop, see docstring above
-            print(f"[serve] telegram: poll failed: {type(exc).__name__}: {exc}")
+            serve_log(f"[serve] telegram: poll failed: {type(exc).__name__}: {exc}")
             if stop.wait(TELEGRAM_ERROR_BACKOFF_S):
                 return
             continue
 
         if not summary.configured:
             if not printed_unconfigured:
-                print(
+                serve_log(
                     "[serve] telegram: no TELEGRAM_BOT_TOKEN configured "
                     "(docket setup notify enable telegram) -- channel idle"
                 )
@@ -49,9 +50,9 @@ def telegram_poll_loop(stop: threading.Event) -> None:
 
         printed_unconfigured = False
         if summary.warning and not printed_timeout_warning:
-            print(f"[serve] telegram: {summary.warning}")
+            serve_log(f"[serve] telegram: {summary.warning}")
             printed_timeout_warning = True
         if not summary.ok:
-            print(f"[serve] telegram: {summary.error}")
+            serve_log(f"[serve] telegram: {summary.error}")
             if stop.wait(TELEGRAM_ERROR_BACKOFF_S):
                 return

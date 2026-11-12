@@ -12,6 +12,7 @@ import typer
 
 from docket.governance import policy as _policy
 from docket.interfaces.cli.commands import contract as _contract
+from docket.interfaces.cli.commands import service as _service
 from docket.interfaces.cli.commands import setup_check as _setup_check
 from docket.interfaces.cli.commands import setup_model_provider as _setup_model_provider
 from docket.interfaces.cli.commands import setup_notify as _setup_notify
@@ -36,7 +37,6 @@ setup_app = typer.Typer(
 _PROVIDER_COMMAND = "docket setup provider add <name>"
 _NOTIFY_COMMAND = "docket setup notify enable desktop"
 _SANDBOX_COMMAND = "docket setup sandbox on"
-_SERVICE_UNIT = Path(".config") / "systemd" / "user" / "docket-serve.service"
 
 
 @dataclass(frozen=True)
@@ -117,9 +117,12 @@ def _shell_piece() -> Piece:
 
 
 def _service_piece() -> Piece:
-    if (Path.home() / _SERVICE_UNIT).is_file():
-        return Piece("background service", True, "systemd user unit installed", "")
-    return Piece("background service", False, "not installed", "docket start")
+    pid = _service.running_pid()
+    if pid is None:
+        return Piece("background service", False, "not running", "docket start")
+    port = _service.running_port()
+    where = f"pid {pid}, port {port}" if port is not None else f"pid {pid}"
+    return Piece("background service", True, f"running ({where})", "")
 
 
 def readiness() -> Readiness:

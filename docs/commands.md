@@ -991,13 +991,15 @@ Example: printf '%s' "$BRAVE_KEY" | docket setup search brave --stdin --pod rese
 
 **Usage:** `docket start`
 
-Start the background service: the local HTTP API, sweeps, and what you turn on.
+Turn the background service on: the local HTTP API, sweeps, and what you turn on.
 
-Binds 127.0.0.1 unless --bind says otherwise. Always runs the sweeps and /status.json /metrics /health.
+Returns once the service answers; the system's service manager (systemd or launchd) keeps it
+running after you close the terminal, after a crash and after a reboot. Binds 127.0.0.1
+unless --bind says otherwise. Always runs the sweeps and /status.json /metrics /health.
 --dispatch also runs every pod's queue (spends budget), --telegram polls the
-Telegram bot, --mcp serves docket's tools over stdio and runs nothing else (--mcp --read-only offers
-only the read tools).
-Stop it with `docket stop`.
+Telegram bot, --foreground runs it here and blocks (no manager, no unit), --mcp serves
+docket's tools over stdio and runs nothing else (--mcp --read-only offers only the read
+tools). Turn it off with `docket stop`.
 
 Example: docket start --dispatch
 
@@ -1008,10 +1010,12 @@ Example: docket start --dispatch
 
 **Usage:** `docket stop`
 
-Stop the background service: let sweeps finish, then abandon them if they hang.
+Turn the background service off: let sweeps finish, then abandon them if they hang.
 
-Sends the service one signal and waits up to --wait seconds for it to exit; a
-second signal abandons any sweep still running.
+With the service manager's unit present, stops it there and deletes the unit, so it does not
+come back. A service started with --foreground gets one signal and --wait seconds to exit; a
+second signal abandons any sweep still running (the service does so itself after 15 s).
+A service is the process holding the lock on serve.pid, so a stale pid file is not one.
 
 Example: docket stop
 

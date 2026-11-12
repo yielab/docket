@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import signal
 import threading
 
@@ -37,7 +38,10 @@ class TestStopController:
         assert calls == ["shutdown"]
         assert ctl.exit_code == 0
         out = capsys.readouterr().out
-        assert out.strip() == "stopping: waiting for 3 pod sweep(s); signal again to abandon"
+        assert re.fullmatch(
+            r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ stopping: waiting for 3 pod sweep\(s\); signal again to abandon",
+            out.strip(),
+        )
 
     @pytest.mark.parametrize(("sig", "code"), [(signal.SIGINT, 130), (signal.SIGTERM, 143)])
     def test_second_signal_abandons_and_sets_the_exit_code(
@@ -56,3 +60,23 @@ class TestStopController:
             ctl.handle(signal.SIGINT)
         assert abandoned.wait(5)
         assert calls.count("abandon") == 1
+
+    def test_one_signal_abandons_by_itself_at_the_deadline(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(_sweeps, "SERVE_STOP_GRACE_S", 0.05)
+        ctl, calls, _shut, abandoned = _controller()
+        ctl.handle(signal.SIGTERM)
+        assert abandoned.wait(5)
+        assert ctl.abandon.is_set() and ctl.exit_code == 143
+        assert sorted(calls) == ["abandon", "shutdown"]
+
+    def test_a_second_signal_after_the_deadline_does_not_abandon_twice(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(_sweeps, "SERVE_STOP_GRACE_S", 0.05)
+        ctl, calls, _shut, abandoned = _controller()
+        ctl.handle(signal.SIGTERM)
+        assert abandoned.wait(5)
+        ctl.handle(signal.SIGINT)
+        assert calls.count("abandon") == 1 and ctl.exit_code == 143

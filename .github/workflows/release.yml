@@ -40,6 +40,15 @@ jobs:
           uv build --out-dir dist
           sdist="$(find dist -maxdepth 1 -name 'docket-*.tar.gz' -print -quit)"
           cp "$sdist" "dist/docket-${GITHUB_REF_NAME}.tar.gz"
+          # The installer resolves dependencies with this file, so two installs of one
+          # release get the same versions. Added to the installer asset only: the
+          # sdist's own metadata keeps its lower bounds.
+          constraints="$(mktemp -d)"
+          tar -xzf "dist/docket-${GITHUB_REF_NAME}.tar.gz" -C "$constraints"
+          root="$(find "$constraints" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          uv export --no-dev --no-emit-project --no-hashes --no-header --locked > "$root/constraints.txt"
+          test -s "$root/constraints.txt"
+          tar -czf "dist/docket-${GITHUB_REF_NAME}.tar.gz" -C "$constraints" "$(basename "$root")"
           test -n "$(find dist -maxdepth 1 -name 'docket-*.whl' -print -quit)"
           test -f "dist/docket-${GITHUB_REF_NAME}.tar.gz"
 

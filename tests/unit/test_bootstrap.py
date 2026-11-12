@@ -67,6 +67,12 @@ def test_build_server_defaults_and_pinned_token(home: Home) -> None:
     assert plan.token == "pinned"
 
 
+def test_build_server_reuses_a_given_token_unless_the_environment_pins_one(home: Home) -> None:
+    assert bootstrap.build_server(home, reuse_token="kept").token == "kept"
+    pinned = bootstrap.build_server(replace(home, serve_token="pinned"), reuse_token="kept")
+    assert pinned.token == "pinned"
+
+
 def test_build_server_mints_a_fresh_token_per_plan(home: Home) -> None:
     first = bootstrap.build_server(home, port=0, dispatch=True, token_file="t")
     second = bootstrap.build_server(home)

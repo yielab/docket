@@ -14,6 +14,7 @@ import os
 import subprocess
 import sys
 import time
+from collections.abc import Sequence
 
 from docket.kernel import clock as _clock
 from docket.kernel.ports import PROBE_TIMEOUT_S
@@ -101,6 +102,28 @@ def secret_tool_clear(service: str, key: str) -> bool:
     except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
         return False
     return result.returncode == 0
+
+
+def run_command(argv: Sequence[str], timeout_s: float = 30.0) -> tuple[int, str]:
+    """Run *argv* and return its exit code and output (stdout, then stderr): 127 when the program
+    is missing, 124 when it outlives *timeout_s*; never raises. The service manager's calls go
+    through here."""
+    try:
+        result = subprocess.run(
+            list(argv),
+            capture_output=True,
+            text=True,
+            timeout=timeout_s,
+            stdin=subprocess.DEVNULL,
+        )
+    except FileNotFoundError:
+        return 127, f"{argv[0]}: not found"
+    except subprocess.TimeoutExpired as exc:
+        partial = exc.stdout if isinstance(exc.stdout, str) else ""
+        return 124, partial
+    except OSError as exc:
+        return 126, str(exc)
+    return result.returncode, (result.stdout or "") + (result.stderr or "")
 
 
 def make_non_dumpable() -> None:

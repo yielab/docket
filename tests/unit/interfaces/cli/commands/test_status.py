@@ -148,12 +148,18 @@ class TestCurrentPod:
             _pregrant("demo", "t-ok")
             assert _json("--pod", "demo")["tasks"]["approvedReady"] == 1
 
-    def test_start_is_running_when_the_pid_file_names_a_live_process(self, tmp_path: Path) -> None:
+    def test_start_is_running_when_a_process_holds_the_pid_file_lock(self, tmp_path: Path) -> None:
+        import fcntl
         import os
 
         with _seed(tmp_path) as home:
-            (home / "state" / "serve.pid").write_text(str(os.getpid()))
-            assert _json("--pod", "demo")["running"] is True
+            fd = os.open(home / "state" / "serve.pid", os.O_RDWR | os.O_CREAT, 0o600)
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                os.write(fd, f"{os.getpid()}\n".encode())
+                assert _json("--pod", "demo")["running"] is True
+            finally:
+                os.close(fd)
 
     def test_no_pod_for_the_directory_exits_1(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

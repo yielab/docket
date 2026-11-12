@@ -220,11 +220,13 @@ def build_server(
     dispatch: bool = False,
     telegram: bool = False,
     token_file: str | None = None,
+    reuse_token: str = "",
 ) -> ServerPlan:
-    """The bearer token is ``DOCKET_SERVE_TOKEN`` when set, else a fresh random one. A
+    """The bearer token is ``DOCKET_SERVE_TOKEN`` when set, else *reuse_token* (the one a previous
+    run left in its token file), else a fresh random one. A
     ``DOCKET_SERVE_READ_TOKEN`` is a second token that may only read, and must differ from it."""
     bind_adapters()
-    token, read_token = resolve_serve_tokens(home.serve_token, home.serve_read_token)
+    token, read_token = resolve_serve_tokens(home.serve_token or reuse_token, home.serve_read_token)
     return ServerPlan(
         home=home,
         port=DEFAULT_PORT if port is None else port,

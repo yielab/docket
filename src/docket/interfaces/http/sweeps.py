@@ -22,6 +22,14 @@ sweep_run_ids: dict[str, str] = {}
 sweep_rerun: set[str] = set()
 # How long a second stop signal waits for cancelled sweep runs to settle before exiting anyway.
 SWEEP_ABANDON_WAIT_S = 5.0
+# How long the first stop signal waits for in-flight sweeps before the service abandons them itself,
+# so a service manager that sends one SIGTERM still ends it.
+SERVE_STOP_GRACE_S = 15.0
+
+
+def serve_log(message: str) -> None:
+    """Print one service line, prefixed with the UTC time so a journal can be read by the clock."""
+    print(f"{_clock.stamp()} {message}", flush=True)
 
 
 def check_schedules(now_ts: float) -> None:
@@ -36,7 +44,7 @@ def check_schedules(now_ts: float) -> None:
     try:
         _routines.fire_due(now_ts)
     except Exception as exc:
-        print(f"[serve] sweep: routines failed: {exc}")
+        serve_log(f"[serve] sweep: routines failed: {exc}")
     schedules = _sched.load_schedules(current_home().schedule_file)
     last_run_map = _sched.load_last_run(current_home().schedule_file)
     for project, spec in schedules.items():
@@ -46,7 +54,7 @@ def check_schedules(now_ts: float) -> None:
             # -- print once per sweep so an operator running `docket start` sees the drop
             # instead of a schedule that quietly never fires (see `docket setup --fix` for the
             # equivalent standing report).
-            print(f"[serve] sweep: schedule '{project}' skipped — {reason}")
+            serve_log(f"[serve] sweep: schedule '{project}' skipped — {reason}")
             continue
         last_run = last_run_map.get(project, 0.0)
         if not _sched.is_schedule_due(spec, last_run, now_ts):
@@ -85,7 +93,8 @@ def _pending_sweeps() -> int:
 
 class _StopController:
     """Two-stage stop for ``run_serve``: the first signal stops accepting work and lets in-flight
-    sweeps finish, the second abandons them. Handlers only flip state; slow work runs on threads."""
+    sweeps finish for ``SERVE_STOP_GRACE_S``, the second (or the end of that deadline) abandons
+    them. Handlers only flip state; slow work runs on threads."""
 
     def __init__(
         self,
@@ -101,6 +110,8 @@ class _StopController:
         self._on_abandon = on_abandon
         self._pending = pending
         self._signals = 0
+        self._first_signum = 0
+        self._abandon_lock = threading.Lock()
 
     @property
     def stopping(self) -> bool:
@@ -109,16 +120,28 @@ class _StopController:
     def handle(self, signum: int, _frame: object = None) -> None:
         self._signals += 1
         if self._signals == 1:
+            self._first_signum = signum
             self.stop.set()
-            print(
-                f"stopping: waiting for {self._pending()} pod sweep(s); signal again to abandon",
-                flush=True,
+            serve_log(
+                f"stopping: waiting for {self._pending()} pod sweep(s); signal again to abandon"
             )
             _threads.start_thread(self._shutdown_server)
+            _threads.start_thread(self._abandon_at_deadline)
         elif self._signals == 2:
-            self.exit_code = 128 + signum
+            self._abandon_now()
+
+    def _abandon_at_deadline(self) -> None:
+        if not self.abandon.wait(SERVE_STOP_GRACE_S):
+            serve_log(f"stopping: {SERVE_STOP_GRACE_S:g}s elapsed; abandoning the running sweeps")
+            self._abandon_now()
+
+    def _abandon_now(self) -> None:
+        with self._abandon_lock:
+            if self.abandon.is_set():
+                return
+            self.exit_code = 128 + self._first_signum
             self.abandon.set()
-            _threads.start_thread(self._on_abandon)
+        _threads.start_thread(self._on_abandon)
 
     def install(self) -> dict[int, Any]:
         """Install SIGINT/SIGTERM handlers (main thread only); returns the previous handlers."""

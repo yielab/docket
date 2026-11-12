@@ -154,3 +154,31 @@ class TestBindSemanticsDocumented:
         server.run_serve(port=0, interval=30, bind="0.0.0.0")
         out = capsys.readouterr().out
         assert "WARNING" in out
+
+
+class TestReusableToken:
+    def test_a_0600_regular_file_with_a_token_is_reused(self, tmp_path: Path) -> None:
+        path = tmp_path / "t"
+        server._write_token_file(path, "abc123")
+        assert server._reusable_token(str(path)) == "abc123"
+
+    @pytest.mark.parametrize("mode", [0o644, 0o640, 0o400])
+    def test_any_other_mode_is_not_reused(self, tmp_path: Path, mode: int) -> None:
+        path = tmp_path / "t"
+        server._write_token_file(path, "abc123")
+        path.chmod(mode)
+        assert server._reusable_token(str(path)) == ""
+
+    def test_a_symlink_an_empty_file_and_a_missing_file_are_not_reused(
+        self, tmp_path: Path
+    ) -> None:
+        real = tmp_path / "real"
+        server._write_token_file(real, "abc123")
+        link = tmp_path / "link"
+        link.symlink_to(real)
+        empty = tmp_path / "empty"
+        server._write_token_file(empty, "")
+        assert server._reusable_token(str(link)) == ""
+        assert server._reusable_token(str(empty)) == ""
+        assert server._reusable_token(str(tmp_path / "absent")) == ""
+        assert server._reusable_token(None) == ""

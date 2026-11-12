@@ -64,7 +64,7 @@ noted.
     ├── provider-models.json            setup provider the limits each registered provider's /models published, and each model's estimate ratio
     ├── audit.log                       first change hash-chained record of every mutation (one rotated generation, `audit.log.1`)
     ├── audit.head                      first change the last appended `seq` and hash, which `docket log verify` checks the log's end against
-    ├── serve.pid                       start        the pid of the running `docket start`, removed when it stops
+    ├── serve.pid                       start        a lock held by the running service, holding its pid and port; removed when it stops
     ├── exporters-health.json           first export delivery counters per enabled exporter
     ├── channels-health.json            first notify delivery counters per enabled channel
     ├── notify-state.json               first notify the dedupe snapshot `docket setup notify flush` diffs against
@@ -827,7 +827,10 @@ Each is a process-wide default. A task's `maxTokens` replaces the token budget a
 or the pod's `turnTimeoutS` replaces the clock (§3.3, "Budgets"); the other limits have no per-role
 or per-pod value. See the
 [Environment Variables](commands.md#environment-variables) table for defaults. For
-`docket start`, set them in its unit file or shell.
+`docket start`, set them in the shell that runs `docket start --foreground`; the managed
+service's unit carries only `DOCKET_HOME`, so give it the others with `systemctl --user edit
+docket-serve` (a drop-in `docket stop` leaves alone) on Linux, or in the LaunchAgent's
+`EnvironmentVariables` on macOS.
 
 ---
 
@@ -1084,7 +1087,7 @@ queue, counts what it drops, and never raises into a turn. The pipelines start w
 command starts (embedded, with the first turn or task dispatch) and keep that set of exporters and
 levels for the process's life, so a change made with
 the commands below reaches the next `docket run` at once and a running
-`docket start` only after a restart. `DOCKET_NO_EXPORT=1` turns export off for one process;
+`docket start` only after `docket stop` and a new `docket start`. `DOCKET_NO_EXPORT=1` turns export off for one process;
 `DOCKET_NO_TRACE=1` stops the local write and, with it, the export.
 
 #### What leaves this host: the privacy level

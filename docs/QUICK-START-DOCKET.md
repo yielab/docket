@@ -44,6 +44,9 @@ export PATH="$HOME/.local/bin:$PATH"
 docket --version
 ```
 
+To upgrade, rerun the installer with the new version number in place of 0.3.0-beta.1. If the new
+install fails, the previous one keeps working.
+
 ---
 
 ## 2. Register a model
@@ -62,7 +65,7 @@ model endpoint      missing   lead ->                             docket setup p
 notifications       optional  console only (nobody is told)       docket setup notify enable desktop
 sandbox             optional  off; backend found: landlock        docket setup sandbox on
 shell completion    optional  not enabled                         docket setup shell zsh
-background service  optional  not installed                       docket start
+background service  optional  not running                         docket start
 Provider [local]: local
 ```
 
@@ -415,7 +418,19 @@ else (Slack, n8n, a pager); `email` notifies and never decides.
 docket start --dispatch                   # drain every pod's queue each sweep (loopback by default)
 docket pod set schedule "@every 30m"   # or a daily HH:MM in UTC, or 5-field cron
 docket inbox                              # everything across every pod that needs you, derived
+docket stop                               # turn it off
 ```
+
+`docket start` returns as soon as the service answers; it does not hold your terminal. It writes a
+user unit (systemd on Linux, a LaunchAgent on macOS) and your system keeps the service running after you
+close the terminal and after a crash. It comes back after a reboot when you are logged in, and on Linux
+with nobody logged in once you run `loginctl enable-linger` (`docket start` says so while that is
+off). Its log is `journalctl --user -u docket-serve -f` on Linux and `~/.docket/logs/service.log` on
+macOS. `docket stop` turns the service off and deletes the unit, so it does not come back; start it again
+with the same flags. The unit repeats the flags you gave and keeps the bearer token in
+`~/.docket/token`, so a restart does not cut a client off; it holds no secret and none of your shell's
+variables. `docket start --foreground` runs the service in the terminal instead (a debugger, or a
+supervisor of your own), and a host with neither systemd nor launchd does the same and says so.
 
 A gated call hit by an unattended sweep does not wait on a thread: it **parks**, recorded as an
 ordinary `waiting_approval` task with nothing blocking behind it. `docket inbox`

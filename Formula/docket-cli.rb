@@ -140,8 +140,9 @@ class DocketCli < Formula
       server. It has no other external service dependency.
 
       Get started:
-        docket init                    # run inside a codebase: sets up docket and its first pod
-        docket keys add ANTHROPIC_API_KEY   # or point at a local endpoint
+        docket setup                   # checks this machine and says what is missing
+        docket init                    # run inside a codebase: creates the home and the first team
+        docket start                   # starts the background service
 
       See the quick-start guide:
         https://github.com/yielab/docket/blob/main/docs/QUICK-START-DOCKET.md

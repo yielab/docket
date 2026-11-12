@@ -18,8 +18,10 @@ import contextlib
 import json
 import os
 import signal
+import stat
 import sys
 import threading
+from collections.abc import Callable
 from pathlib import Path
 
 from docket import bootstrap as _bootstrap
@@ -38,6 +40,7 @@ from docket.interfaces.http.sweeps import (
     _drain_sweeps,
     _StopController,
     check_schedules,
+    serve_log,
 )
 from docket.interfaces.telegram.poll import telegram_poll_loop
 from docket.kernel import clock as _clock
@@ -106,7 +109,7 @@ def _sweep_one_pod(project: str) -> None:
             ),
         )
     except Exception as exc:
-        print(f"[serve] sweep: pod {project} failed: {exc}")
+        serve_log(f"[serve] sweep: pod {project} failed: {exc}")
     finally:
         stale = None
         with _SWEEP_LOCK:
@@ -215,14 +218,14 @@ def _run_sweeps(dispatch: bool = False) -> None:
         try:
             pods_to_dispatch = _queue.dispatchable_pods()
         except Exception as exc:
-            print(f"[serve] sweep: could not list dispatchable pods: {exc}")
+            serve_log(f"[serve] sweep: could not list dispatchable pods: {exc}")
             pods_to_dispatch = []
         for project in pods_to_dispatch:
             _submit_pod_sweep(project, rerun=True)
         try:
             check_schedules(_clock.epoch())
         except Exception as exc:
-            print(f"[serve] sweep: schedule check failed: {exc}")
+            serve_log(f"[serve] sweep: schedule check failed: {exc}")
 
     # Chosen before the flush so the flush still delivers a finished task's closing event.
     finished: list[str] = []
@@ -239,9 +242,9 @@ def _report_notify_flush(report: FlushReport) -> None:
     """Say on the console what a flush could not do: the stores that ended it, and deliveries
     that failed (the per-channel record is in `channels-health.json`). A clean flush says nothing."""
     if report.error:
-        print(f"[serve] sweep: notify flush: {report.error}")
+        serve_log(f"[serve] sweep: notify flush: {report.error}")
     if report.failed:
-        print(f"[serve] sweep: notify flush: {report.failed} delivery(ies) failed")
+        serve_log(f"[serve] sweep: notify flush: {report.failed} delivery(ies) failed")
 
 
 def _wait_pass(dispatch: bool) -> None:
@@ -254,7 +257,7 @@ def _wait_pass(dispatch: bool) -> None:
     try:
         pods = _queue.dispatchable_pods()
     except Exception as exc:
-        print(f"[serve] sweep: could not list dispatchable pods: {exc}")
+        serve_log(f"[serve] sweep: could not list dispatchable pods: {exc}")
         return
     for project in pods:
         _submit_pod_sweep(project, rerun=True)
@@ -340,6 +343,23 @@ def _write_token_file(path: Path, token: str) -> None:
             os.chmod(path, 0o600)
 
 
+def _reusable_token(path: str | None) -> str:
+    """The token already in *path* when it is a regular file of mode 0600 owned by this user and
+    holds one; else empty, and a fresh token is generated."""
+    if not path:
+        return ""
+    try:
+        info = os.lstat(path)
+        if not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600:
+            return ""
+        if info.st_uid != os.getuid():
+            return ""
+        token = Path(path).read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return ""
+    return token if token and token.isprintable() and " " not in token else ""
+
+
 def run_serve(
     port: int | None = None,
     *,
@@ -348,15 +368,16 @@ def run_serve(
     dispatch: bool = False,
     telegram: bool = False,
     token_file: str | None = None,
+    before_exit: Callable[[], None] | None = None,
+    on_listening: Callable[[int], None] | None = None,
 ) -> None:
     """Start the docket HTTP server (blocking) — public CLI entry point.
 
-    Binds to *bind* (default 127.0.0.1) on *port* (default 7331); runs sweeps once at startup and
-    then every *interval* seconds in a daemon thread, until interrupted. ``telegram``, opt-in
-    like ``dispatch``, starts docket's own Telegram long-poll loop in a daemon thread, degrading
-    to an idle, periodically-retried wait rather than failing to start if no bot token is
-    configured. ``token_file`` writes the bearer token to that path (0600) instead of stdout, for
-    a context less private than a terminal (e.g. a systemd journal)."""
+    Binds *bind* (default 127.0.0.1) on *port* (default 7331); runs sweeps at startup and every
+    *interval* seconds. ``telegram`` starts the bot's long-poll loop, idle when no token is
+    configured. ``token_file`` gets the bearer token (0600) instead of stdout and keeps the one
+    already there, so a restart does not cut a client off. ``before_exit`` runs before an abandoned
+    stop ends the process without teardown; ``on_listening`` gets the port once it is bound."""
     try:
         plan = _bootstrap.build_server(
             current_home(),
@@ -366,6 +387,7 @@ def run_serve(
             dispatch=dispatch,
             telegram=telegram,
             token_file=token_file,
+            reuse_token=_reusable_token(token_file),
         )
     except InvalidInput as exc:
         print(f"docket start: {exc.message} ({exc.hint})", file=sys.stderr)
@@ -397,6 +419,8 @@ def run_serve(
     server = _threads.ContextHTTPServer((bind, actual_port), _BoundHandler)
     servers.append(server)
     server_ready.set()
+    if on_listening is not None:
+        on_listening(actual_port)
     disp = "  dispatch=on" if dispatch else ""
     tg = "  telegram=on" if telegram else ""
     print(f"docket start  port={actual_port}  refresh={interval}s{disp}{tg}  (Ctrl-C to stop)")
@@ -429,6 +453,8 @@ def run_serve(
             _abandon_sweeps()
             server.server_close()
             sys.stdout.flush()
+            if before_exit is not None:
+                before_exit()
             os._exit(controller.exit_code)
         server.server_close()
         sweep_stop = threading.Event()

@@ -439,8 +439,8 @@ docket status                          # Profile: lights-out, all requirements m
   entry (`from`, `to`, `host`). Each exported session also carries `docket.privacy`, so the
   destination shows what it was allowed to receive.
 - **A running `docket start` keeps the level it started with.** Export starts once per process,
-  so a change — narrowing included — reaches a long-running `docket start --dispatch` only after it
-  restarts. A one-shot `docket run` picks it up at once. `DOCKET_NO_EXPORT=1`
+  so a change — narrowing included — reaches a long-running `docket start --dispatch` only after
+  `docket stop` and a new `docket start`. A one-shot `docket run` picks it up at once. `DOCKET_NO_EXPORT=1`
   turns export off for one process.
 - **No new dependency, no vendor SDK.** The wire format is hand-rolled OTLP/HTTP JSON over the
   stdlib (`observability/adapters/otlp_http.py`), without the OpenTelemetry SDK, and export is a

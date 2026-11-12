@@ -31,7 +31,7 @@ _docket_options() {
     "status") echo "--all --json --history --days --pod --help" ;;
     "inbox") echo "--json --since --peek --help" ;;
     "run") echo "--resume --timeout --progress --no-prompt --pipeline --var --dry-run --pod --help" ;;
-    "start") echo "--port --bind --interval --dispatch --telegram --mcp --read-only --token-file --help" ;;
+    "start") echo "--port --bind --interval --dispatch --telegram --mcp --read-only --token-file --foreground --help" ;;
     "stop") echo "--wait --help" ;;
     "task") echo "--help" ;;
     "task add") echo "--priority --brief --external-ref --idempotency-key --base-ref --pipeline --gate --max-tokens --autonomy --var --pod --help" ;;
@@ -173,8 +173,8 @@ _docket_commands() {
     'status:Show where a pod stands: tasks, tokens, outcomes and the last run; every pod with --all'
     'inbox:List what needs you across every pod: approvals, questions, failures, finished work'
     'run:Run the pod'\''s pending tasks through its pipeline, one real agent turn per hop'
-    'start:Start the background service: the local HTTP API, sweeps, and what you turn on'
-    'stop:Stop the background service: let sweeps finish, then abandon them if they hang'
+    'start:Turn the background service on: the local HTTP API, sweeps, and what you turn on'
+    'stop:Turn the background service off: let sweeps finish, then abandon them if they hang'
     'task:Queue, inspect and answer a pod'\''s tasks'
     'pod:Manage this project'\''s pod: members, settings and configuration'
     'log:The hash-chained record of what was authorized and done'

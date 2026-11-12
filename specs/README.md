@@ -105,7 +105,7 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 | Observability Export | 3.3.0 | Implemented and live |
 | Pipeline Format | 4.8.0 | Implemented |
 | Pod Blueprints | 4.14.4 | Implemented |
-| Pod Dispatch | 12.12.0 | Implemented |
+| Pod Dispatch | 12.13.0 | Implemented |
 | Role Archetypes | 5.13.0 | Implemented |
 | Security Gates | 3.25.1 | Implemented (gate always on; init turns isolation on where a backend is detected) |
 | Service Client | 1.5.0 | Implemented in part (the document, the tools, the call, the writes handling and the OpenAPI 3 or 2 import; not proven against a real service) |
@@ -115,7 +115,7 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 | Telegram Integration | 5.0.0 | Implemented |
 | Trace Store | 6.1.1 | Implemented and live |
 | Workspace Structure | 4.3.0 | Complete |
-| CLI Interface | 5.17.2 | Complete |
+| CLI Interface | 5.19.0 | Complete |
 | MCP Client | 3.3.1 | Implemented and wired to the live turn path |
 | Runtime Library | 3.0.0 | Implemented (artifact-tested; **not published to any index**) |
 | MCP Server | 3.0.0 | Implemented |
@@ -126,7 +126,7 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 | A2a Binding | 1.3.2 | Implemented |
 | Serve Read API | 6.9.0 | Stable |
 | Input Validation | 2.2.0 | Implemented |
-| Test Framework | 5.6.1 | Active |
+| Test Framework | 5.6.2 | Active |
 | Starter Journey | 2.1.0 | Implemented |
 | Operator Loop | 3.7.1 | Implemented |
 | User Stories | 2.3.1 | Active |

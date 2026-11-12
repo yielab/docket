@@ -1,8 +1,8 @@
 # Test Framework
 
-**Version**: 5.6.1
+**Version**: 5.6.2
 **Status**: Active
-**Last Updated**: 2026-11-08
+**Last Updated**: 2026-11-11
 
 ## Overview
 
@@ -524,6 +524,15 @@ A one-byte mismatch MUST exit nonzero before extraction and leave the requested 
 The closest valid asset/checksum pair MUST pass verification and reach extraction. Installer tests
 MUST fake only the network/archive edge and run the real installer control flow; they MUST NOT
 contact GitHub or read the developer's Docket home.
+
+A reinstall MUST be atomic and pinned. `install.sh` runs its whole body from one `main "$@"` call on
+its last line, builds the new venv beside the current one, and swaps it in only after the new
+`python -m docket --version` answers; a failed or interrupted install leaves the previous venv and
+launcher working and no `.new` directory behind. When the source tree carries `constraints.txt`, the
+installer MUST pass it to `pip install -c`; the release workflow adds that file (from
+`uv export --no-dev --no-emit-project --no-hashes`) to the tarball the installer downloads, so two
+installs of one release resolve the same dependencies. The agent-lane test installs a stand-in
+package into a temporary prefix and home.
 
 The Homebrew formula MUST use the same tagged release asset as the workflow/installer, declare
 Apache-2.0, and carry a non-placeholder 64-hex SHA-256. A separate test compares that pin with the

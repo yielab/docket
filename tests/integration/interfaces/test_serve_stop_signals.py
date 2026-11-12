@@ -17,6 +17,7 @@ import pytest
 from tests.support.home import record_isolation_off, register_local_provider
 from tests.support.model_server import FakeModel, Reply, Request, say
 from tests.support.pods import build_pod
+from tests.support.service_process import read_until
 from tests.support.tasks import put_task, put_tasks, task
 
 from docket.interfaces.cli.commands import pod as _pod
@@ -52,16 +53,6 @@ _DRIVER = textwrap.dedent(
 )
 
 
-def _read_until(proc: subprocess.Popen[str], needle: str) -> list[str]:
-    seen: list[str] = []
-    assert proc.stdout is not None
-    for line in proc.stdout:
-        seen.append(line.rstrip())
-        if needle in line:
-            return seen
-    raise AssertionError(f"never saw {needle!r}; got {seen}")
-
-
 def test_second_sigint_abandons_a_blocked_sweep(tmp_path: Path) -> None:
     home = tmp_path / "home"
     env = {
@@ -79,9 +70,9 @@ def test_second_sigint_abandons_a_blocked_sweep(tmp_path: Path) -> None:
         stderr=subprocess.STDOUT,
     )
     try:
-        _read_until(proc, "SWEEP-BLOCKED")
+        read_until(proc, "SWEEP-BLOCKED")
         proc.send_signal(signal.SIGINT)
-        _read_until(proc, "signal again to abandon")
+        read_until(proc, "signal again to abandon")
         time.sleep(1)
         assert proc.poll() is None, "the first signal must wait for the in-flight sweep"
         proc.send_signal(signal.SIGINT)

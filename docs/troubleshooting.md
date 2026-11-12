@@ -81,12 +81,13 @@ Telegram is docket's own bot. Two things have to both be true for a wired chat t
 **How to diagnose:**
 ```bash
 docket setup secret list                      # is TELEGRAM_BOT_TOKEN stored?
-# and: is a `docket start --telegram` process actually running?
+# and: is the service running, and was it started with --telegram?  `docket setup` shows it
 ```
 
 **How to fix:**
 ```bash
 docket setup notify enable telegram --chat <chat-id> --token  # if the token is not already stored
+docket stop                         # if it is running without --telegram
 docket start --telegram             # or: docket start --dispatch --telegram
 ```
 
@@ -217,7 +218,7 @@ cannot: content is captured only while an exporter grants it.
 **Cause:** export pipelines start once per process. A running `docket start --dispatch` keeps
 the exporters and levels it started with, narrowing included.
 
-**Fix:** restart `docket start` after `docket setup export enable`, `disable` or `privacy`. A
+**Fix:** `docket stop`, then `docket start` with the same flags, after `docket setup export enable`, `disable` or `privacy`. A
 one-shot `docket run` picks the change up at once.
 
 ### Nothing arrives at the destination
@@ -249,15 +250,17 @@ file (`SOUL.md`, `AGENTS.md`, `TOOLS.md`) is re-rendered by `docket pod update`,
 # Is TELEGRAM_BOT_TOKEN stored?
 docket setup secret list
 
-# Is a docket start --telegram process actually running?
+# Is the service running, and was it started with --telegram?
+docket setup
 ```
 
 ### Messages Not Being Sent
-A send failure prints a `[serve] telegram:` line in the terminal running `docket start --telegram`.
+A send failure prints a `[serve] telegram:` line in the service's log: `journalctl --user -u docket-serve -f` on Linux, `~/.docket/logs/service.log` on macOS (the terminal itself with `docket start --foreground --telegram`).
 
 **Fix:**
 ```bash
-# Confirm the poller is actually running
+# Confirm the poller is actually running: restart the service with --telegram
+docket stop
 docket start --telegram
 
 # Re-wire agent

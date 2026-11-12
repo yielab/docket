@@ -1,10 +1,10 @@
 # Pod Dispatch Pipeline Specification
 
-**Version**: 12.12.0
+**Version**: 12.13.0
 **Status**: Implemented and live. `docket run` and the `docket start --dispatch` sweep claim a pod's
 queued tasks and drive each through its pipeline, one real agent turn per hop, with locked claims,
 crash resume, gates, parked approvals and questions, task worktrees and per-hop evidence.
-**Last Updated**: 2026-11-07
+**Last Updated**: 2026-11-11
 
 ## Purpose
 
@@ -2443,6 +2443,13 @@ hop records. It scores nothing and carries no dollar figure.
    in-flight sweep run (each pod's sweep records its run id), cancel queued sweeps, wait at most
    `SWEEP_ABANDON_WAIT_S` (5 s) for the runs to settle, and exit 130 (SIGINT) or 143 (SIGTERM)
    without running interpreter teardown, so a wedged worker thread cannot hold the process.
+   The first signal **MUST** also start a deadline: after `SERVE_STOP_GRACE_S` (15 s) with the
+   service still running, it takes the second-signal path by itself, so a manager that sends one
+   SIGTERM still ends the service within `SERVE_STOP_GRACE_S + SWEEP_ABANDON_WAIT_S`. The exit
+   code is then non-zero (128 plus the first signal's number), `serve.pid` is removed before the
+   process exits, and a later signal after the abandonment starts is ignored.
+   The `stopping:` line and every `[serve]` line of the sweeps **MUST** start with an ISO-8601
+   UTC time.
 5. An abandoned sweep follows the ordinary cancellation path ("Cancellation"): a hop in flight has its
    process group killed, the hop returns `run_cancelled`, and the task ends terminal `cancelled` with
    its persisted hops kept (never requeued to `pending`); the run record ends `cancelled`. A run whose

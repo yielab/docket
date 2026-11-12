@@ -1,9 +1,9 @@
 # CLI Interface Contract Specification
 
-**Version**: 5.17.2
+**Version**: 5.19.0
 **Status**: Complete. Every command, verb and flag below is in the live command tree (`docket
 --help`, generated `docs/commands.md`).
-**Last Updated**: 2026-11-08
+**Last Updated**: 2026-11-11
 
 ## Purpose
 
@@ -268,7 +268,7 @@ provisioning belongs to `init`, including multi-project automation.
   counts (including waiting approval, waiting input, failed and "approved, ready"; a pod with a
   `waiting_input` task is `waiting`), measured tokens with a labelled dollar
   estimate, the success/failure/aborted counts and latency from trace `session_end` events, the
-  last run, and whether `docket start` is running (its `serve.pid` names a live process). The task
+  last run, and whether `docket start` is running (another process holds the lock on its `serve.pid`). The task
   counts are the queue counts `GET /pods` carries (`pod_report.task_counts`). A pod whose Lead is
   paused shows a `Paused` row naming the reason and `docket run --resume`; JSON carries `paused`
   and `pausedReason` for every pod.
@@ -666,7 +666,7 @@ catalog, idempotent, in two modes chosen by the terminal (the interaction contra
 command that fixes it — the model endpoint (the only required piece: a provider, its credential,
 and `lead`/`implementer` resolving to a model), notifications (`console only (nobody is told)` is
 a warning), the sandbox (state and the backend found: landlock, seatbelt or a chosen docker), shell completion and the
-background service. The report is computed by `readiness()`, which prints and writes nothing;
+background service (`running (pid <n>, port <n>)` while another process holds the lock on `serve.pid`, else `not running` with the command `docket start`; `ok` means running). The report is computed by `readiness()`, which prints and writes nothing;
 `init` and `run` read it.
 - **On a terminal** it continues by asking only for what is missing, required first: choose a
   provider (the catalog's built-ins plus `local`), the credential (stored 0600, never echoed),
@@ -914,11 +914,12 @@ pod is `--pod`, then `DOCKET_POD`, then the registered codebase containing the c
 **Return**: 0 on success, 1 on a refused pod, name or value, 2 on a usage error
 
 #### docket start
-**Purpose**: Start the background service — refresh fleet status, serve the local HTTP API and
-optionally drive pod dispatch pipelines
-**Syntax**: `docket start [--port <n>] [--bind <addr>] [--interval <s>] [--dispatch] [--telegram] [--mcp] [--read-only] [--token-file <path>]`
+**Purpose**: Turn the background service on — refresh fleet status, serve the local HTTP API and
+optionally drive pod dispatch pipelines. The operating system keeps it running; docket does not
+daemonize and does not supervise
+**Syntax**: `docket start [--port <n>] [--bind <addr>] [--interval <s>] [--dispatch] [--telegram] [--mcp] [--read-only] [--token-file <path>] [--foreground]`
 **Options**:
-- `--port`/`-p <n>`: Listen port for the HTTP API (default: 7331)
+- `--port`/`-p <n>`: Listen port for the HTTP API (default: 7331); `0` (a random port) is accepted only with `--foreground`, otherwise exit 2
 - `--bind <addr>`: Listen address for the HTTP API (default: `127.0.0.1`, loopback only; any other address is reachable off this host)
 - `--interval`/`-i <s>`: Sweep refresh interval in seconds (default: 30). A `wait` step does not wait for it: it ends at its own deadline (pod-dispatch.spec.md "Wait steps")
 - `--dispatch`: On each refresh, also run every pod's pending tasks through its pipeline (real, costed LLM turns; budget-gated and traced). Off by default — plain `docket start` never dispatches on its own.
@@ -926,27 +927,82 @@ optionally drive pod dispatch pipelines
   `/answer` (needs the stored `TELEGRAM_BOT_TOKEN` credential; without it the channel stays
   idle; see telegram-integration.spec.md)
 - `--mcp`: Serve docket's control plane as an MCP stdio server instead of the HTTP service
-  (`mcp-server.spec.md`); it prints nothing to stdout but JSON-RPC and exits 2 when combined with
-  `--dispatch`, `--telegram` or `--token-file`
+  (`mcp-server.spec.md`); it is always a foreground process, prints nothing to stdout but
+  JSON-RPC and exits 2 when combined with `--dispatch`, `--telegram` or `--token-file`
 - `--read-only`: With `--mcp`, register only the seven read tools; exits 2 without `--mcp`
 - `--token-file <path>`: Write the Bearer token for the authenticated routes to this file (0600)
-  instead of printing it
-**Output**: Serves the HTTP API on `http://<bind>:<port>/` — three unauthenticated read routes
+  instead of printing it. When `DOCKET_SERVE_TOKEN` is unset and the path is already a regular
+  file of mode 0600 that the user owns and that holds a token, the service **MUST** reuse that
+  token, so a restart does not cut a client off; it generates a fresh one only when the file is
+  absent or does not qualify, and deleting the file rotates the token
+- `--foreground`: Run the service in this process and block until a signal or `docket stop`
+  (for a debugger, or a supervisor that owns the process, such as Tack's runner); it writes no
+  unit and touches no service manager
+
+**The service manager.** Without `--foreground`, `docket start` returns once the service answers,
+and the service survives a closed terminal, a crash and a reboot. The manager is systemd's user
+manager on Linux (`systemctl` on `PATH`) and launchd on macOS (`launchctl` on `PATH`); there is
+no system-wide unit, no Homebrew `service` block and no other supervisor. In order:
+1. A running service (another process holds the lock below) is today's error: exit 1.
+2. It writes the unit (below) to `~/.config/systemd/user/docket-serve.service`, or the
+   LaunchAgent to `~/Library/LaunchAgents/com.docket.serve.plist`. The unit runs the launcher
+   (`sys.argv[0]` made absolute; `python -m docket` when run that way) with
+   `start --foreground`, then the flags exactly as given and in the order given, then
+   `--token-file <home>/token` when none was given. It sets `DOCKET_HOME` when the home is not
+   `~/.docket` and `PYTHONUNBUFFERED=1`; it holds no secret, no token value and no other
+   environment.
+3. It calls `systemctl --user daemon-reload`, then `systemctl --user enable --now
+   docket-serve.service` (launchd: `launchctl bootout` of a stale label, ignoring failure, then
+   `launchctl bootstrap gui/<uid> <plist>`), and waits up to 10 s for `GET /health` on the port.
+4. It prints four lines: "docket is running (pid <pid>, port <port>)."; whether it comes back
+   (`It comes back after a reboot.`, or, on Linux when `loginctl show-user` reports `Linger=no`
+   or cannot be read, `It comes back at login. To survive a reboot with nobody logged in, run:
+   loginctl enable-linger`; on macOS `It comes back when you log in.`); where the log is
+   (`Log: journalctl --user -u docket-serve -f`, or `Log: <home>/logs/service.log`); and
+   `Turn it off with: docket stop`.
+5. If `/health` does not answer in time it prints the last ten log lines and exits 1; the unit
+   stays, because the manager keeps retrying and `docket stop` removes it.
+6. With neither manager, or when the manager cannot be used (`daemon-reload` fails: no user
+   session), it removes the unit it wrote, prints one line (`No systemd or launchd here: running in
+   the foreground. Ctrl-C stops it.`) and runs as with `--foreground`.
+
+The systemd unit has `Restart=on-failure`, `RestartSec=5`, `SuccessExitStatus=143` (a stop that
+reached the deadline exits 143 and is not a failure), `TimeoutStopSec` equal to
+`SERVE_STOP_GRACE_S + SWEEP_ABANDON_WAIT_S + 10` seconds (30) and `WantedBy=default.target`. The
+LaunchAgent has `RunAtLoad`, `KeepAlive` `{SuccessfulExit: false}`, `ExitTimeOut` of the same
+number and stdout and stderr in `<home>/logs/service.log` (docket does not rotate it).
+
+**Output** (foreground): serves the HTTP API on `http://<bind>:<port>/` — three unauthenticated read routes
 (`/status.json`, `/metrics`, `/health`); every other route needs the Bearer token. The route
 contracts live in serve-read-api.spec.md and operator-api.spec.md.
-With `--dispatch`, also logs each dispatch hop. Records its pid in `$DOCKET_HOME/serve.pid`
-before serving and removes it on exit
-**Return**: 0 on clean shutdown (Ctrl-C or `docket stop`); 1 when a service is already running
-(its pid names it); 2 for `--mcp` with a flag that prints to stdout, or `--read-only` without `--mcp`
+With `--dispatch`, also logs each dispatch hop. Every `[serve]` and `stopping:` line starts with an
+ISO-8601 UTC time (`2026-11-11T09:30:00Z [serve] sweep: ...`).
+`$DOCKET_HOME/serve.pid` is a lock: before serving, the foreground process takes an exclusive,
+non-blocking lock on it, writes its pid into it (first line) and, once listening, its port
+(second line), holds the lock for the life of the process and removes the file on exit. Whether a
+service is running is decided by whether another process holds that lock, never by what the file
+names, so a stale file naming a pid that now belongs to an unrelated process is "not running"
+**Return**: 0 on clean shutdown (Ctrl-C or `docket stop`) of a foreground process, and 0 once the
+managed service answers; 1 when a service is already running (the message names the pid in the lock
+file) or the managed service does not answer; 2 for `--mcp` with a flag that prints to stdout,
+`--read-only` without `--mcp`, or `--port 0` without `--foreground`. A foreground service exits 143
+when the stop deadline abandoned its sweeps after SIGTERM and 130 after SIGINT
 
 #### docket stop
-**Purpose**: Stop the background service started by `docket start`
+**Purpose**: Turn the background service off
 **Syntax**: `docket stop [--wait <s>]`
 **Options**:
 - `--wait <s>`: Seconds to let running sweeps finish after the first signal before sending the
-  second, which abandons them (default: 15)
-**Output**: One line, then `Next: docket start` after a stop; nothing running is reported as
-such and is not an error
+  second, which abandons them (default: 15, the service's own deadline `SERVE_STOP_GRACE_S`)
+
+When the unit `docket start` wrote is present, `stop` runs `systemctl --user disable --now
+docket-serve.service` (launchd: `launchctl bootout gui/<uid>/com.docket.serve`), waits on the lock
+until the service is gone, and deletes the unit, so a stopped service does not come back at the
+next boot. A service the lock still shows after that (one run with `--foreground`) and a service
+with no unit are stopped by signal: one SIGTERM, then a second after `--wait` seconds.
+**Output**: "docket stopped." and `Next: docket start`, the same line however it was stopped; nothing
+running (no process holds the lock on `serve.pid` and no unit exists) is reported as "docket is not
+running.", leaves any other process alone and is not an error
 **Return**: 0 when stopped or nothing was running; 1 when the process is still alive after the
 second signal
 
@@ -1194,6 +1250,7 @@ when the error names its fix — optionally followed by a usage or recovery hint
 - `src/docket/interfaces/cli/commands/setup_search.py`: `setup search`
 - `src/docket/interfaces/cli/commands/pod_records.py`: `pod records`
 - `src/docket/interfaces/cli/commands/service.py`: `docket start`, `docket stop`
+- `src/docket/interfaces/cli/commands/service_unit.py`: the systemd unit and the LaunchAgent as text
 - `src/docket/interfaces/cli/render/ui.py`: `TAGLINE`, `guide`, `header`, `section`, `table`, `error`, `hint`, plain mode
 - `src/docket/tasks/domain/refs.py`: `resolve_task`
 - `src/docket/teams/provisioning.py`: `slugify`, `validate_project_id`
