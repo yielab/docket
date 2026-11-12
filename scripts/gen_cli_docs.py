@@ -632,8 +632,8 @@ _ENV_VAR_ROWS: list[tuple[tuple[str, ...], str, str]] = [
     ),
     (
         ("DOCKET_SERVE_TOKEN",),
-        "Fix `docket start`'s bearer token instead of generating one per run",
-        "unset (random)",
+        "Fix `docket start`'s bearer token instead of the one in its token file",
+        "unset (the token file's, generated once)",
     ),
     (
         ("DOCKET_SERVE_READ_TOKEN",),

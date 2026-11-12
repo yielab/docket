@@ -72,7 +72,7 @@ def test_second_sigint_abandons_a_blocked_sweep(tmp_path: Path) -> None:
     try:
         read_until(proc, "SWEEP-BLOCKED")
         proc.send_signal(signal.SIGINT)
-        read_until(proc, "signal again to abandon")
+        read_until(proc, "signal again to abandon now")
         time.sleep(1)
         assert proc.poll() is None, "the first signal must wait for the in-flight sweep"
         proc.send_signal(signal.SIGINT)

@@ -1135,7 +1135,7 @@ No command emits any other exit code today.
 | `DOCKET_SANDBOX_BACKEND` | Force or disable the sandbox backend (`landlock`/`seatbelt`/`docker`/`none`) regardless of what is actually installed | auto-detected (landlock on Linux, seatbelt on macOS; docker only after `docket setup sandbox backend docker`) |
 | `DOCKET_SANDBOX_PROBE` | `none` makes the Landlock probe report the kernel feature absent (tests that simulate a host with no backend) | unset (the kernel is probed) |
 | `SHELL` | Login shell name; `docket setup` uses it to name the completion command it offers | unset (bash assumed) |
-| `DOCKET_SERVE_TOKEN` | Fix `docket start`'s bearer token instead of generating one per run | unset (random) |
+| `DOCKET_SERVE_TOKEN` | Fix `docket start`'s bearer token instead of the one in its token file | unset (the token file's, generated once) |
 | `DOCKET_SERVE_READ_TOKEN` | A second bearer token for `docket start` that may only read (`GET`, `HEAD`); it must differ from the serve token | unset (no read-only token) |
 | `DOCKET_LLM_BASE_URL` | Process-wide override that points every model at one endpoint (local dev, tests without stored config) | unset |
 | `DOCKET_LLM_API_KEY` | Process-wide API key override, paired with `DOCKET_LLM_BASE_URL` | unset |

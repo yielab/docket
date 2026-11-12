@@ -105,7 +105,7 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 | Observability Export | 3.3.0 | Implemented and live |
 | Pipeline Format | 4.8.0 | Implemented |
 | Pod Blueprints | 4.14.4 | Implemented |
-| Pod Dispatch | 12.14.0 | Implemented |
+| Pod Dispatch | 12.14.1 | Implemented |
 | Role Archetypes | 5.13.0 | Implemented |
 | Security Gates | 3.25.1 | Implemented (gate always on; init turns isolation on where a backend is detected) |
 | Service Client | 1.5.0 | Implemented in part (the document, the tools, the call, the writes handling and the OpenAPI 3 or 2 import; not proven against a real service) |

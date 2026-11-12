@@ -123,7 +123,8 @@ class _StopController:
             self._first_signum = signum
             self.stop.set()
             serve_log(
-                f"stopping: waiting for {self._pending()} pod sweep(s); signal again to abandon"
+                f"stopping: waiting up to {SERVE_STOP_GRACE_S:g}s for {self._pending()} pod sweep(s); "
+                "signal again to abandon now"
             )
             _threads.start_thread(self._shutdown_server)
             _threads.start_thread(self._abandon_at_deadline)

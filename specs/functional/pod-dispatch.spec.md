@@ -1,6 +1,6 @@
 # Pod Dispatch Pipeline Specification
 
-**Version**: 12.14.0
+**Version**: 12.14.1
 **Status**: Implemented and live. `docket run` and the `docket start` sweep claim a pod's
 queued tasks and drive each through its pipeline, one real agent turn per hop, with locked claims,
 crash resume, gates, parked approvals and questions, task worktrees and per-hop evidence.
@@ -2442,7 +2442,7 @@ hop records. It scores nothing and carries no dollar figure.
    returning, and `docket start` joins it on shutdown.
 4. `docket start` **MUST** stop in two stages on SIGINT/SIGTERM (handlers installed in the main
    thread before the startup sweep). The first signal stops the server and the sweep loop, prints one
-   line (`stopping: waiting for N pod sweep(s); signal again to abandon`) and waits for in-flight
+   line (`stopping: waiting up to 15s for N pod sweep(s); signal again to abandon now`) and waits for in-flight
    sweeps (requirement 3). The second signal **MUST** request cancellation (`cancel_run`) of every
    in-flight sweep run (each pod's sweep records its run id), cancel queued sweeps, wait at most
    `SWEEP_ABANDON_WAIT_S` (5 s) for the runs to settle, and exit 130 (SIGINT) or 143 (SIGTERM)

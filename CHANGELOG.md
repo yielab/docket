@@ -7,6 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Breaking changes.** `docket start --dispatch` is gone: every service runs the pods' queues, so the
+flag exits 2 as an unknown option. `docket start` without `--foreground` no longer blocks: it hands the
+service to the operating system and returns. A supervisor that runs the process itself (Tack's runner,
+a container) passes `--foreground`.
+
+### Added
+
+- **`docket start` leaves the service to the operating system (D-92, Phase 73).** It writes a systemd user
+  unit (a LaunchAgent on macOS), enables it, waits for `/health` and returns, saying where the log is and
+  how to keep it across a reboot. The service survives a closed terminal, a crash and a login; `docket
+  stop` turns it off and removes the unit. With no service manager on the machine, `start` says so and
+  runs in the foreground. `docket start --foreground` is the process itself.
+- **`docket start` remembers its options.** The port, bind address, interval, `--telegram` and token file
+  given to a `docket start` are saved in the home and reused by a bare `docket start`, so `docket stop &&
+  docket start` comes back as it was. `docket setup` shows the saved options.
+- **The service says what it is about to run.** Before it serves, `start` names the pending tasks and the
+  due routines it will run, per pod.
+
+### Changed
+
+- **Every service dispatches.** A service that took tasks and never ran them answered `/health` while a
+  task stayed `pending`; the opt-in is removed.
+- **One signal stops the service.** The first SIGTERM or SIGINT gives in-flight sweeps 15 s, then the
+  service abandons them and exits (143 or 130); a second signal still abandons at once.
+- **The bearer token survives a restart.** An existing `--token-file` (mode 0600, the same owner) is
+  reused; delete it to rotate.
+- **Service log lines start with a UTC time.**
+- **A reinstall cannot leave the machine without docket.** `install.sh` builds the new environment beside
+  the old one, installs with the release's `constraints.txt` (exported from `uv.lock`, shipped in the
+  installer tarball), checks `docket --version` and only then swaps. `uninstall.sh` stops the service
+  first.
+
+### Fixed
+
+- **A stale `serve.pid` no longer reads as a running service.** After a reboot the pid in the file can
+  belong to another process; "running" is now an exclusive lock held on the file.
+- **The Homebrew caveats name real commands** (`docket setup`, `docket init`, `docket start`).
+
 ## [0.3.0-beta.1] - 2026-11-10
 
 The largest change since the first beta, so the minor version moves. `0.2.0-beta.5` and

@@ -39,7 +39,7 @@ class TestStopController:
         assert ctl.exit_code == 0
         out = capsys.readouterr().out
         assert re.fullmatch(
-            r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ stopping: waiting for 3 pod sweep\(s\); signal again to abandon",
+            r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ stopping: waiting up to 15s for 3 pod sweep\(s\); signal again to abandon now",
             out.strip(),
         )
 
