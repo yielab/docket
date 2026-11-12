@@ -27,12 +27,12 @@ uv run python scripts/maint/split_board.py check docs/cycles-ended/manifest.json
 | 2026-11-08 | ✓ PHASE 71 CLOSED 2026-11-08 — WAVE 71 · what the follow-ups' fired triggers and verified drift leave, and a deep clean (triage 2026-11-08, no new decision) | `todo-waves.md` | 30,718 |
 | 2026-11-07 | ✓ PHASE 69 CLOSED 2026-11-07 — WAVE 69 · an agent eval lane: tasks with hidden checks, pass@k and pass^k, a base per commit, and the canary deleted (D-90, accepted 2026-11-06) | `todo-waves.md` | 44,810 |
 | 2026-11-07 | ✓ PHASE 70 CLOSED 2026-11-07 — guardrails with two numbers: one source per check, framed tool results, and the gaps the audit found (D-91, accepted 2026-11-06; starts after P69-14) | `todo-waves.md` | 25,879 |
-| 2026-11-06 | ☑ PHASE 68 COMPLETE 2026-11-06 — what the first real research run broke: compaction, a payment false positive, a writer that researches (D-89, accepted 2026-11-04/05) | `todo-waves.md` | 43,274 |
-| 2026-11-06 | ☑ PHASE 67 COMPLETE 2026-11-06 — a research team reads the web without anyone writing it a host list (D-88, accepted 2026-11-04) | `todo-waves.md` | 17,078 |
+| 2026-11-06 | ☑ PHASE 68 COMPLETE 2026-11-06 — what the first real research run broke: compaction, a payment false positive, a writer that researches (D-89, accepted 2026-11-04/05) | `todo-waves.md` | 43,267 |
+| 2026-11-06 | ☑ PHASE 67 COMPLETE 2026-11-06 — a research team reads the web without anyone writing it a host list (D-88, accepted 2026-11-04) | `todo-waves.md` | 17,080 |
 | 2026-11-05 | ☑ PHASE 66 COMPLETE 2026-11-05 — the context a turn sends is protected, reduced by what it carries, explained and recoverable (D-87, accepted 2026-11-05) | `todo-waves.md` | 31,123 |
 | 2026-11-04 | ▶ WAVE 65 · the Docker PDF run is bounded (found by the PDF release-gate run, 2026-11-04) | `todo-waves.md` | 1,532 |
-| 2026-11-03 | ▶ Phase 59: a step's budget is a checkpoint, not a cliff (D-81) · CLOSED 2026-11-03 (decision 5 amended before the push: a budget, a clock and guards, no dollars) | `todo-waves.md` | 42,181 |
-| 2026-11-03 | ▶ PHASE 60 ACTIVE — WAVE 60-61 · a transient failure costs a request, not a step (D-82) · accepted 2026-11-03 | `todo-waves.md` | 11,138 |
+| 2026-11-03 | ▶ Phase 59: a step's budget is a checkpoint, not a cliff (D-81) · CLOSED 2026-11-03 (decision 5 amended before the push: a budget, a clock and guards, no dollars) | `todo-waves.md` | 42,179 |
+| 2026-11-03 | ▶ PHASE 60 ACTIVE — WAVE 60-61 · a transient failure costs a request, not a step (D-82) · accepted 2026-11-03 | `todo-waves.md` | 11,137 |
 | 2026-11-03 | ▶ PHASE 61 ACTIVE — WAVE 60-61 · a pod says what it can reach (D-83) · accepted 2026-11-03 | `todo-waves.md` | 30,633 |
 | 2026-11-03 | ▶ PHASE 62 ACTIVE — WAVE 62 · a new user can research without knowing what to install (D-84) · accepted 2026-11-03 | `todo-waves.md` | 7,635 |
 | 2026-11-03 | ▶ PHASE 63 ACTIVE — WAVE 63-64 (three waves shared with Phase 64) · a plan of record reads a pod's contract and applies to any shape (D-85, accepted 2026-11-03) | `todo-waves.md` | 29,334 |
@@ -44,7 +44,7 @@ uv run python scripts/maint/split_board.py check docs/cycles-ended/manifest.json
 | 2026-10-29 | ▶ PHASE 54 — the native Anthropic Messages dialect (D-76) · CLOSED 2026-10-29 | `todo-waves.md` | 14,193 |
 | 2026-10-25 | ◇ PHASE 50 — closed 2026-10-25 — end-to-end tests that run the product (D-71) | `todo-waves.md` | 44,862 |
 | 2026-10-25 | ◇ PHASE 51 — closed 2026-10-25 — one escalation: ask, resolve, decide (D-72, ADR 0032) | `todo-waves.md` | 36,805 |
-| 2026-10-24 | ◇ PHASE 47 — CLOSE-OUT (closed 2026-10-24): meet the acceptance ADR 0030 states, take the moment, close | `todo-waves.md` | 33,369 |
+| 2026-10-24 | ◇ PHASE 47 — CLOSE-OUT (closed 2026-10-24): meet the acceptance ADR 0030 states, take the moment, close | `todo-waves.md` | 33,365 |
 | 2026-10-24 | ◇ PHASE 48 — closed 2026-10-24: isolation where the machine can jail, a task keeps its pipeline | `todo-waves.md` | 1,387 |
 | 2026-10-24 | ◇ PHASE 49 — closed 2026-10-24 — the task as a typed record behind one store (D-70) | `todo-waves.md` | 32,201 |
 | 2026-10-23 | ◇ PHASE 46 — CLOSED 2026-10-23 — organize by context, refactor by tool (D-66, [ADR 0030](../adr/0030-organize-by-context-and-refactor-by-tool.md); planned 2026-10-20, started 2026-10-22 on `plan/phase-46-structure`) | `todo-waves.md` | 26,902 |

@@ -773,7 +773,7 @@
     "level": 2,
     "heading": "◇ PHASE 46 — CLOSED 2026-10-23 — organize by context, refactor by tool (D-66, [ADR 0030](docs/adr/0030-organize-by-context-and-refactor-by-tool.md); planned 2026-10-20, started 2026-10-22 on `plan/phase-46-structure`)",
     "bytes": 26902,
-    "sha256": "7df44ffe1f3430a496a4a0e0ffb5d27116947b89776e3d7592d00e6992f6bcd0"
+    "sha256": "021ec1ddffdaf1761da2b360e90a43ff087c15d748763f91390b1f14f5bfd34b"
   },
   {
     "source": "TODO.md",
@@ -789,7 +789,7 @@
     "level": 2,
     "heading": "◇ Phase 46 closed 2026-10-23",
     "bytes": 941,
-    "sha256": "9a80a0f6b02e800cf30ba237c1de93139375b56ef7421de483b51f8957233760"
+    "sha256": "be266899cc130ad209d25f191656d8160687f2aa4ead0e30860b437004391975"
   },
   {
     "source": "TODO.md",
@@ -797,15 +797,15 @@
     "level": 2,
     "heading": "☑ PHASE 47 WAVE 1 (2026-10-23) — P47-1..P47-9 executed: the seams, ports, functional core, tests by context, the layers contract",
     "bytes": 31387,
-    "sha256": "85099086fa7665c2eff882a70b885d4a78ad442801ad16cfb7aac71178865d8a"
+    "sha256": "b557f6fb9377edaaf30736f45289e9f9fea9c51620d2c08e21445602a58baf5c"
   },
   {
     "source": "TODO.md",
     "dest": "docs/cycles-ended/todo-waves.md",
     "level": 2,
     "heading": "◇ PHASE 47 — CLOSE-OUT (closed 2026-10-24): meet the acceptance ADR 0030 states, take the moment, close",
-    "bytes": 33369,
-    "sha256": "04b01bb42eb3dc0c77664f04ee55f02f582539fad5a62d3507bc1036d7abf746"
+    "bytes": 33365,
+    "sha256": "c3029d75c58035af1f9e7c57ad60699e6df62a9ff0e3cbdf8eaca85dc92e048d"
   },
   {
     "source": "ROADMAP.md",
@@ -829,7 +829,7 @@
     "level": 2,
     "heading": "◇ PHASE 49 — closed 2026-10-24 — the task as a typed record behind one store (D-70)",
     "bytes": 32201,
-    "sha256": "94ffb565d771e3981f38ce6861d26ee226549573273bc5ca2f96d38e1a7f0fde"
+    "sha256": "3479206d91ea36d54e134971502e9bad4b254987d1de4d8b4aad2fbd8a749122"
   },
   {
     "source": "TODO.md",
@@ -853,7 +853,7 @@
     "level": 2,
     "heading": "▶ PHASE 52 ACTIVE — the harness adapts to the model by data, and pays for context once (D-73, ADR 0033); the turn owns its processes and its time (D-74, ADR 0034)",
     "bytes": 51673,
-    "sha256": "850f61129855935eeb4d07be6c8d9f25ba005650c06d15e4e461db52309b309c"
+    "sha256": "1a392a008ae25e01dd5d205b9803326267b14d88383c83fb2da91992de5ba215"
   },
   {
     "source": "TODO.md",
@@ -893,7 +893,7 @@
     "level": 2,
     "heading": "▶ PHASE 57 — what docket gives a manager in the plan of record (D-79, ADR 0037) · CLOSED 2026-11-01",
     "bytes": 20798,
-    "sha256": "bbc9656508a35a4bfeb2e8c67ed6f40163f0759233d8134517772312033100c0"
+    "sha256": "f9301fdcc0ed6f0df9d815420d319e710c0309c3ab8e59009e70ccd9256364bf"
   },
   {
     "source": "TODO.md",
@@ -908,16 +908,16 @@
     "dest": "docs/cycles-ended/todo-waves.md",
     "level": 2,
     "heading": "▶ Phase 59: a step's budget is a checkpoint, not a cliff (D-81) · CLOSED 2026-11-03 (decision 5 amended before the push: a budget, a clock and guards, no dollars)",
-    "bytes": 42181,
-    "sha256": "55d0daa610b773a45f4a77f0af8c5e9948af4f67864a8f751721d891d0747851"
+    "bytes": 42179,
+    "sha256": "f7f439e7652d0dfb9076902d76a24681b2fd8c15dc492ba0072874650c370598"
   },
   {
     "source": "TODO.md",
     "dest": "docs/cycles-ended/todo-waves.md",
     "level": 2,
     "heading": "▶ PHASE 60 ACTIVE — WAVE 60-61 · a transient failure costs a request, not a step (D-82) · accepted 2026-11-03",
-    "bytes": 11138,
-    "sha256": "ae7ea4ca5d90895db7c35a04976a8ec420d340e5d047250c0e51218d80b9c1a7"
+    "bytes": 11137,
+    "sha256": "7c87be2b69d049abfba8559449db5ac8768bb896d8f3de021c17ba235065bcb3"
   },
   {
     "source": "TODO.md",
@@ -925,7 +925,7 @@
     "level": 2,
     "heading": "▶ PHASE 61 ACTIVE — WAVE 60-61 · a pod says what it can reach (D-83) · accepted 2026-11-03",
     "bytes": 30633,
-    "sha256": "0629babb0f8efedf3ba1d201817983db4a40c2a00bc9b2413a0a7dcb694e1157"
+    "sha256": "33f2b29f81f618ebb8aba191abb4393ef09d6ff67eaf19784eb598c861cda290"
   },
   {
     "source": "TODO.md",
@@ -933,7 +933,7 @@
     "level": 2,
     "heading": "▶ PHASE 62 ACTIVE — WAVE 62 · a new user can research without knowing what to install (D-84) · accepted 2026-11-03",
     "bytes": 7635,
-    "sha256": "e2bc35a6d75bc8526fa7176f8fbf2eea88b6befacc278e4905bd7c037dc093f1"
+    "sha256": "817d6c86add0e55a6b6743d7f890bd4b7b5b98defb56072560609d3b9486b588"
   },
   {
     "source": "TODO.md",
@@ -949,7 +949,7 @@
     "level": 2,
     "heading": "▶ PHASE 64 ACTIVE — WAVE 63-64 (three waves shared with Phase 63) · the pod's memory works for every pod (D-86, accepted 2026-11-03)",
     "bytes": 21803,
-    "sha256": "1a6c42a3d82d43d605807dbeaa7ed13cf90c6c19aab733e325365dac0f87a6a2"
+    "sha256": "faa46d54bd35e2337fd8a51888bc35afebf7378971da76dccda8c40e8e2fbc26"
   },
   {
     "source": "TODO.md",
@@ -965,23 +965,23 @@
     "level": 2,
     "heading": "☑ PHASE 66 COMPLETE 2026-11-05 — the context a turn sends is protected, reduced by what it carries, explained and recoverable (D-87, accepted 2026-11-05)",
     "bytes": 31123,
-    "sha256": "5d76f29fe46d9838976cfd09db962f2f55be8eb329558c07fe72d87daf0b24d2"
+    "sha256": "9e45c6a85367cb3f3f05286cc5402e35d9880bf65cca110e0e3eb7054ef5432b"
   },
   {
     "source": "TODO.md",
     "dest": "docs/cycles-ended/todo-waves.md",
     "level": 2,
     "heading": "☑ PHASE 68 COMPLETE 2026-11-06 — what the first real research run broke: compaction, a payment false positive, a writer that researches (D-89, accepted 2026-11-04/05)",
-    "bytes": 43274,
-    "sha256": "8bf3aba4d5ff85d75416793f57b2fba48c4dac484c5e4de142070faeac087a6a"
+    "bytes": 43267,
+    "sha256": "c40123f7d807f6114d0037ac229bce75d522b5e9bcb790d66fdad595bbca3f38"
   },
   {
     "source": "TODO.md",
     "dest": "docs/cycles-ended/todo-waves.md",
     "level": 2,
     "heading": "☑ PHASE 67 COMPLETE 2026-11-06 — a research team reads the web without anyone writing it a host list (D-88, accepted 2026-11-04)",
-    "bytes": 17078,
-    "sha256": "5a6429b68fe5935174841eec4280e7251ccf99be80fe2ca3fe823556306be06b"
+    "bytes": 17080,
+    "sha256": "90293a63b21b7b2b9afaf73f49dfc4da82634aefebd41e0ae934c024c114aad9"
   },
   {
     "source": "TODO.md",
@@ -989,7 +989,7 @@
     "level": 2,
     "heading": "✓ PHASE 69 CLOSED 2026-11-07 — WAVE 69 · an agent eval lane: tasks with hidden checks, pass@k and pass^k, a base per commit, and the canary deleted (D-90, accepted 2026-11-06)",
     "bytes": 44810,
-    "sha256": "729277a545eb9f7ff42eb724ef5d807620e318372a44a76a8e6579ebdd1ef38d"
+    "sha256": "f15337dfab29435ada599838505afee27a6e43bc3e54536499571c7c30c538bd"
   },
   {
     "source": "TODO.md",
@@ -997,7 +997,7 @@
     "level": 2,
     "heading": "✓ PHASE 70 CLOSED 2026-11-07 — guardrails with two numbers: one source per check, framed tool results, and the gaps the audit found (D-91, accepted 2026-11-06; starts after P69-14)",
     "bytes": 25879,
-    "sha256": "3c5a63bbc41dd4be25ff8518ee148663950144d77be5cec6a7a20b9650168433"
+    "sha256": "715920263207d231db0b5f332c023a0d9aad3e47dfca28560891d47933ff5f00"
   },
   {
     "source": "TODO.md",
@@ -1005,7 +1005,7 @@
     "level": 2,
     "heading": "✓ PHASE 71 CLOSED 2026-11-08 — WAVE 71 · what the follow-ups' fired triggers and verified drift leave, and a deep clean (triage 2026-11-08, no new decision)",
     "bytes": 30718,
-    "sha256": "6bbe2d1bbe721bfc62d1fd0453d757f39f4c14c0896766c6978ed2033aae4d5e"
+    "sha256": "babe482aae70a91be41c9407328dbf44cc211b3e5e47f19626d2339ae6b594b1"
   },
   {
     "source": "TODO.md",

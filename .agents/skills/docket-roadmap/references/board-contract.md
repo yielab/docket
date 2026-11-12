@@ -32,7 +32,8 @@ Read this only when the task changes planning state.
 - `TODO.md` holds only the usage rules, the active section and planned sections. A closed wave or
   phase section is archived verbatim to `docs/cycles-ended/` by the integrator with
   `scripts/maint/split_board.py archive` (hash manifest; `check` proves completeness). The archive
-  is history and is never mined for work. Long decision reasoning goes to `docs/adr/`, not into a
+  is history and is never mined for work. Write the closed state (heading, `Status`, close note) in `TODO.md`
+  first and archive last: a section edited inside the archive no longer matches its hash, and `check` fails. Long decision reasoning goes to `docs/adr/`, not into a
   table row; roadmap changelog entries go to `docs/cycles-ended/roadmap-changelog.md`.
 - A card that adds a test names its lane per `specs/test-framework.md` §"Lanes and placement";
   a card that adds an agent-lane file names the `REASON` and `RETIRE_WHEN` it will carry.
