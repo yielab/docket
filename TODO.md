@@ -16,7 +16,7 @@
 > Parallel lanes are allowed only when they share no file, spec, persisted state or live environment;
 > finishing a card well matters more than running two at once.
 >
-> ## ▶ ACTIVE BOARD — no active phase · Phase 72 (D-76 amended, two cards) closed 2026-11-09; Phase 71 (triage, 15 of 16 cards) closed 2026-11-08; Phases 69 (D-90) and 70 (D-91) closed 2026-11-07; Phases 67 (D-88) and 68 (D-89) closed 2026-11-06, Phase 66 (D-87) closed 2026-11-05
+> ## ▶ ACTIVE BOARD — Phase 73 (D-92, three cards) closed 2026-11-11; Phase 72 (D-76 amended, two cards) closed 2026-11-09; Phase 71 (triage, 15 of 16 cards) closed 2026-11-08; Phases 69 (D-90) and 70 (D-91) closed 2026-11-07; Phases 67 (D-88) and 68 (D-89) closed 2026-11-06, Phase 66 (D-87) closed 2026-11-05
 >
 > **Phases 69 and 70 closed 2026-11-07** (D-90, D-91; not pushed), workers on Sonnet and Haiku only: docket has an agent
 > eval lane (`evals/`, five suites, 109 tasks with hidden checks, pass@k and pass^k, a base per commit) and the 4,200-line
@@ -113,6 +113,20 @@ from `main`.
 > Re-checked against the code on 2026-10-24; paths are current. Removed as no longer true: notification
 > dedup is persisted (`operator/notify.py`), the `kind:`-less canonical-document advisory is gone, and
 > `_create_workspace` no longer exists. Decisions that belong to the maintainer are in ROADMAP §7.1.
+
+**Phase 73 (2026-11-11).** Found by the workers and the real run, none a card yet:
+
+- *`docket stop` forgets the start flags* (P73-2): it deletes the unit, so `docket stop && docket start` comes back
+  without `--dispatch` or `--port`; the installer's hint and the quick start say to repeat the flags. Trigger: the
+  maintainer's choice (keeping the disabled unit and reusing it on a bare `docket start` amends choice 1 of D-92).
+- *The unit carries no shell environment* (P73-2): only `DOCKET_HOME` and `PYTHONUNBUFFERED`; a systemd user unit's
+  `PATH` has no `~/.local/bin`, and an exported key does not reach the service. Trigger: the first stdio MCP server
+  or tool a unit-run service cannot find.
+- *launchd has never run* (P73-2): the plist and the `launchctl` argv are tested, the manager is not. Trigger: the
+  first macOS machine that runs `docket start`.
+- *The installer's pip-upgrade warning has no test* (P73-3). Trigger: a change to that line.
+- *A unit-lane fixture once reached the real `systemctl`* (P73-2, fixed: the `home` fixture binds the fake process).
+  Trigger: a second test that reaches a real manager makes it a guard.
 
 **Phase 71 (2026-11-08).** Found by the workers and the integrator's review, none a card yet:
 

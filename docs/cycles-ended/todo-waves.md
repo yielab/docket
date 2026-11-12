@@ -24762,3 +24762,117 @@ Two cards: P62-1 (the PDF reader runs docket's own interpreter and `pypdf` in th
 - `specs/README.md`'s version table has no row for `a2a-binding` or `cost-tracking`: the integrator adds them.
 - **Gate:** `scripts/maint/comment_lint.py --check` on the touched source file; `uv run pytest --co -q`.
 
+## ◆ PHASE 73 CLOSED 2026-11-11 — the service has an owner, and a reinstall cannot break the install (D-92)
+
+**Closed 2026-11-11.** Three cards, done by two Sonnet workers and one Haiku worker in one tree and integrated by
+hand. Evidence: the default suite once after integration (no failure), `tests/e2e` (88), `tests/agent`,
+`evals/tests`, the suite without the sandbox, the escape matrix, the nine goldens, `check-solutions` (111), the
+per-commit checks, `validate-specs.sh` and `gen_cli_docs.py --check`. The real run on this machine, in a throwaway
+home on port 7401: `docket start --dispatch` wrote the user unit, answered `/health` and returned; after `kill -9`
+of the service systemd brought it back with a new pid and the same token; `docket stop` stopped it and deleted the
+unit. Tack's runner probes `docket start --help` and passes `--foreground` (Tack `develop` `a0f1fe5ac`); the live
+install was then replaced by the new `install.sh` and the runner started the service on 7399 with no unit written.
+The stale `serve.pid` that had kept the old service from starting since a reboot (its pid belonged to another
+process) no longer matters: liveness is the held lock. Not run: a macOS machine (launchd is covered by the renderer
+and the recorded argv only) and the nightly eval (the agent's inputs and powers did not change). `split_board.py
+check` reports 18 archived sections of Phases 46-59 as not verbatim; `docs/cycles-ended/` is unchanged by this phase.
+
+**Trigger:** the maintainer's request of 2026-11-11 after the audit of install and service lifecycle. Reproductions on
+`b742b27a`: `docket setup` shows `background service · not installed · docket start` before and after `docket start`
+(`setup.py:39,119`; nothing writes the unit); `docket start` ends with its terminal; `docket keys --help` exits 2 while
+`Formula/docket-cli.rb` caveats print `docket keys add`; `install.sh` runs `rm -rf "$VENV_DIR"` before `pip install`.
+**Order:** P73-1 then P73-2 (both edit `commands/service.py`). P73-3 shares no file with either and may run beside
+P73-1. **Non-goals for the phase:** a daemon or supervisor inside docket, a new command or an install flag, a Homebrew
+`service do` block, log rotation, a reload signal, a self-update command, a default-port change, API changes.
+**Phase close (integrator):** the gates of the testing budget, then one real run: `docket start --dispatch` in a
+throwaway `DOCKET_HOME` on this machine, `systemctl --user kill -s KILL` the unit and see it return, then `docket
+stop` and see the unit gone. Tack's runner must pass `--foreground` before the live service is reinstalled (it owns
+the process today); moving the live home to the unit instead is the operator's call.
+
+### P73-1 — One signal stops the service; `serve.pid` is a lock; the token survives a restart
+
+- **Status:** DONE 2026-11-11 · **Model:** Sonnet · **Size:** M
+- **Goal:** the service behaves under a manager that sends one SIGTERM, and its pid file cannot name another process.
+- **Steps (each green and committed):**
+  1. Spec: amend `specs/api/cli-interface.spec.md` (`rg -n "docket stop"`) and `specs/functional/pod-dispatch.spec.md`
+     (`rg -n "serve.pid"`) with the three rules below.
+  2. Deadline: `_StopController.handle` (`interfaces/http/sweeps.py:109`) starts a timer on the first signal; at
+     `SERVE_STOP_GRACE_S` (new constant beside `SWEEP_ABANDON_WAIT_S`, `sweeps.py:24`, default 15) it takes the
+     second-signal path by itself. `cmd_stop` (`commands/service.py`) imports the constant in place of `_GRACE_S`.
+  3. Lock: `cmd_start` takes an exclusive non-blocking `fcntl.flock` on `serve.pid`, held until exit; `running_pid`
+     returns the pid only while the lock is held by another process. `_alive` goes; `status.py` and
+     `task_approval.py` keep calling `running_pid`/`is_running` unchanged.
+  4. Token: `run_serve` (`interfaces/http/server.py:413`) reuses the token of an existing regular 0600 `--token-file`
+     when `DOCKET_SERVE_TOKEN` is unset (resolve it before `build_server`, `bootstrap.py:202`); otherwise as today.
+  5. Time: the `[serve]` and `stopping:` prints in `sweeps.py` and `server.py` go through one helper that prefixes
+     an ISO-8601 UTC time from `kernel/clock`.
+- **Acceptance (RED first, `tests/integration/interfaces/http/`, real subprocess, own `DOCKET_HOME` and port):**
+  (a) a service whose sweep is blocked by a test hook gets one SIGTERM and exits within grace + abandon, exit code
+  non-zero, `serve.pid` gone; (b) a `serve.pid` holding the pid of a live unrelated process: `docket stop` prints
+  "not running" and that process is still alive, `docket start` starts; (c) two `docket start` at once: exactly one
+  serves, the other exits 1 naming the pid; (d) start, stop, start with the same `--token-file`: the token is
+  byte-identical, and after deleting the file it differs; (e) a sweep line matches `^\d{4}-\d\d-\d\dT`.
+- **Gate:** per-commit checks; the touched unit files and the new integration file by path; e2e lane (42 s) once,
+  since the home layout rule changes. **Docs:** the `start`/`stop` help text, then `gen_cli_docs.py`.
+
+### P73-2 — `docket start` keeps the service running; `docket stop` turns it off
+
+- **Status:** DONE 2026-11-11 · **Model:** Sonnet · **Size:** L
+- **Goal:** start is on and stop is off. `docket start` returns at once and the service survives a closed terminal,
+  a crash and a reboot; nothing to install, no extra flag to learn; `docket setup` tells the truth.
+- **Steps:**
+  1. Spec: `specs/api/cli-interface.spec.md`, the `start`/`stop` section: the unit, `--foreground`, the fallback.
+  2. New `interfaces/cli/commands/service_unit.py`: two pure renderers (systemd user unit; LaunchAgent plist) from
+     the resolved launcher path (`sys.argv[0]` made absolute), `start --foreground` plus the start flags as given,
+     `--token-file <home>/token` when none was passed, and `DOCKET_HOME` when it is not the default. systemd:
+     `Restart=on-failure`, `TimeoutStopSec` = `SERVE_STOP_GRACE_S + SWEEP_ABANDON_WAIT_S + 10`,
+     `WantedBy=default.target`. launchd: `KeepAlive {SuccessfulExit: false}`, `RunAtLoad`, stdout and stderr to
+     `<home>/logs/service.log`. No secret in the unit. Manager calls (`systemctl --user daemon-reload|enable
+     --now|disable --now`, `launchctl bootstrap|bootout`) go through `platform/process.py`.
+  3. `cmd_start`: `--foreground` is today's body, unchanged. Without it: already running is today's error; else
+     write the unit, enable, start, wait up to 10 s for `GET /health`, and print four lines: running (pid, port),
+     comes back after a reboot (on Linux, the `loginctl enable-linger` line when linger is off), where the log is
+     (`journalctl --user -u docket-serve -f` or the log file), `docket stop` to turn it off. If `/health` does not
+     answer, print the last log lines and exit 1. With neither manager, say so in one line and run in the
+     foreground. `--mcp` stays a foreground stdio server.
+  4. `cmd_stop`: with the unit present, `disable --now` (or `bootout`), wait on the lock, delete the unit; without
+     it, signal the pid as P73-1 left it. One message either way: `docket stopped.`
+  5. `_service_piece` (`commands/setup.py:119`): two states from `running_pid`: running (pid, port), or not running
+     with command `docket start`. `_SERVICE_UNIT` moves to `service_unit.py`, its one owner.
+  6. Docs in the same commit: the `start`/`stop` docstrings; quick start §7 and its `docket setup` sample;
+     `CONFIGURATION.md` `rg -n "unit file"`; `troubleshooting.md` `rg -n "docket start"` (the lines that say "the
+     terminal running `docket start`" now name the log command).
+- **Acceptance (RED first):** unit lane, the two renderers against literal expected text (`--foreground` present,
+  flags kept in order, no token value, timeout computed from the constants); integration lane with a fake
+  `systemctl`/`launchctl` on `PATH` recording argv, under a temp `HOME`: `start --dispatch --port 7400` writes the
+  unit, calls `daemon-reload` then `enable --now`, and returns; `stop` calls `disable --now` and the unit file is
+  gone; with no manager on `PATH`, `start` prints the fallback line and serves in the foreground (one SIGTERM ends
+  it); `start --foreground` writes no unit. The real manager is the phase close's run, not this card's.
+- **Gate:** per-commit checks; the two new test files and `tests/unit/.../test_setup*.py` by path;
+  `gen_cli_docs.py --check`; e2e lane once (42 s): it starts the service, and its harness adds `--foreground`.
+
+### P73-3 — A reinstall is atomic and pinned; the Homebrew caveats name real commands
+
+- **Status:** DONE 2026-11-11 · **Model:** Sonnet · **Size:** M
+- **Goal:** a failed or interrupted install leaves the previous docket working; two installs of one version resolve
+  the same dependencies.
+- **Steps:**
+  1. `install.sh`: the body moves into `main() { ... }; main "$@"` as the last line. Build in
+     `${VENV_DIR}.new` (removed first and on failure), `pip install -c constraints.txt` when the source tree has
+     one, run `"${VENV_DIR}.new/bin/python" -m docket --version`, then `mv` the old venv aside, the new one into
+     place, delete the old. The `pip --upgrade pip` failure prints one warning line. After the swap, when
+     `docket setup --json` reports the service running, print `docket stop && docket start` as the next step.
+  2. Release: the script that builds the tarball (`rg -n "tar" scripts/ .github/workflows/`) adds
+     `constraints.txt` from `uv export --no-dev --no-emit-project --no-hashes`.
+  3. `uninstall.sh`: before removing, run `"$BIN_FILE" stop` when the launcher exists (ignore failure).
+  4. `Formula/docket-cli.rb` caveats: `docket setup`, `docket init`, `docket start`. No `service do`.
+  5. Quick start §1: one sentence on upgrading (rerun the installer with the new version).
+- **Acceptance (RED first, agent lane, `tests/agent/release/test_release_artifacts.py`, `LANE: release`, `REASON:`
+  builds an artifact and runs the installer, `RETIRE_WHEN:` the installer is replaced by a packaged binary):**
+  install into a temp prefix, then rerun with `python3` shimmed so `pip install` fails: exit non-zero and the first
+  install's `docket --version` still answers; a tree carrying a `constraints.txt` that pins one dependency below its
+  latest installs that version; `bash -n install.sh` and the last line is `main "$@"`; every `docket <word>` in the
+  caveats is a command `docket --help` lists.
+- **Gate:** per-commit checks; that one agent-lane file by path; `tests/agent/release/test_public_release_truth.py`.
+  Shares no file with P73-1 or P73-2.
+
