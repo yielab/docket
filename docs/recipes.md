@@ -757,7 +757,9 @@ tools: [read, glob, mcp__outbox__send]
 instructions: actor.md
 ```
 
-`actor.md` holds the Actor's instructions: what it may send and when to stop. `docket pod update`
+`actor.md` holds the Actor's instructions: what it may send and when to stop. It replaces the
+Actor's whole `SOUL.md`, so start it with who the agent is, as the shipped identity does
+(`You are the **${role}** of the **${project}** pod.`). `docket pod update`
 checks the roster, the read/send rule and the policies before it writes anything and is safe to
 run again; `--dry-run` shows the plan without writing.
 

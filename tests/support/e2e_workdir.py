@@ -67,7 +67,8 @@ def outward_pack(w: World, send_tool: str) -> Path:
         encoding="utf-8",
     )
     (roles / "actor.md").write_text(
-        "You are the Actor. Send the approved draft.md once with your send tool.\n",
+        "You are the **${role}** of the **${project}** pod. Send the approved draft.md once with\n"
+        "your send tool.\n",
         encoding="utf-8",
     )
     return pack
