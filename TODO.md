@@ -16,7 +16,7 @@
 > Parallel lanes are allowed only when they share no file, spec, persisted state or live environment;
 > finishing a card well matters more than running two at once.
 >
-> ## ▶ ACTIVE BOARD — Phase 73 (D-92, three cards) closed 2026-11-11; Phase 72 (D-76 amended, two cards) closed 2026-11-09; Phase 71 (triage, 15 of 16 cards) closed 2026-11-08; Phases 69 (D-90) and 70 (D-91) closed 2026-11-07; Phases 67 (D-88) and 68 (D-89) closed 2026-11-06, Phase 66 (D-87) closed 2026-11-05
+> ## ▶ ACTIVE BOARD — Phase 74 (five cards, the documentation audit's code defects) open 2026-11-15; Phase 73 (D-92, three cards) closed 2026-11-11; Phase 72 (D-76 amended, two cards) closed 2026-11-09; Phase 71 (triage, 15 of 16 cards) closed 2026-11-08; Phases 69 (D-90) and 70 (D-91) closed 2026-11-07; Phases 67 (D-88) and 68 (D-89) closed 2026-11-06, Phase 66 (D-87) closed 2026-11-05
 >
 > **Phases 69 and 70 closed 2026-11-07** (D-90, D-91; not pushed), workers on Sonnet and Haiku only: docket has an agent
 > eval lane (`evals/`, five suites, 109 tasks with hidden checks, pass@k and pass^k, a base per commit) and the 4,200-line
@@ -49,6 +49,164 @@
 > Decisions 15-16 of the ADR were accepted by the maintainer the same day. Phase 55
 > closed 2026-10-30; Phases 52 to 54 closed 2026-10-29. The integration branch is `develop`. A new phase starts from
 > a measured trigger or a maintainer request.
+
+## ▶ Phase 74 ACTIVE — what the documentation audit found (five cards, opened 2026-11-15)
+
+> **Trigger:** the maintainer's request of 2026-11-15 ("aplica los fixes ... crea las cards"), after the
+> documentation audit (`c8f76c1b`, `f52a1493`) found five code defects while checking the guides against the code.
+> Each card below carries its own deterministic reproduction. No new decision, no new ADR, no contract version
+> bump; a deleted name goes in the same card (no alias). **Waves by file contention:** wave A = P74-1, P74-2,
+> P74-3 in parallel; wave B = P74-4, P74-5 after wave A merges (P74-4 shares `setup_check.py` and command
+> docstrings with P74-1; P74-5 shares `teams/config_models.py` with P74-3 and `pod_settings.py` with P74-1).
+> Workers: Sonnet, each in its own worktree from `develop`'s head, own `DOCKET_HOME` and temp directory.
+
+### P74-1 — Delete the pod `schedule` setting: every service already works every queue
+
+**Status:** IN-PROGRESS (@sonnet-a) · **Model:** Sonnet · **Size:** L (a deletion across ten files; may park once)
+- **Trigger (deterministic):** since `--dispatch` was deleted (Phase 73) every sweep runs every pod with a Lead
+  (`interfaces/http/server.py` sweep, ~219-227: `dispatchable_pods()` then `_submit_pod_sweep`; `dispatchable_pods`,
+  `tasks/application/queue.py:420`, filters on nothing else). `check_schedules` (`interfaces/http/sweeps.py:35`) only
+  runs the same queue again when a pod's `schedule` is due, so `docket pod set schedule` changes nothing a user can
+  observe. A setting that reads as working and does nothing is the "unwired machinery" pattern.
+- **Goal:** the pod `schedule` setting, its writer, its sweep trigger, its `setup` check and its run source are gone.
+  **Routines are untouched** (`tasks/application/routines.py`, `routine.schema.json`, `RoutineDocument`'s
+  validator at `teams/config_models.py:177` keep `parse_interval`/`parse_cron`).
+- **Non-goals:** any change to routines, the sweep interval, the webhook trigger or the operator-v2 schema version.
+- **Delete (locate with `rg -n "schedule" <file>`):** `PodSettings.schedule` (`teams/pod_settings.py`); the
+  `set/unset schedule` path (`interfaces/cli/commands/pod_settings.py`); the apply writer branch
+  (`teams/apply/write.py:325`); the pod part of `check_schedules` (`interfaces/http/sweeps.py:35`; keep the
+  `_routines.fire_due` call, renaming the function if its name lies) and its caller's docstring
+  (`interfaces/http/server.py:199,227`); `"schedule"` in `RunSource`/`_SOURCES` (`tasks/application/runs.py:69-72`);
+  in `pipeline/application/schedule.py` every function only the pod schedule uses (`load_schedules`,
+  `load_last_run`, `record_last_run`, `set_schedule`, `unset_schedule`, `find_schedule_problems`,
+  `describe_spec_error`, `is_schedule_due`, `parse_daily_time` unless a routine path calls it: prove with `rg`);
+  `Home.schedule_file` (`kernel/home.py:413`) and its `kernel/layout.py` entry if nothing else reads
+  `docket-schedules.json`; the `setup` check (`interfaces/cli/commands/setup_check.py`, `find_schedule_problems`).
+  The `schedule` key leaves the pod settings map in `tests/fixtures/operator-v2/pod-reach.json:248` and
+  `pod-fetch.json:217` (a generic settings map, not a schema field; no version bump).
+- **Tests:** delete the tests that pin the pod schedule only (`tests/unit/pipeline/application/test_schedule.py`
+  for the deleted functions, `tests/unit/teams/test_pod_settings.py`, `tests/unit/hops/application/` and
+  `tests/integration/hops/test_sweep__scheduled_and_webhook_dispatch.py` keep their webhook cases,
+  `tests/unit/interfaces/cli/commands/test_setup_check.py`, `tests/integration/interfaces/test_pod_config_settings.py`,
+  `tests/integration/tasks/test_dispatch_run_records*.py`, `tests/e2e/test_service_triggers.py`,
+  `tests/unit/teams/test_config_docs.py`, `tests/support/home.py`). Find each with `rg -ln "schedule" tests`; a
+  routine test stays.
+- **Acceptance (RED first, `tests/integration/interfaces/`):** (a) in a fresh `DOCKET_HOME` with one pod,
+  `docket pod set schedule "@every 1h"` exits non-zero naming `schedule` as an unknown key, and
+  `docket-schedules.json` is not created; (b) a `.docket/pod.yaml` with `settings: {schedule: "@every 1h"}` is refused
+  by `docket pod validate` naming the key; (c) the existing sweep test still runs a pending task and the existing
+  routine test still enqueues a due routine; (d) `rg -n "schedule_file|set_schedule|check_schedules|find_schedule_problems" src`
+  prints nothing and `rg -n '"schedule"' src/docket/tasks` prints nothing.
+- **Spec (amend, no new spec):** `specs/functional/pod-dispatch.spec.md` (`rg -n "schedule"`: delete the pod-schedule
+  rules ~702-786, keep "Routines", MAJOR bump), `specs/data/docket-meta.spec.md:110` (the row goes),
+  `specs/functional/pod-blueprints.spec.md:230,750,768`; `specs/README.md` versions.
+- **Docs:** `rg -n "schedule" docs/CONFIGURATION.md docs/AGENT-TEAMS.md docs/troubleshooting.md` (routines stay);
+  regenerate `uv run python scripts/gen_cli_docs.py`.
+- **Gate:** per-commit checks; the touched unit and integration files by path; the e2e lane once (42 s, the home
+  layout and a sweep change).
+
+### P74-2 — An identity prompt override reaches the agent the manifest says it reached
+
+**Status:** IN-PROGRESS (@sonnet-b) · **Model:** Sonnet · **Size:** M
+- **Trigger (reproduced 2026-11-15 by the audit):** with `~/.docket/config/prompts/identity/implementer.md` (a
+  `kind: prompt` document), a hop's prompt manifest names the identity layer with scope `operator`
+  (`hops/application/manifest.py:33`, `identity_layer` → `prompts.resolve_prompt`), but the member's `SOUL.md`
+  keeps the shipped text: built-in archetypes freeze it at import (`teams/builtin_roles.py:9`, `_soul` →
+  `shipped_prompt`) and `teams/member_workspace.py` (`rg -n "SOUL.md"`, ~153 and ~311) renders from the archetype.
+  The trace claims a prompt the model never saw; README and CONFIGURATION §3.2 say the nearest of four scopes wins.
+- **Goal:** for a built-in role, `SOUL.md` is rendered from `resolve_prompt("identity", role, project=...)`, so
+  repository, pod and operator scopes win over the shipped text, and the manifest's `sha256` is the hash of the text
+  written. A re-render happens where `SOUL.md` is already re-rendered (`docket pod update`, `docket pod reset`).
+- **Non-goals:** custom roles (their identity is their own `instructions`), the hop layer, prompt tests.
+- **Files:** `teams/builtin_roles.py`, `teams/member_workspace.py`, `teams/prompts.py` (only if a helper is needed);
+  read-only: `hops/application/manifest.py`.
+- **Acceptance (RED first, `tests/integration/teams/`):** (a) a fresh home, `docket init` on a temp repo, then a
+  marker identity prompt at operator scope and `docket pod reset <implementer> --yes`: `SOUL.md` contains the marker;
+  (b) the same with `.docket/prompts/identity/implementer.md` and `docket pod update .docket`: the repository text
+  wins over the operator one; (c) the identity layer that `identity_layer(role, project)` returns has the
+  `sha256` of the identity text inside `SOUL.md`; (d) with no override, `SOUL.md` is byte-identical to the base
+  commit's (no change to what an agent sees by default, so no eval suite is needed; state that in the commit).
+- **Spec:** amend the prompt-scope rule where it lives (`rg -ln "identity" specs/functional/role-archetypes.spec.md
+  specs/functional/config-format.spec.md`), PATCH bump. **Docs:** remove the "identity override does not reach
+  SOUL.md" sharp edge from `docs/CONFIGURATION.md` (`rg -n "identity" docs/CONFIGURATION.md`).
+- **Gate:** per-commit checks; the touched unit files and the new integration test by path.
+
+### P74-3 — The policy schema accepts `notTool`, and every shipped document passes its schema
+
+**Status:** IN-PROGRESS (@sonnet-c) · **Model:** Sonnet · **Size:** S
+- **Trigger (deterministic):** `docs/contracts/config-v1/policy.schema.json` rejects the shipped
+  `src/docket/templates/policies/block-destructive.yaml:31` (`notTool: [write, edit]`) in an editor:
+  `PolicyWhen` (`teams/config_models.py:74`) lacks `notTool`, which the real loader accepts
+  (`governance/policy.py:52,96,496`). Its docstring also says plugin support is "a separate, later card"; check it
+  against `governance/policy.py` and fix or drop the sentence.
+- **Goal:** the generated schemas describe what the loaders accept, and a test keeps it so.
+- **Files:** `teams/config_models.py` (`PolicyWhen` only), `docs/contracts/config-v1/policy.schema.json`
+  (regenerated by `uv run python scripts/gen_config_schemas.py`), one new test.
+- **Acceptance (RED first, `tests/integration/teams/test_shipped_documents_match_schemas.py`):** every YAML
+  document shipped under `src/docket/templates/` with a `kind:` that has a schema in `docs/contracts/config-v1/`
+  validates with `jsonschema` against it; RED on `block-destructive.yaml` before the fix, green after, and a planted
+  unknown key in a temp copy fails it (the guard seen failing).
+- **Gate:** per-commit checks; the new test and `tests/unit/teams/test_config_models.py` by path;
+  `gen_config_schemas.py --check` if it has one.
+
+### P74-4 — The CLI's help reads well at 80 columns and says what docket is
+
+**Status:** TODO (wave B, after P74-1) · **Model:** Sonnet · **Size:** L
+- **Trigger (deterministic):** `COLUMNS=80 uv run docket start --help` breaks paragraphs into orphan short lines:
+  Typer re-flows only the first paragraph and keeps the docstring's own line breaks after it (21 commands; worst
+  `start` `commands/service.py:326`, `setup` `commands/setup.py:347`, `task cancel` `commands/task.py:540`, whose
+  first line is split so `docket task --help` lists "left / behind / by a dead dispatch"). The tagline says "coding
+  agents" while three of four team shapes do not work on code.
+- **Goal and steps:**
+  1. Join single newlines inside each help paragraph once, in the command/group class
+     (`interfaces/cli/render/help.py:46` `DocketGroup`, and the command class commands use), keeping blank-line
+     paragraph breaks and keeping `Example:` lines as their own paragraph; split `Example:` from the text where it is
+     glued (`setup_mcp.py:101,169`, `setup_service.py:87`, `setup_search.py:29` and the brave command,
+     `setup_notify.py:297,488`). `task.py:540` first line: "Stop a task's run, cancel a parked or queued task, or
+     settle one a crashed run left behind."
+  2. Defaults said twice: `service.py:291,296,302` drop "(default N)" from the help (Typer prints `[default: N]`).
+     Stale example `setup_model.py:321`: `anthropic/claude-sonnet-5-5`.
+  3. `docket setup --fix`: no empty `Template version (current: vN):` header when nothing is listed under it
+     (`setup_check_config.py:119`), and no "Re-sync ...: docket setup --fix" hint after `--fix` ran (`setup_check.py:504`).
+  4. Tagline: amend `specs/api/cli-interface.spec.md:1063` to "docket staffs, governs and records teams of AI agents",
+     then `ui.TAGLINE` (`render/ui.py:17`) and the A2A card (`interfaces/http/routes/a2a.py:271`, pinned by
+     `tests/contracts/a2a/agent-card.json:3`). `init` (`commands/agents.py:652`): "Create the team for this
+     repository or folder ..." and drop the `specs/...` path from its docstring (`:660`, not shipped in the package).
+  5. Regenerate what pins the text: `bash tests/golden/run.sh` for the cases that change (the zsh completion golden
+     `tests/golden/cases/readonly/setup_shell_zsh.golden:172` and any help golden), naming each in the commit body as an
+     intended change; then `uv run python scripts/gen_cli_docs.py`.
+- **Non-goals:** renaming options (`--pod full`, `--pipeline`), secrets as arguments (follow-ups below).
+- **Forbidden:** `commands/pod_settings.py`, `commands/pod_config.py` (P74-5), `teams/`.
+- **Acceptance (RED first, `tests/unit/interfaces/cli/render/test_help.py`):** (a) for every command in the Click
+  tree, the help text handed to Rich has no single newline inside a paragraph except in an `Example:` paragraph;
+  (b) `COLUMNS=80 docket start --help` (CliRunner) has no line under 40 characters followed by a non-blank line of
+  the same paragraph; (c) `docket --help` first line equals the amended spec text; (d) `docket setup --fix` on a
+  current home prints neither the empty header nor the `--fix` hint.
+- **Gate:** per-commit checks; the help and setup unit files by path; `bash tests/golden/run.sh verify-all` once.
+
+### P74-5 — `pod export` keeps the verify command, so the exported team is the same team
+
+**Status:** TODO (wave B, after P74-3 and P74-1) · **Model:** Sonnet · **Size:** M
+- **Trigger (reproduced 2026-11-15 by the audit):** after `docket pod set verify "<cmd>" --member <implementer>`,
+  `docket pod export` writes a `pod.yaml` with members only; applying it on a fresh home builds a team with no
+  verify gate. README "Make the team yours" says a plain `docket init` builds the same team on any machine. The
+  command lives only in member metadata (`verifyCmd`, `interfaces/cli/commands/pod_settings.py:57`
+  `_set_member_verify`); `PodDocument` (`teams/config_models.py:121`) has no field for it.
+- **Goal:** `pod.yaml` takes `verify: <command>` (top level, like `prepare`); `docket pod update` sets it on the pod's
+  implementers through the same validation and audit `_set_member_verify` uses (move that logic into `teams/` if the
+  apply path cannot import it; the CLI calls the moved function, no copy left); `docket pod export` writes it when the
+  implementers share one command, and says so on stderr when they differ.
+- **Files:** `teams/config_models.py` (`PodDocument`), the apply plan/write modules (`rg -n "prepare" src/docket/teams/apply`),
+  `interfaces/cli/commands/pod_config.py:233` (`cmd_export`), `interfaces/cli/commands/pod_settings.py`,
+  `docs/contracts/config-v1/pod.schema.json` (regenerated).
+- **Acceptance (RED first, `tests/integration/interfaces/`):** (a) home A: init, `pod set verify "true" --member
+  <impl>`, `pod export` into a temp dir: `pod.yaml` has `verify: "true"`; (b) home B: init on another temp repo with
+  that `.docket/`, `pod update .docket`: the implementer's `verifyCmd` is `true` and the audit log has the
+  `pod.set-verify` line; (c) `pod validate` refuses a `verify` that `validate_verify_cmd` refuses; (d) export, then
+  apply back unchanged, reads as not drifted (the P71 drift test still passes).
+- **Spec:** amend `specs/functional/pod-blueprints.spec.md` "Pod manifests: apply" (MINOR). **Docs:** the `pod.yaml`
+  table in `docs/CONFIGURATION.md`.
+- **Gate:** per-commit checks; the touched unit files and the new integration test by path.
 
 ## How to use this board (read before claiming a card)
 
@@ -114,11 +272,23 @@ from `main`.
 > dedup is persisted (`operator/notify.py`), the `kind:`-less canonical-document advisory is gone, and
 > `_create_workspace` no longer exists. Decisions that belong to the maintainer are in ROADMAP §7.1.
 
+**Documentation audit (2026-11-15).** Found while checking the guides against the code, none a card yet:
+
+- *Secrets on the command line:* `setup provider add/rotate --credential` (`setup_model.py:47`) and
+  `setup notify enable --token` (`setup_notify.py:294`) take a secret as an argument (shell history, `ps`), unlike
+  `setup secret set` and `setup search brave`. Trigger: the maintainer's call on a prompt-or-stdin form.
+- *One option name, two meanings:* `--pipeline` is a file on `run`/`pod plan` and a name on `task add`; `init --pod full`
+  is a team shape where `--pod` is a pod name everywhere else. Trigger: a CLI surface change (they are renames).
+- *Internal words in help:* "approval mode dispatch will use" (`pod.py:118`), "dispatch ledger" (`setup.py`); the
+  environment table of `docs/commands.md` cites module and function names (`scripts/gen_cli_docs.py`). Trigger: the
+  next card that touches those help texts.
+
 **Phase 73 (2026-11-11).** Found by the workers and the real run, none a card yet:
 
 - *The unit carries no shell environment* (P73-2): only `DOCKET_HOME` and `PYTHONUNBUFFERED`; a systemd user unit's
   `PATH` has no `~/.local/bin`, and an exported key does not reach the service. Trigger: the first stdio MCP server
-  or tool a unit-run service cannot find.
+  or tool a unit-run service cannot find. On macOS every `docket start` rewrites the LaunchAgent
+  (`service.py:_install_unit`), so a hand-added environment variable does not last (documented in CONFIGURATION §3.8).
 - *launchd has never run* (P73-2): the plist and the `launchctl` argv are tested, the manager is not. Trigger: the
   first macOS machine that runs `docket start`.
 - *The installer's pip-upgrade warning has no test* (P73-3). Trigger: a change to that line.
