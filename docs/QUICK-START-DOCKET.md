@@ -426,7 +426,7 @@ docket - Apply plan myapp <- .docket
   [replace] pipeline: pipeline.yaml
 ```
 
-`docket pod update` applies the directory; `docket start` and schedules never read it. `docket
+`docket pod update` applies the directory; `docket start` and routines never read it. `docket
 run` picks up what changed in the pod's recorded `.docket/` before it dispatches, and asks first
 when a command that runs on this machine changed (off a terminal, or on a no, the pod keeps the
 version you allowed). `docket pod show` shows `drift: yes` once the directory moves on from what

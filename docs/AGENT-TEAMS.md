@@ -215,14 +215,14 @@ Nothing runs on its own. The same pipeline runs from:
 
 - `docket run`, by hand;
 - the background service, `docket start`, which drains every pod's queue on each sweep and fires
-  schedules (`docket pod set schedule "@every 30m"`) and routines (`kind: routine` documents that
-  add a task on a cron schedule; `docket pod routine list` shows them);
+  routines (`kind: routine` documents that add a task on a cron schedule; `docket pod routine
+  list` shows them);
 - `POST /dispatch/<pod>` on the service's HTTP API, or the MCP `dispatch` tool of
   `docket start --mcp`;
 - a task delegated from a bound Telegram chat (`/delegate`).
 
 `docket start` installs a user service (systemd or launchd) and returns; `docket start
---foreground` runs it in the terminal instead. Schedules and routines are covered in
+--foreground` runs it in the terminal instead. Routines are covered in
 [Run unattended](CONFIGURATION.md#38-run-unattended).
 
 ### What a hop is sent, and what it returns

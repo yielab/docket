@@ -70,7 +70,6 @@ noted.
     ├── channels-health.json            first notify delivery counters per enabled channel
     ├── notify-state.json               first notify the dedupe snapshot `docket setup notify flush` diffs against
     ├── inbox-cursor.json               inbox        the last `docket inbox` call's cursor (skipped by --peek/--since)
-    ├── docket-schedules.json           pod set      dispatch schedules (`docket pod set schedule`)
     ├── docket-routines.json            start             the last slot each routine fired, per `<pod>/<routine>`
     ├── quota.json                      a send ran   per pod, one `[epoch, tool]` pair per send of the last day, which a `limit:` policy counts (§3.6)
     ├── prompt-tests.json               pod test     the result of a prompt's tests per model and prompt hash
@@ -193,7 +192,7 @@ global) — the same three `docket pod show <member> --json` labels per value.
 | How does each *kind* of agent behave, and which tools is it structurally denied? | **Role archetype** | built-in \| global \| pod | built-ins + the operator's `config/roles/` + this pod's own `config/pods/<pod>/roles/` files | `docket pod roles [--pod <p>]`, `docket pod add <role>` |
 | What does *this* agent know about *this* project? | **Workspace instructions** | pod (per-agent) | `SOUL.md`, `AGENTS.md`, `MEMORY.md`; operator-owned `INSTRUCTIONS.md` (never regenerated); the codebase root's `AGENTS.md` by default, or the files `projectInstructions` names | edit `INSTRUCTIONS.md` directly; `docket pod set projectInstructions CONTRIBUTING.md` |
 | What is forbidden or human-gated, across everything? | **Policies + command classifier** | global \| pod | `~/.docket/config/policies/*.yaml|json` + this pod's own `config/pods/<pod>/policies/*.yaml|json` (+ fixed `SAFE_BINS`) | `docket pod policies [--pod <p>]` |
-| What budget, timeouts, approval posture, extra allowed commands, tool/MCP-server denials and verify gate bound this pod? | **Pod settings** | pod | the Lead's `.docket-meta.json` (`verify` on its member's; `schedule` in `state/docket-schedules.json`) | `docket pod show`, `pod set`, `pod unset` (`budgetTokens`, `budgetWindow`, `maxReworkCycles`, `turnTimeoutS`, `verifyTimeoutS`, `approvalMode`, `approvalExpiryHours`, `inputExpiryHours`, `requireVerify`, `maxConsultationsPerTask`, `consultMode`, `network`, `profile`, `readOnly`, `prepare`, `protects`, `fetchDomains`, `allowCommands`, `pipeline`, `schedule`, `projectInstructions`, `mcpServers`, `deniedTools`); `pod set verify "<cmd>" --member <id>` |
+| What budget, timeouts, approval posture, extra allowed commands, tool/MCP-server denials and verify gate bound this pod? | **Pod settings** | pod | the Lead's `.docket-meta.json` (`verify` on its member's) | `docket pod show`, `pod set`, `pod unset` (`budgetTokens`, `budgetWindow`, `maxReworkCycles`, `turnTimeoutS`, `verifyTimeoutS`, `approvalMode`, `approvalExpiryHours`, `inputExpiryHours`, `requireVerify`, `maxConsultationsPerTask`, `consultMode`, `network`, `profile`, `readOnly`, `prepare`, `protects`, `fetchDomains`, `allowCommands`, `pipeline`, `projectInstructions`, `mcpServers`, `deniedTools`); `pod set verify "<cmd>" --member <id>` |
 
 Authored files resolve through four scopes, nearest first, and the first one that holds a name wins:
 the repository's `.docket/` (prompts and skills only, read from the task's base commit, never from
@@ -217,7 +216,7 @@ Two boundaries worth stating because they are easy to get backwards:
   no setup. For a *custom* route: `docket pod validate` checks a file, `docket pod plan --pipeline` shows it
   against the real roster without spending tokens, `docket run --pipeline` executes it once by hand, and
   `docket pod set pipeline <file>` **binds it as the pod's default for every trigger**
-  (dispatch, the `docket start` sweep, schedules, webhooks, MCP). Binding validates and plans the file first,
+  (dispatch, the `docket start` sweep, webhooks, MCP). Binding validates and plans the file first,
   stores a docket-owned copy with its hash, and a later hash mismatch refuses dispatch loudly.
   `docket pod plan` prints a `Source:` line naming which route would run.
 
@@ -257,7 +256,7 @@ never a fork. Find what you want to change, then read its section:
 | Your own words in front of an agent | Instructions | `INSTRUCTIONS.md`, which docket never writes; your repo's `AGENTS.md` is read by default, screened as untrusted; `docket pod set projectInstructions` names other files ([3.2](#32-change-what-an-agent-is-told), [3.12](#312-agentsmd-the-instructions-your-repository-already-keeps)) |
 | Reusable instructions an agent pulls on demand | Skills | `skills/<name>/SKILL.md` in `.docket/`, a recipe or `~/.docket/config/skills/`; the prompt lists them, the `skill` tool reads one through the chokepoint, deniable per role ([3.13](#313-skills-instructions-an-agent-pulls-on-demand)) |
 | What is forbidden or needs a human, everywhere | Policies | a `kind: policy` YAML (`when`/`then`), live on the next call; `docket pod check`/`validate`; hashed predicate plugins for the rare complex rule ([3.6](#36-govern-what-agents-may-do)) |
-| What one pod may run unattended | Pod settings | `docket pod set allowCommands uv,tox` · `approvalMode refuse` · `budgetTokens` · timeouts · `schedule` ([3.3](#33-configure-a-pod-verify-gate-budget-rework-timeouts), [3.8](#38-run-unattended)) |
+| What one pod may run unattended | Pod settings | `docket pod set allowCommands uv,tox` · `approvalMode refuse` · `budgetTokens` · timeouts ([3.3](#33-configure-a-pod-verify-gate-budget-rework-timeouts), [3.8](#38-run-unattended)) |
 | Which model each role uses | Model policy | `docket setup model set <role> <provider/model>`; a role file's `model:` picks its class (`cheap` or `strong`), and a pipeline step's `model:` overrides it for one hop ([3.1](#31-choose-which-model-each-agent-runs-on)) |
 | What a provider is: URL, dialect, model limits, credential by name | Provider catalog | `docket setup provider add <name> [url]`; `docket setup provider export <name>` prints the `kind: provider` document, and the key is stored by name with `--credential` ([3.1](#31-choose-which-model-each-agent-runs-on)) |
 
@@ -778,29 +777,18 @@ The command writes `config/docket-mcp-servers.json`. Its tools appear in a turn 
   `state/service-options.json` and reused by a bare `docket start`; `docket setup` shows them.
   `docket start --foreground` runs the service in the terminal instead, for a supervisor of your
   own, and saves nothing.
-- **Continuous sweep.** The service drains every pod's queue, fires due schedules and routines,
+- **Continuous sweep.** The service drains every pod's queue, fires due routines,
   and serves the HTTP API. Add `--telegram` for the approval channel. A gated tool call an
   unattended hop hits doesn't block the sweep: it resolves to `approvalMode: park` by default (an
   explicit stored value always wins) — see §3.15 for parking, the inbox, and how a human answers.
-- **Schedules.** `docket pod set schedule "<spec>"` validates and writes one
-  (`unset schedule` removes it); an invalid spec is refused at `set`. Schedules fire only while
-  the service runs:
-
-  ```json
-  {"schedules": {"myapp": "@every 30m", "otherapp": "09:00", "third": "*/15 9-17 * * 1-5"}}
-  ```
-
-  - **Formats.** `@every Ns|m|h`, a daily `HH:MM` in **UTC**, or a numeric 5-field cron in UTC.
-  - **Skips are named.** A hand-edited entry docket cannot parse never fires; the sweep logs a
-    line for it and `docket setup` reports it.
-  - **Don't add other keys.** The sweep rewrites the file with `lastRun` and drops any other
-    top-level key.
 - **Routines.** A pod can create its own tasks on a schedule: a `kind: routine` document in the
   pod's overlay (`config/pods/<pod>/routines/`, which a recipe's `routines/` fills) or the operator's
   `config/routines/` is fired by the service's sweep, one task per due slot, evaluated
   in the routine's own `tz` (default UTC). `docket pod routine list` shows each one's next and last
-  slot; the last fired slot is kept in `state/docket-routines.json`. This is separate from
-  `pod set schedule`, which only dispatches the queue that exists.
+  slot; the last fired slot is kept in `state/docket-routines.json`. A routine is the only thing
+  that runs work on a clock: a pod has no schedule setting, because every sweep already runs every
+  pod's queue. A routine's `schedule` is `@every Ns|m|h` or a numeric 5-field cron, in the
+  routine's `tz`.
 - **Webhooks.** Use `POST /dispatch/<pod>` with the service's bearer token. The managed service
   keeps it in `~/.docket/token` (0600) and reuses it on every restart; `--token-file` names
   another file, and `DOCKET_SERVE_TOKEN` pins a fixed value.
@@ -1006,7 +994,7 @@ These commands read it; the service never does:
 Rules worth knowing:
 
 - **Nothing is applied without an operator command.** `docket init`, `docket pod update` and
-  `docket run` read `.docket/`; the service's sweep, schedules and webhooks never do. An
+  `docket run` read `.docket/`; the service's sweep, routines and webhooks never do. An
   Implementer editing it in its worktree changes nothing until you apply it. `docket pod show`
   prints `configSource`, `configDigest` and `drift: yes|no`, so you can see that the directory
   moved on since it was applied.
@@ -1380,7 +1368,6 @@ keeps the bad copy as `.corrupt`. Your editor does not take that lock, so **hand
 | `state/channels-health.json` | `{<name>: {delivered,failed,lastOk,lastError,…}}` | every notify flush (`setup notify flush`, the service's sweep, `docket run`), after each delivery attempt | the next flush, which carries the counters on; no command prints it | no |
 | `state/notify-state.json` | `{<dedupe-key>: version}` plus an `expiring` list | every notify flush, saved before delivering | the next flush, so an unchanged item is not sent again | no |
 | `state/inbox-cursor.json` | `{"next": "<iso timestamp>"}` | a plain `docket inbox` call | the next plain `docket inbox` call's `doneSince` filter | no |
-| `state/docket-schedules.json` | `schedules{pod: spec}`, `lastRun{pod: epoch}` | `pod set/unset schedule`, `docket start` (`lastRun`) | `docket start` sweep | via command; `docket setup` names a bad hand edit |
 | `state/service-options.json` | `{port, bind, interval, telegram, tokenFile}`: only the options ever given to a `docket start` without `--foreground`; delete it to forget them (a saved `--telegram` has no other way off) | `docket start` (not `--foreground`), once the service answers | the next `docket start` (not `--foreground`), `docket setup` | no |
 | `token` (at the top of `~/.docket/`) | the bearer token, 0600 | the managed `docket start`, when no `--token-file` was given | the service, which reuses it on every restart; your HTTP clients | no. Delete it to rotate. |
 | `state/docket-routines.json` | `routines{"<pod>/<routine>": {seen, lastSlot}}` | `docket start` sweep, after it enqueues a routine's task | the next sweep (which slots are due), `docket pod routine list` | no |
@@ -1454,7 +1441,7 @@ Each one is a reason to check a setting's effect instead of assuming it
   it), composes right after `SOUL.md`, and survives `pod set verify` and `pod update`; generated files
   are re-rendered wholesale by `docket pod update` when a template or archetype changes
   (`--dry-run` shows the diff, `docket setup` flags stale members).
-- **A skipped file is silent on the live path, but `docket setup` names it.** An invalid schedule spec,
+- **A skipped file is silent on the live path, but `docket setup` names it.** An invalid
   model-policy entry or pod overlay role never crashes a fleet — the loader
   skips it — and `docket setup` reports each one with pod (when applicable), file, key and reason
   (a broken *policy* file instead fails closed at evaluation, §3.6). Run `docket setup` after hand-editing
