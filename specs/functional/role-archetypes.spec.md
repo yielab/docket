@@ -1,9 +1,9 @@
 # Role Archetypes Specification
 
-**Version**: 5.13.0
+**Version**: 5.13.1
 **Status**: Implemented. Three built-in and six starter archetypes ship; a pod overlay
 adds or overrides roles; `deniedTools` is enforced by name and by capability on every turn.
-**Last Updated**: 2026-11-05
+**Last Updated**: 2026-11-15
 
 ## Purpose
 
@@ -152,6 +152,13 @@ This specification does NOT cover:
    template into a shipped prompt file is not such a change: every built-in and starter
    `soulTemplate`, the Lead's `hopInstruction` and the three fixed hop instructions are the same
    bytes the Python literals held.
+   A member's SOUL.md for a built-in or starter role **MUST** be rendered from
+   `resolve_prompt("identity", role, project=pod)`, not from the archetype's `soulTemplate`, so
+   the pod overlay, the operator's `config/prompts` and the shipped text win in that order (the
+   text the hop's prompt manifest names, whose `sha256` is that of the prompt text), at
+   provisioning, `docket pod reset` and `docket pod update` with no argument; with no override
+   it is the same bytes as the shipped text. A role a role file defines renders its own
+   `soulTemplate`.
 2. The three built-in archetypes resolve their model through their own name's row (see
    "Role→model policy integration"). Their `modelClass` **MUST** match that row's class
    (`lead` = cheap, `implementer` and `reviewer` = strong: a judge is not weaker than the worker it judges). There is no `policyRole` field;

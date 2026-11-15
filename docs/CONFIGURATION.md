@@ -139,7 +139,8 @@ Nothing is cached, so an edit takes effect on the next turn with nothing to rest
 
 The system prompt is, in this order, stable first (two tasks of one member get the same bytes):
 
-1. **`SOUL.md`**, the member's identity, rendered from its role.
+1. **`SOUL.md`**, the member's identity, rendered from its role: a built-in or starter role's
+   `identity/<role>` prompt from the nearest scope (§3.2), any other role's own instructions.
 2. **`INSTRUCTIONS.md`**, your own text. Docket never writes it, so `pod update` and `pod reset`
    leave it alone.
 3. **`AGENTS.md`**, the member's method, without its `## Session Startup` section.
@@ -329,7 +330,7 @@ Edit the agent's workspace files directly, under `~/.docket/state/workspaces/pro
 - `docket pod reset <member>` resets `HEARTBEAT.md` and rebuilds the member's `SOUL.md`,
   `AGENTS.md` and `TOOLS.md`. It leaves `MEMORY.md` and the pod's `memory.json` alone.
 - `docket pod update` with no argument re-renders `SOUL.md`, `AGENTS.md` and `TOOLS.md` of every
-  member that no longer matches its role archetype (`--dry-run` shows the diff).
+  member that no longer matches its role archetype or its identity prompt (`--dry-run` shows the diff).
 - `docket setup --fix` re-seeds a missing or stale `WORKFLOW_AUTO.md`. That costs nothing, since the
   file is not sent to the model.
 
@@ -1367,7 +1368,7 @@ keeps the bad copy as `.corrupt`. Your editor does not take that lock, so **hand
 | `state/provider-models.json` | `providers{<name>: {observedAt, models{<id>: {contextWindow, maxTokens, estimateRatio, estimateRatioAt}}}}`: the limits each registered provider's `/models` published, `null` where it published none, and the ratio of the endpoint's token count to docket's estimate that the model's last turn measured on its first call, with its date | `setup provider add`, the daily `docket start` sweep, and each turn that made a call (the ratio) | endpoint resolution: a model's limit when its provider document declares none; the first request of a turn is estimated with the ratio | no. Delete it to forget what was observed. |
 | `config/docket-models.json` | `default`, `roles{role: provider/model}`, `rankAnchors{economy,standard,premium}` | `setup model set/preset/reset` | policy resolution for agents following policy; `economy`/`standard` back `modelClass` cheap/strong | yes, but prefer `setup model set`. A malformed entry is skipped on the live path and named by `docket setup`. |
 | `config/pods/<pod>/roles/<name>.yaml` + `.md` | the role's authored short form (fields in §3.4) | `pod update <file>` | tool narrowing, handoff budget, gate contract on every hop; templates at provisioning | by hand, or `pod update <file>` |
-| `config/prompts/<layer>/<name>.md`, and the pod's own `config/pods/<pod>/prompts/<layer>/<name>.md` | a `kind: prompt` document: YAML front matter (`kind`, `name`, `version`, `layer`, `for`, and optional keys such as `modelClass`, `inputs`, `output`, `tests`), then the prompt's text | `pod update <dir>` (its `prompts/`), or by hand | every hop: a `hop/<role>` prompt for the Implementer and Reviewer and `compaction/history` (§2); the nearest scope that holds the name wins. An `identity/<role>` prompt is recorded in the hop's prompt manifest but does not change the member's `SOUL.md` (§5) | by hand, or `pod update <dir>`; `docket pod validate` checks each file, `docket pod test <layer>/<name>` runs its tests |
+| `config/prompts/<layer>/<name>.md`, and the pod's own `config/pods/<pod>/prompts/<layer>/<name>.md` | a `kind: prompt` document: YAML front matter (`kind`, `name`, `version`, `layer`, `for`, and optional keys such as `modelClass`, `inputs`, `output`, `tests`), then the prompt's text | `pod update <dir>` (its `prompts/`), or by hand | every hop: a `hop/<role>` prompt for the Implementer and Reviewer and `compaction/history` (§2); the nearest scope that holds the name wins. An `identity/<role>` prompt of a built-in or starter role is the member's `SOUL.md` (rebuilt by `pod reset` and by `pod update` with no argument, which `pod update <dir>` leaves to you) and the identity layer of the hop's prompt manifest | by hand, or `pod update <dir>`; `docket pod validate` checks each file, `docket pod test <layer>/<name>` runs its tests |
 | `config/pods/<pod>/applied.lock` | `{"items": [{kind, name, version, scope, path, applied, sha256}]}`: one item per file the last `pod update <dir>` applied | `pod update <dir>` | `pod show`, which reports drift when an applied file no longer matches its `sha256` | no |
 | `config/policies/*.yaml\|json` | one policy per file (§3.6) | `docket setup`, init, you | every tool call, task enqueue and hop output | **yes, this is the intended interface** |
 | `config/docket-mcp-servers.json` | `servers[{name,command,args,env,timeout,kind,tools,lifetime}]`, plus `pins` (each server's tool definitions as first loaded) and `pending` (changed ones held back) | `setup mcp add/remove/accept` | every turn | via command |
@@ -1460,11 +1461,6 @@ Each one is a reason to check a setting's effect instead of assuming it
   any registry.
 - **A live `warn`/`redact` policy hit is recorded in the audit log** (`docket log`, actions
   `tool.warn`, `tool.redact`), not in traces — so `docket task trace`/`docket status` won't show it.
-- **An `identity` prompt does not reach `SOUL.md`.** A built-in role's `SOUL.md` is rendered from
-  its shipped identity text; an `identity/<role>.md` prompt in `config/prompts/` or a pod overlay
-  (where `pod update` copies a repository's `prompts/`) is validated and named in the hop's prompt
-  manifest, but the member is not told it. Change what an agent is told with `INSTRUCTIONS.md`
-  (§3.2) or a custom role (§3.4).
 - **A running service keeps the exporters it started with.** A process reads them once
   (§3.14), so `docket setup export enable`, `disable` and `privacy` reach the service only after
   `docket stop` and `docket start`, and that includes **narrowing**: until then, it keeps sending
