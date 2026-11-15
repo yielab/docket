@@ -169,7 +169,7 @@ _docket_task_ids() {
 
 _docket_commands() {
   commands=(
-    'init:Create the team for this repository: a pod of agents that owns this codebase'
+    'init:Create the team for this repository or folder: a pod of agents that owns it'
     'status:Show where a pod stands: tasks, tokens, outcomes and the last run; every pod with --all'
     'inbox:List what needs you across every pod: approvals, questions, failures, finished work'
     'run:Run the pod'\''s pending tasks through its pipeline, one real agent turn per hop'

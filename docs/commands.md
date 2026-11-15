@@ -50,15 +50,9 @@ Complete reference for all docket commands, rendered from each command's own `--
 - `--json` — Print a refused review as JSON (status, reviewCode, items).
 
 
-Create the team for this repository: a pod of agents that owns this codebase.
+Create the team for this repository or folder: a pod of agents that owns it.
 
-With no arguments the pod is named after the current directory and holds
-a Lead and an Implementer (ids `<pod>-lead`, `<pod>-implementer`).
-A `.docket/` directory next to the code, what `docket pod export` writes,
-is validated first and applied after provisioning, so the repository's
-own team definition is what you get; `--recipe` starts from a shipped
-team instead. Blueprints, `--from` entries and the apply step:
-specs/functional/pod-blueprints.spec.md.
+With no arguments the pod is named after the current directory and holds a Lead and an Implementer (ids `<pod>-lead`, `<pod>-implementer`). A `.docket/` directory next to the code, what `docket pod export` writes, is validated first and applied after provisioning, so the repository's own team definition is what you get; `--recipe` starts from a shipped team instead.
 
 Example: docket init --recipe secure-build
 
@@ -84,8 +78,7 @@ Example: docket init --recipe secure-build
 
 Show where a pod stands: tasks, tokens, outcomes and the last run; every pod with --all.
 
-Tokens are measured; docket reports no dollar figure.
---all --json also carries the fleet inventory (agents, channels).
+Tokens are measured; docket reports no dollar figure. --all --json also carries the fleet inventory (agents, channels).
 
 Example: docket status --all
 
@@ -107,8 +100,7 @@ Example: docket status --all
 
 List what needs you across every pod: approvals, questions, failures, finished work.
 
-Every item carries the exact docket command that moves it forward. A plain call advances
-a cursor so a repeat call shows only newly finished tasks; --peek and --since do not.
+Every item carries the exact docket command that moves it forward. A plain call advances a cursor so a repeat call shows only newly finished tasks; --peek and --since do not.
 
 Example: docket inbox --peek
 
@@ -203,8 +195,7 @@ Example: docket task show task-04ff
 
 Print what the task's branch changed, against the commit it started from.
 
-Works after the worktree is removed; --json prints the branch, commits, patch and any
-untracked files.
+Works after the worktree is removed; --json prints the branch, commits, patch and any untracked files.
 
 Example: docket task diff task-04ff
 
@@ -296,10 +287,7 @@ Example: docket task pregrant task-04ff "git push origin main"
 
 Answer what a task is waiting on and let it continue.
 
-A question takes text, --field or --option; on a terminal with none of them it shows the
-question and prompts. Off a terminal pass text, --field name=value or --option <id>; a
-question with options needs --option. An approval takes --option approve_once, approve_task
-or deny, and --reason. The reference may be the escalation id that `docket inbox` prints.
+A question takes text, --field or --option; on a terminal with none of them it shows the question and prompts. Off a terminal pass text, --field name=value or --option <id>; a question with options needs --option. An approval takes --option approve_once, approve_task or deny, and --reason. The reference may be the escalation id that `docket inbox` prints.
 
 Example: docket task answer esc-1a2b3c4d5e6f --option approve_once
 
@@ -329,12 +317,9 @@ Example: docket task retry task-04ff
 - `--pod`, `-p` — Pod name; default: DOCKET_POD, then the pod whose codebase contains the current directory
 
 
-Stop the run a task is in, cancel a parked or queued task, and settle a claim left behind
-by a dead dispatch.
+Stop a task's run, cancel a parked or queued task, or settle one a crashed run left behind.
 
-A live run is asked to stop and its processes are signalled. A task waiting for an answer or
-an approval is cancelled and leaves the inbox, and so is a task still waiting for its turn. A task still marked running whose dispatcher
-is gone is settled as failed, ready for `docket task retry`.
+A live run is asked to stop and its processes are signalled. A task waiting for an answer or an approval is cancelled and leaves the inbox, and so is a task still waiting for its turn. A task still marked running whose dispatcher is gone is settled as failed, ready for `docket task retry`.
 
 Example: docket task cancel task-04ff
 
@@ -366,9 +351,7 @@ Example: docket task cancel task-04ff
 
 Run the pod's pending tasks through its pipeline, one real agent turn per hop.
 
-Each task is claimed before its first hop and every hop is saved as it finishes, so a
-crash loses at most the hop in flight. --dry-run prints the plan the executor would
-follow and starts nothing; --resume reclaims stale claims and clears a budget pause.
+Each task is claimed before its first hop and every hop is saved as it finishes, so a crash loses at most the hop in flight. --dry-run prints the plan the executor would follow and starts nothing; --resume reclaims stale claims and clears a budget pause.
 
 Example: docket run --dry-run
 
@@ -491,8 +474,7 @@ Example: docket pod delete --confirm demo
 
 List the pod's record sets with their row counts, or show one set's rows.
 
-Reads only: --sql runs on a read-only connection, so anything but one SELECT is refused.
---csv FILE writes every row, whatever --limit says.
+Reads only: --sql runs on a read-only connection, so anything but one SELECT is refused. --csv FILE writes every row, whatever --limit says.
 
 Example: docket pod records leads --sql "SELECT email FROM leads" --limit 20
 
@@ -555,9 +537,7 @@ Example: docket pod unset verify --member demo-implementer
 
 Install configuration onto the pod, or re-sync its instructions.
 
-A recipe name or a directory is planned and written whole. A single role or
-policy file installs that document. With no argument, members whose SOUL,
-AGENTS or TOOLS are stale are re-rendered from the current archetypes.
+A recipe name or a directory is planned and written whole. A single role or policy file installs that document. With no argument, members whose SOUL, AGENTS or TOOLS are stale are re-rendered from the current archetypes.
 
 Example: docket pod update .docket --dry-run
 
@@ -576,9 +556,7 @@ Example: docket pod update .docket --dry-run
 
 Write the pod's own configuration into a directory.
 
-The default is the repository's .docket/ (.docket/teams/<pod>/ when the
-repository keeps several teams), the form `pod update` and `docket
-init` read back. A non-empty directory is refused unless --force.
+The default is the repository's .docket/ (.docket/teams/<pod>/ when the repository keeps several teams), the form `pod update` and `docket init` read back. A non-empty directory is refused unless --force.
 
 Example: docket pod export .docket --force
 
@@ -593,10 +571,7 @@ Example: docket pod export .docket --force
 
 Validate any configuration document, or every document in a directory.
 
-The default is .docket/ in the current directory when it exists, else the
-directory itself. Roles, policies, pipelines, prompts, pod manifests and MCP
-server documents are each checked by the validator that owns their kind. Exit
-1 when any is invalid.
+The default is .docket/ in the current directory when it exists, else the directory itself. Roles, policies, pipelines, prompts, pod manifests and MCP server documents are each checked by the validator that owns their kind. Exit 1 when any is invalid.
 
 Example: docket pod validate .docket
 
@@ -615,9 +590,7 @@ Example: docket pod validate .docket
 
 Show the steps the pod's pipeline would run, from the real executor.
 
-Without --pipeline the pod's bound pipeline is planned, else its default
-order. Also shows each agent step's clock and where it came from, the
-guards and the pod's token cap. Nothing is started and no tokens are spent.
+Without --pipeline the pod's bound pipeline is planned, else its default order. Also shows each agent step's clock and where it came from, the guards and the pod's token cap. Nothing is started and no tokens are spent.
 
 Example: docket pod plan --pipeline review.yaml
 
@@ -644,9 +617,7 @@ Example: docket pod plan --pipeline review.yaml
 
 Would the pod's rules allow this? A dry run; no traces are written.
 
-An exec tool is judged by the command classifier plus the policy hook, as the
-live gate does; any other tool by the policy hook alone. With --posture, no text
-or role: it prints the three powers the pod holds and warns when it holds all three.
+An exec tool is judged by the command classifier plus the policy hook, as the live gate does; any other tool by the policy hook alone. With --posture, no text or role: it prints the three powers the pod holds and warns when it holds all three.
 
 Example: docket pod check "git push origin production" --role implementer
 
@@ -663,8 +634,7 @@ Example: docket pod check "git push origin production" --role implementer
 
 List the recipe library, or show one recipe.
 
-Recipes resolve nearest scope first: your own ~/.docket/config/recipes/ before the
-shipped library. Nothing is installed; `pod update` installs.
+Recipes resolve nearest scope first: your own ~/.docket/config/recipes/ before the shipped library. Nothing is installed; `pod update` installs.
 
 Example: docket pod recipes tdd
 
@@ -683,8 +653,7 @@ Example: docket pod recipes tdd
 
 List the role archetypes, or show one in full.
 
-The registry is built-ins, the starter library, your overlay and, inside a
-pod, the pod's own overlay (nearest wins). Install one with `pod update`.
+The registry is built-ins, the starter library, your overlay and, inside a pod, the pod's own overlay (nearest wins). Install one with `pod update`.
 
 Example: docket pod roles reviewer
 
@@ -705,9 +674,7 @@ Example: docket pod roles reviewer
 
 List the guardrail policies in force, or show one.
 
-The global set plus, inside a pod, the pod's own files; a pod only ever adds.
---plugins adds the predicate plugins a rule's `when:` can reach. Judge a call
-with `pod check`.
+The global set plus, inside a pod, the pod's own files; a pod only ever adds. --plugins adds the predicate plugins a rule's `when:` can reach. Judge a call with `pod check`.
 
 Example: docket pod policies block-destructive
 
@@ -728,10 +695,7 @@ Example: docket pod policies block-destructive
 
 Run a prompt's tests against a model; exit 0 on pass, 1 on fail, 2 when it cannot run.
 
-The prompt's `tests` file holds cases (an input and assertions: contains, matchesSchema,
-calledHandoff, underTokens). Each case is one call to the model. The result is recorded once
-per model and prompt text, so a repeat reads the record; a role whose `floor` names this prompt
-refuses a model recorded as failed.
+The prompt's `tests` file holds cases (an input and assertions: contains, matchesSchema, calledHandoff, underTokens). Each case is one call to the model. The result is recorded once per model and prompt text, so a repeat reads the record; a role whose `floor` names this prompt refuses a model recorded as failed.
 
 Example: docket pod test hop/reviewer --model local/qwen
 
@@ -883,10 +847,7 @@ Example: docket log verify
 
 Set up this workstation: model endpoint, notifications, sandbox, shell.
 
-Bare, this is the first run: the report, then only what is missing. On a terminal it asks for what is missing, required first, and prints every
-command it runs. Off a terminal it prints the report and exits 1 when the
-model endpoint is missing. --fix makes the repairs listed on that option, then
-reports health; with --json the dispatch ledger is only reported.
+Bare, this is the first run: the report, then only what is missing. On a terminal it asks for what is missing, required first, and prints every command it runs. Off a terminal it prints the report and exits 1 when the model endpoint is missing. --fix makes the repairs listed on that option, then reports health; with --json the dispatch ledger is only reported.
 
 Example: docket setup
 
@@ -1061,7 +1022,7 @@ Example: docket setup model list --json
 
 Pin one role (or the default) to a model.
 
-Example: docket setup model set implementer anthropic/claude-sonnet-4-5
+Example: docket setup model set implementer anthropic/claude-sonnet-5-5
 
 ### setup model preset
 
@@ -1251,6 +1212,7 @@ Example: docket setup notify show telegram
 Turn a channel on; telegram also stores the token and binds every pod Lead.
 
 Nothing is sent unless --test is passed.
+
 Example: docket setup notify enable telegram --chat 42 --test
 
 ### setup notify disable
@@ -1354,8 +1316,8 @@ Example: docket setup notify test desktop
 
 Bind one pod member to a chat (the per-pod exception to enable).
 
-The binding is the whole authorization boundary: anyone who can post in that chat can
-approve, deny and delegate as this member once docket is serving Telegram.
+The binding is the whole authorization boundary: anyone who can post in that chat can approve, deny and delegate as this member once docket is serving Telegram.
+
 Example: docket setup notify bind demo-lead --chat -100123
 
 ### setup notify unbind
@@ -1606,12 +1568,8 @@ Example: docket setup mcp list
 
 Configure a server; everything after -- is its launch command, verbatim.
 
-A role that denies write gets tools only from a server declared --kind read.
-A server whose tools act outside the machine (send, post, book, pay) is --kind send;
-only a role whose tools list names one is given it.
-A server that keeps state between calls (a browser) wants --lifetime hop.
-A credential belongs in --secret API_TOKEN=crm, not --env: the file holds the reference
-secret:crm and each turn takes the value from the secret store.
+A role that denies write gets tools only from a server declared --kind read. A server whose tools act outside the machine (send, post, book, pay) is --kind send; only a role whose tools list names one is given it. A server that keeps state between calls (a browser) wants --lifetime hop. A credential belongs in --secret API_TOKEN=crm, not --env: the file holds the reference secret:crm and each turn takes the value from the secret store.
+
 Example: docket setup mcp add playwright --lifetime hop -- npx -y @playwright/mcp@latest
 
 ### setup mcp remove
@@ -1638,9 +1596,8 @@ Example: docket setup mcp remove playwright
 
 Accept the tool definitions a server changed, so its held-back tools register again.
 
-A turn pins each tool's name, description and input schema the first time it loads a server and
-holds back any that later differ, or that are new. Run this after reading the diff it prints;
-it does not connect to the server, it takes what the last turn saw.
+A turn pins each tool's name, description and input schema the first time it loads a server and holds back any that later differ, or that are new. Run this after reading the diff it prints; it does not connect to the server, it takes what the last turn saw.
+
 Example: docket setup mcp accept playwright
 
 ### setup secret
@@ -1730,9 +1687,8 @@ Example: docket setup service list
 
 Store a service from its document, or from an OpenAPI 3 or 2 file, and show what each operation may do.
 
-A credential belongs in the auth value as ${secret:NAME}, with the value stored by
-docket setup secret set NAME; the document and this command never hold it. An OpenAPI
-operation that cannot be mapped is skipped and listed.
+A credential belongs in the auth value as ${secret:NAME}, with the value stored by docket setup secret set NAME; the document and this command never hold it. An OpenAPI operation that cannot be mapped is skipped and listed.
+
 Example: docket setup service add crm.yaml
 Example: docket setup service add crm --from-openapi crm-openapi.yaml --auth-header Authorization --secret crm
 
@@ -1766,9 +1722,8 @@ Web search for a pod's researchers, declared as the service 'search'.
 
 Set a pod up to search through a local SearXNG, free, and print the docker command that serves it.
 
-Writes the SearXNG settings under the home and the pod's services/search.yaml, then prints
-the one docker run line; docket never starts or supervises the container. Running it again
-changes nothing.
+Writes the SearXNG settings under the home and the pod's services/search.yaml, then prints the one docker run line; docket never starts or supervises the container. Running it again changes nothing.
+
 Example: docket setup search searxng --pod research
 
 ### setup search brave
@@ -1784,10 +1739,8 @@ Example: docket setup search searxng --pod research
 
 Set a pod up to search through the Brave Search API; the key comes from a hidden prompt or --stdin.
 
-Stores the key as the secret brave-search and writes the pod's services/search.yaml for Brave,
-replacing a SearXNG one. The key is never an argument and never leaves this machine except in
-the header of a search call; docket makes no call to Brave here. Brave's terms govern what
-may be kept of its results (see the web-research recipe README).
+Stores the key as the secret brave-search and writes the pod's services/search.yaml for Brave, replacing a SearXNG one. The key is never an argument and never leaves this machine except in the header of a search call; docket makes no call to Brave here. Brave's terms govern what may be kept of its results (see the web-research recipe README).
+
 Example: printf '%s' "$BRAVE_KEY" | docket setup search brave --stdin --pod research
 
 
@@ -1799,11 +1752,11 @@ Example: printf '%s' "$BRAVE_KEY" | docket setup search brave --stdin --pod rese
 
 **Arguments & options:**
 
-- `--port`, `-p` — Port to bind (default 7331) (default: `7331`)
+- `--port`, `-p` — Port to bind (default: `7331`)
 
-- `--bind` — Listen address (default 127.0.0.1, loopback only; any other is reachable off this host) (default: `127.0.0.1`)
+- `--bind` — Listen address (loopback only by default; any other is reachable off this host) (default: `127.0.0.1`)
 
-- `--interval`, `-i` — Sweep refresh interval in seconds (default 30); a wait step ends at its own deadline (default: `30`)
+- `--interval`, `-i` — Sweep refresh interval in seconds; a wait step ends at its own deadline (default: `30`)
 
 - `--telegram` — Also long-poll docket's own Telegram bot (needs a stored token)
 
@@ -1818,15 +1771,7 @@ Example: printf '%s' "$BRAVE_KEY" | docket setup search brave --stdin --pod rese
 
 Turn the background service on: the local HTTP API, sweeps, and what you turn on.
 
-Returns once the service answers; the system's service manager (systemd or launchd) keeps it
-running after you close the terminal, after a crash and after a reboot. Binds 127.0.0.1
-unless --bind says otherwise. Runs every pod's queue (spends budget), due routines and
-schedules, and serves /status.json /metrics /health. Before it starts it names what it will
-run. The options you give are saved and a later bare `docket start` reuses them; an option
-given replaces its saved value. --telegram polls the Telegram bot, --foreground runs it
-here and blocks (no manager, no unit, nothing saved), --mcp serves docket's tools over stdio
-and runs nothing else (--mcp --read-only offers only the read tools). Turn it off with
-`docket stop`.
+Returns once the service answers; the system's service manager (systemd or launchd) keeps it running after you close the terminal, after a crash and after a reboot. Binds 127.0.0.1 unless --bind says otherwise. Runs every pod's queue (spends budget), due routines and schedules, and serves /status.json /metrics /health. Before it starts it names what it will run. The options you give are saved and a later bare `docket start` reuses them; an option given replaces its saved value. --telegram polls the Telegram bot, --foreground runs it here and blocks (no manager, no unit, nothing saved), --mcp serves docket's tools over stdio and runs nothing else (--mcp --read-only offers only the read tools). Turn it off with `docket stop`.
 
 Example: docket start --port 7400
 
@@ -1844,10 +1789,7 @@ Example: docket start --port 7400
 
 Turn the background service off: let sweeps finish, then abandon them if they hang.
 
-With the service manager's unit present, stops it there and deletes the unit, so it does not
-come back. A service started with --foreground gets one signal and --wait seconds to exit; a
-second signal abandons any sweep still running (the service does so itself after 15 s).
-A service is the process holding the lock on serve.pid, so a stale pid file is not one.
+With the service manager's unit present, stops it there and deletes the unit, so it does not come back. A service started with --foreground gets one signal and --wait seconds to exit; a second signal abandons any sweep still running (the service does so itself after 15 s). A service is the process holding the lock on serve.pid, so a stale pid file is not one.
 
 Example: docket stop
 

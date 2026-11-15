@@ -112,7 +112,11 @@ def _check_pod_config_overlays() -> int:
 
 def _check_template_version(ids: list[str]) -> int:
     """Template/prompt version drift (advisory — never fails)."""
-    if not ids:
+    # Pod members use their own template scheme (POD_TEMPLATE_VERSION) and are
+    # NOT checked against the single-agent template version (that would
+    # clobber the pod-role SOULs). Skip them here.
+    singles = [aid for aid in ids if _pod.pod_of(aid) is None]
+    if not singles:
         return 0
     ui.console.print()
     ui.console.print(
@@ -120,12 +124,7 @@ def _check_template_version(ids: list[str]) -> int:
     )
 
     drift = 0
-    for aid in ids:
-        # Pod members use their own template scheme (POD_TEMPLATE_VERSION) and are
-        # NOT checked against the single-agent template version (that would
-        # clobber the pod-role SOULs). Skip them here.
-        if _pod.pod_of(aid) is not None:
-            continue
+    for aid in singles:
         tv = _fleet.meta_get(aid, "templateVersion", "")
         if not tv:
             ui.warn(f"  {aid}: unstamped (pre-versioning)")

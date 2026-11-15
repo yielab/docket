@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import importlib
+import inspect
 from difflib import get_close_matches
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from typer.core import TyperGroup
 
@@ -43,8 +44,33 @@ def _join(options: list[str]) -> str:
     return ", ".join(quoted[:-1]) + " or " + quoted[-1]
 
 
+def reflow(text: str) -> str:
+    """Join the single newlines inside each paragraph; `Example:` and `\\b` paragraphs keep theirs.
+
+    Typer re-flows only the first paragraph, so a later one would print as short orphan lines."""
+    paragraphs = inspect.cleandoc(text).split("\n\n")
+    return "\n\n".join(
+        p if p.startswith(("Example", "\b")) else " ".join(line.strip() for line in p.splitlines())
+        for p in paragraphs
+    )
+
+
+def _reflow_tree(group: TyperGroup) -> None:
+    for command in group.commands.values():
+        if command.help:
+            command.help = reflow(command.help)
+        if isinstance(command, TyperGroup):
+            _reflow_tree(command)
+
+
 class DocketGroup(TyperGroup):
-    """Root group whose unknown-word error offers live top-level names and group verbs."""
+    """Root group: reflows every command's help once; its unknown-word error offers live names."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        if self.help:
+            self.help = reflow(self.help)
+        _reflow_tree(self)
 
     def resolve_command(
         self, ctx: click.Context, args: list[str]

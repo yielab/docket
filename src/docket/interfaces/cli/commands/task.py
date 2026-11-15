@@ -537,12 +537,12 @@ def _task_cancel(
     ref: str = typer.Argument(..., help="Task id, short id or run id"),
     pod: str | None = pod_option(),
 ) -> None:
-    """Stop the run a task is in, cancel a parked or queued task, and settle a claim left behind
-    by a dead dispatch.
+    """Stop a task's run, cancel a parked or queued task, or settle one a crashed run left behind.
 
     A live run is asked to stop and its processes are signalled. A task waiting for an answer or
-    an approval is cancelled and leaves the inbox, and so is a task still waiting for its turn. A task still marked running whose dispatcher
-    is gone is settled as failed, ready for `docket task retry`.
+    an approval is cancelled and leaves the inbox, and so is a task still waiting for its turn. A
+    task still marked running whose dispatcher is gone is settled as failed, ready for
+    `docket task retry`.
 
     Example: docket task cancel task-04ff
     """

@@ -287,19 +287,17 @@ def _save_options(options: dict[str, object]) -> None:
 
 def cmd_start(
     ctx: typer.Context,
-    port: int = typer.Option(
-        _options.DEFAULTS["port"], "--port", "-p", help="Port to bind (default 7331)"
-    ),
+    port: int = typer.Option(_options.DEFAULTS["port"], "--port", "-p", help="Port to bind"),
     bind: str = typer.Option(
         _options.DEFAULTS["bind"],
         "--bind",
-        help="Listen address (default 127.0.0.1, loopback only; any other is reachable off this host)",
+        help="Listen address (loopback only by default; any other is reachable off this host)",
     ),
     interval: int = typer.Option(
         _options.DEFAULTS["interval"],
         "--interval",
         "-i",
-        help="Sweep refresh interval in seconds (default 30); a wait step ends at its own deadline",
+        help="Sweep refresh interval in seconds; a wait step ends at its own deadline",
     ),
     telegram: bool = typer.Option(
         False, "--telegram", help="Also long-poll docket's own Telegram bot (needs a stored token)"

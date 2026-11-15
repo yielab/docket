@@ -318,7 +318,7 @@ def model_set(
 ) -> None:
     """Pin one role (or the default) to a model.
 
-    Example: docket setup model set implementer anthropic/claude-sonnet-4-5"""
+    Example: docket setup model set implementer anthropic/claude-sonnet-5-5"""
     try:
         validated = _mp.validate_model(model)
     except ValueError as exc:

@@ -31,6 +31,7 @@ def cmd_searxng(pod: str | None = _target.pod_option()) -> None:
     Writes the SearXNG settings under the home and the pod's services/search.yaml, then prints
     the one docker run line; docket never starts or supervises the container. Running it again
     changes nothing.
+
     Example: docket setup search searxng --pod research"""
     project = _contract.require_pod(pod)
     if not _pp.pod_member_ids(project):
@@ -66,6 +67,7 @@ def cmd_brave(
     replacing a SearXNG one. The key is never an argument and never leaves this machine except in
     the header of a search call; docket makes no call to Brave here. Brave's terms govern what
     may be kept of its results (see the web-research recipe README).
+
     Example: printf '%s' "$BRAVE_KEY" | docket setup search brave --stdin --pod research"""
     if refused is not None:
         ui.error(

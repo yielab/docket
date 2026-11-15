@@ -649,15 +649,14 @@ def cmd_init(
         False, "--json", help="Print a refused review as JSON (status, reviewCode, items)."
     ),
 ) -> None:
-    """Create the team for this repository: a pod of agents that owns this codebase.
+    """Create the team for this repository or folder: a pod of agents that owns it.
 
     With no arguments the pod is named after the current directory and holds
     a Lead and an Implementer (ids `<pod>-lead`, `<pod>-implementer`).
     A `.docket/` directory next to the code, what `docket pod export` writes,
     is validated first and applied after provisioning, so the repository's
     own team definition is what you get; `--recipe` starts from a shipped
-    team instead. Blueprints, `--from` entries and the apply step:
-    specs/functional/pod-blueprints.spec.md.
+    team instead.
 
     Example: docket init --recipe secure-build"""
     if pod not in (None, "full"):

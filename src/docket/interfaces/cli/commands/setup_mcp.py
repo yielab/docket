@@ -106,6 +106,7 @@ def cmd_add(
     A server that keeps state between calls (a browser) wants --lifetime hop.
     A credential belongs in --secret API_TOKEN=crm, not --env: the file holds the reference
     secret:crm and each turn takes the value from the secret store.
+
     Example: docket setup mcp add playwright --lifetime hop -- npx -y @playwright/mcp@latest"""
     if kind not in ("read", "write", "send"):
         ui.error(f"--kind must be 'read', 'write' or 'send', got '{kind}'")
@@ -171,6 +172,7 @@ def cmd_accept(name: str = typer.Argument(..., help="Server name")) -> None:
     A turn pins each tool's name, description and input schema the first time it loads a server and
     holds back any that later differ, or that are new. Run this after reading the diff it prints;
     it does not connect to the server, it takes what the last turn saw.
+
     Example: docket setup mcp accept playwright"""
     try:
         changes = _mcp_servers.accept_pending(name)

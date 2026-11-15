@@ -89,6 +89,7 @@ def cmd_add(
     A credential belongs in the auth value as ${secret:NAME}, with the value stored by
     docket setup secret set NAME; the document and this command never hold it. An OpenAPI
     operation that cannot be mapped is skipped and listed.
+
     Example: docket setup service add crm.yaml
     Example: docket setup service add crm --from-openapi crm-openapi.yaml --auth-header Authorization --secret crm"""
     if from_openapi is None and (operations or base_url or auth_header or secret):

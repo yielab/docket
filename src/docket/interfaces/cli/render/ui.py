@@ -14,7 +14,7 @@ from rich import box
 from rich.console import Console
 from rich.table import Table
 
-TAGLINE = "docket runs teams of coding agents and governs what they may do"
+TAGLINE = "docket staffs, governs and records teams of AI agents"
 
 # Rich hard-wraps at the detected console width (80 when stdout is piped),
 # breaking byte-parity with the golden test suite. Pin a very large width to

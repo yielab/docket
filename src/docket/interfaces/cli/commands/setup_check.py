@@ -467,16 +467,19 @@ def run_check(json_out: bool = False, do_fix: bool = False) -> int:
     ui.console.print()
     rendered = ui.console.export_text(clear=True)
     ui.console.record = was_recording
-    return _print_summary(rendered)
+    return _print_summary(rendered, do_fix)
 
 
-def _print_summary(rendered: str) -> int:
-    """Print the verdict from the report just shown: critical = lines marked with a cross."""
+def _print_summary(rendered: str, do_fix: bool) -> int:
+    """Print the verdict from the report just shown: critical = lines marked with a cross.
+
+    The fix hint is left out after a ``--fix`` run, which is the repair it points at."""
     lines = rendered.splitlines()
     critical = sum("✗" in ln for ln in lines) - sum("ledger re-synced" in ln for ln in lines)
     if critical <= 0:
         ui.success("All checks passed — docket is healthy.")
         return 0
     ui.console.print(f"[red][bold]{critical} critical issue(s) found.[/bold][/red]")
-    ui.console.print("  Re-sync what can be fixed automatically:  docket setup --fix")
+    if not do_fix:
+        ui.console.print("  Re-sync what can be fixed automatically:  docket setup --fix")
     return 1

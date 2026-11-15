@@ -297,6 +297,7 @@ def cmd_enable(
     """Turn a channel on; telegram also stores the token and binds every pod Lead.
 
     Nothing is sent unless --test is passed.
+
     Example: docket setup notify enable telegram --chat 42 --test"""
     spec = _spec_or_exit(name)
     if name != "telegram" and (chat or token):
@@ -489,6 +490,7 @@ def cmd_bind(
 
     The binding is the whole authorization boundary: anyone who can post in that chat can
     approve, deny and delegate as this member once docket is serving Telegram.
+
     Example: docket setup notify bind demo-lead --chat -100123"""
     if not current_home().workspace_dir(member).is_dir():
         ui.error(f"Agent '{member}' not found", "Run: docket status --all")

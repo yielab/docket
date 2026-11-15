@@ -1,6 +1,6 @@
 {
   "name": "docket",
-  "description": "Teams of coding agents, governed. Each skill is a pod.",
+  "description": "Teams of AI agents, governed and recorded. Each skill is a pod.",
   "url": "<url>/a2a",
   "version": "<version>",
   "protocolVersion": "0.3.0",
