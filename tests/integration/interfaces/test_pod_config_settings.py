@@ -22,11 +22,10 @@ from tests.support.pods import seed_empty_home as _seed
 
 from docket.hops.application import steps as _steps
 from docket.interfaces.cli.commands import pod_settings as _pod_settings
-from docket.interfaces.http import sweeps as _sweeps
 from docket.kernel.home import current_home
 from docket.platform import store as _store
 from docket.tasks.application import queue as _queue
-from docket.teams import pod, pod_settings
+from docket.teams import pod
 from docket.teams import settings as _settings
 
 SUBJECT = "docket.interfaces.cli.commands.pod"
@@ -223,77 +222,50 @@ class TestConfigSetPipeline:
             ]
 
 
-class TestConfigSetSchedule:
-    """``pod config set/unset schedule`` -- docket-schedules.json's own writer.
-    See ``test_serve__scheduled_and_webhook_dispatch.py`` for the sweep firing on a spec set
-    this way."""
+class TestScheduleIsNotAPodSetting:
+    """A pod has no ``schedule`` setting: every service already sweeps every queue, and a routine
+    is what runs work on a clock."""
 
-    def test_set_validates_and_writes_the_schedules_file(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        with _build(tmp_path):
-            _pod_settings.set_setting("proj", "schedule", "@every 30m")
-            capsys.readouterr()
-
-            from docket.pipeline.application import schedule as _sched
-
-            schedules = _sched.load_schedules(current_home().schedule_file)
-            assert schedules["proj"] == "@every 30m"
-            assert _lead_meta("proj")["schedule"] == "@every 30m"
-
-    def test_set_rejects_an_unrecognized_spec_and_writes_nothing(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
+    def test_set_refuses_the_key_and_writes_nothing(self, tmp_path: Path) -> None:
         with _build(tmp_path):
             before = _lead_meta("proj")
 
-            with pytest.raises(typer.Exit) as exc:
-                _pod_settings.set_setting("proj", "schedule", "@every 3x")
-            assert exc.value.exit_code == 1
-            assert "schedule" in capsys.readouterr().err
+            result = invoke_pod(["set", "schedule", "@every 1h", "--pod", "proj"])
+
+            assert result.exit_code != 0
+            assert "unknown pod setting 'schedule'" in result.output
             assert _lead_meta("proj") == before
+            assert not (current_home().state_dir / "docket-schedules.json").exists()
 
-            from docket.pipeline.application import schedule as _sched
-
-            assert _sched.load_schedules(current_home().schedule_file) == {}
-
-    def test_unset_removes_it_from_the_schedules_file(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
+    def test_unset_refuses_the_key(self, tmp_path: Path) -> None:
         with _build(tmp_path):
-            _pod_settings.set_setting("proj", "schedule", "@every 30m")
-            capsys.readouterr()
+            result = invoke_pod(["unset", "schedule", "--pod", "proj"])
 
-            _pod_settings.unset_setting("proj", "schedule")
-            capsys.readouterr()
+            assert result.exit_code != 0
+            assert "unknown pod setting 'schedule'" in result.output
 
-            from docket.pipeline.application import schedule as _sched
+    def test_validate_refuses_a_pod_yaml_that_sets_it(self, tmp_path: Path) -> None:
+        manifest = tmp_path / ".docket" / "pod.yaml"
+        manifest.parent.mkdir()
+        manifest.write_text(
+            'kind: pod\nname: demo\nsettings:\n  schedule: "@every 1h"\n', encoding="utf-8"
+        )
 
-            assert _sched.load_schedules(current_home().schedule_file) == {}
-            assert pod_settings.PodSettings.load_for("proj").schedule is None
+        result = invoke_pod(["validate", str(manifest)])
 
-    def test_a_schedule_set_by_the_command_fires_under_the_serve_sweep(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        """Acceptance oracle: `config set schedule` writes exactly what
-        `interfaces/http/server.py::check_schedules` reads -- no separate wiring needed for the sweep to
-        pick it up."""
-        import time as _time
+        assert result.exit_code == 1, result.output
+        assert "schedule" in result.output
 
-        with _build(tmp_path):
-            _pod_settings.set_setting("proj", "schedule", "@every 1s")
-            capsys.readouterr()
+    def test_validate_still_accepts_a_real_setting(self, tmp_path: Path) -> None:
+        manifest = tmp_path / ".docket" / "pod.yaml"
+        manifest.parent.mkdir()
+        manifest.write_text(
+            "kind: pod\nname: demo\nsettings:\n  maxReworkCycles: 2\n", encoding="utf-8"
+        )
 
-            dispatched: list[str] = []
-            monkeypatch.setattr(
-                "docket.hops.application.sweep.dispatch_pod",
-                lambda proj, **kw: dispatched.append(proj) or [],
-            )
-            _sweeps.check_schedules(_time.time())
-            deadline = _time.time() + 2
-            while not dispatched and _time.time() < deadline:
-                _time.sleep(0.05)
-            assert dispatched == ["proj"]
+        result = invoke_pod(["validate", str(manifest)])
+
+        assert result.exit_code == 0, result.output
 
 
 class TestBudgetSet:
