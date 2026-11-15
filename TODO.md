@@ -62,7 +62,7 @@
 
 ### P74-1 — Delete the pod `schedule` setting: every service already works every queue
 
-**Status:** IN-PROGRESS (@sonnet-a) · **Model:** Sonnet · **Size:** L (a deletion across ten files; may park once)
+**Status:** DONE 2026-11-15 · **Model:** Sonnet · **Size:** L (a deletion across ten files; may park once)
 - **Trigger (deterministic):** since `--dispatch` was deleted (Phase 73) every sweep runs every pod with a Lead
   (`interfaces/http/server.py` sweep, ~219-227: `dispatchable_pods()` then `_submit_pod_sweep`; `dispatchable_pods`,
   `tasks/application/queue.py:420`, filters on nothing else). `check_schedules` (`interfaces/http/sweeps.py:35`) only
@@ -151,7 +151,7 @@
 
 ### P74-4 — The CLI's help reads well at 80 columns and says what docket is
 
-**Status:** TODO (wave B, after P74-1) · **Model:** Sonnet · **Size:** L
+**Status:** IN-PROGRESS (@sonnet-d) · **Model:** Sonnet · **Size:** L
 - **Trigger (deterministic):** `COLUMNS=80 uv run docket start --help` breaks paragraphs into orphan short lines:
   Typer re-flows only the first paragraph and keeps the docstring's own line breaks after it (21 commands; worst
   `start` `commands/service.py:326`, `setup` `commands/setup.py:347`, `task cancel` `commands/task.py:540`, whose
@@ -186,7 +186,7 @@
 
 ### P74-5 — `pod export` keeps the verify command, so the exported team is the same team
 
-**Status:** TODO (wave B, after P74-3 and P74-1) · **Model:** Sonnet · **Size:** M
+**Status:** IN-PROGRESS (@sonnet-e) · **Model:** Sonnet · **Size:** M
 - **Trigger (reproduced 2026-11-15 by the audit):** after `docket pod set verify "<cmd>" --member <implementer>`,
   `docket pod export` writes a `pod.yaml` with members only; applying it on a fresh home builds a team with no
   verify gate. README "Make the team yours" says a plain `docket init` builds the same team on any machine. The
@@ -286,6 +286,14 @@ from `main`.
 - *Internal words in help:* "approval mode dispatch will use" (`pod.py:118`), "dispatch ledger" (`setup.py`); the
   environment table of `docs/commands.md` cites module and function names (`scripts/gen_cli_docs.py`). Trigger: the
   next card that touches those help texts.
+
+**Phase 74 (2026-11-15).** Found by the workers:
+
+- *The sweep's dispatch has no timeout-override test* (P74-1 deleted `TestAServerDispatchPassesNoTimeoutOverride`,
+  which covered the schedule path): `_submit_pod_sweep` (`interfaces/http/server.py`) is not pinned to pass no
+  `turn_timeout`/`verify_timeout`. Trigger: the next change to how the sweep calls dispatch.
+- *A repository-scope identity prompt reaches a hop only through the pod overlay* (P74-2): `manifest.identity_layer`
+  passes no repo view. Trigger: a manifest that names a different scope than the text in `SOUL.md`.
 
 **Phase 73 (2026-11-11).** Found by the workers and the real run, none a card yet:
 
