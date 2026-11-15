@@ -1,5 +1,4 @@
 {
-  "schemaVersion": 1,
   "kind": "project",
   "scope": "project",
   "role": "implementer",
@@ -8,7 +7,6 @@
   "codebase": "/home/user/Sites/webapp",
   "stack": "Node.js, React, TypeScript, PostgreSQL",
   "model": "anthropic/claude-sonnet-4-6",
-  "modelSource": "policy",
   "description": "Full-stack web application with user authentication and real-time features.",
   "created": "2026-02-25T10:00:00Z",
   "sessionKey": "agent:webapp:default",

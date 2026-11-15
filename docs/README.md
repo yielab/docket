@@ -1,15 +1,21 @@
 # docket documentation
 
-**docket — agent teams as configuration. Your rules, in YAML.** A repository's `.docket/`
-directory names the roles, the order they work in, the gates between them and the rules they
-cannot cross; `docket init` turns it into a team of agents, each in its own workspace, `docket run`
-runs it one real model turn per hop, and every gate decision lands in a hash-chained audit log.
-Because each of those is a file, the combinations are yours: a plan-build-vet team, parallel
-reviewers, a builder and a reviewer on different providers, a pipeline that routes on outcomes,
-loops back a bounded number of times or stops for a human answer. docket works beside your coding
-assistant: the assistant governs your session, docket governs a team working queued tasks.
-docket is a Python CLI that owns the agent turn loop itself. It has no daemon and talks to any
-OpenAI-compatible chat-completions endpoint, hosted or local.
+**docket staffs, governs and records teams of AI agents.** A repository's `.docket/` directory
+names the roles, the order they work in, the gate after each step and the rules no agent may cross.
+`docket init` turns it into a team (a *pod*), each member in its own workspace; `docket run` takes a
+queued task through the pipeline, one real model turn per step; and every decision a gate makes
+lands in a hash-chained audit log.
+
+Because each of those is a file, the combinations are yours: a plan-build-review team, parallel
+reviewers, a builder and a reviewer on different providers, a pipeline that routes on an outcome,
+loops back a bounded number of times or stops to ask you. A pod does not have to work on code:
+three of the four team shapes work in a plain folder.
+
+docket works beside your coding assistant: the assistant helps you in your session, docket runs a
+team on queued tasks. It is a Python CLI that owns the agent turn loop itself and talks to any
+endpoint that speaks the OpenAI chat-completions format or Anthropic's Messages API, hosted or
+local. `docket run` works a queue from your terminal with no background service; `docket start`
+adds one when you want the queues worked unattended.
 
 <p align="center">
   <img src="assets/hero.gif" alt="Animated diagram of the four pod shapes docket ships (build, respond, operate and routine): a task moves from role to role through each shape's gates, one reviewer sends the work back for rework, one step waits for a person, and every action passes one checkpoint that writes the audit log" width="720">
@@ -56,45 +62,45 @@ feature is specified before it is built.
 
 ```bash
 # The team
-docket init                                   # this directory -> a Lead + Implementer pod
-docket pod recipes                           # the shipped recipes: teams, policies, methodologies, checks, tools
-docket init --recipe secure-build             # ... plus a recipe (or your own under ~/.docket/config/recipes/)
-docket pod validate                               # check every document under ./.docket/
-docket pod update [--dry-run]            # apply ./.docket/ (or a recipe name/dir) onto the pod
-docket pod export                       # write the pod's own scope back to ./.docket/
-docket pod roles                             # every role: built-in, starter, yours
+docket init                                      # this directory -> a Lead + Implementer pod
+docket pod recipes                               # the shipped recipes: teams, policies, methods, checks, tools
+docket init --recipe secure-build                # ... plus a recipe (or your own under ~/.docket/config/recipes/)
+docket pod validate                              # check every document under ./.docket/
+docket pod update [--dry-run]                    # apply ./.docket/ (or a recipe name or directory) to the pod
+docket pod export                                # write the pod's own scope back to ./.docket/
+docket pod roles                                 # every role: built-in, starter, yours
 
 # Work
-docket task add "<task>"            # queue a task
-docket pod plan                         # what would run, without running it
-docket run                     # run the pipeline once, now
-docket start                                  # drain every pod's queue in the background
+docket task add "<task>"                         # queue a task
+docket pod plan                                  # what would run, without running it
+docket run                                       # take the pending tasks through the pipeline, now
+docket start                                     # hand a service to the OS: it works every pod's queue
+docket stop                                      # turn that service off
 
 # What needs you
-docket inbox                                  # every pod's waiting/blocked tasks and pending approvals
-docket task answer <task-id>                         # see and answer one task's parked question
-docket setup notify enable desktop                # be told the moment something does (console alone tells nobody)
-docket setup notify enable ntfy --set topic=t     # the same, on your phone
-docket setup notify flush                           # force one delivery sweep now
+docket inbox                                     # every pod's waiting or blocked tasks and pending approvals
+docket task answer <task-id>                     # see and settle what one task waits on
+docket setup notify enable desktop               # be told when something needs you (console alone tells nobody)
+docket setup notify enable ntfy --set topic=t    # the same, on your phone
 
 # The record
-docket task list                              # one row per dispatch
-docket task trace <task-id> --tail             # one task's session, step by step
-docket log && docket log verify           # gate decisions, and the chain verifies
-docket pod show myapp-implementer       # effective configuration with provenance
-docket status                        # measured tokens; docket shows no dollar figure
-docket setup export list                         # trace destinations (OpenTelemetry, Langfuse): on/off, SHARES
+docket task list                                 # one row per task
+docket task trace <task-id> --tail               # one task's session, step by step
+docket log && docket log verify                  # gate decisions, then check the hash chain
+docket pod show myapp-implementer                # one member's effective configuration, with where each value came from
+docket status                                    # the queue, the last run, measured tokens
+docket setup export list                         # trace destinations (OpenTelemetry, Langfuse) and what each shares
 docket setup export preview langfuse             # what one would receive, before anything is sent
 
 # Models and keys
-docket setup provider add local http://127.0.0.1:8081/v1 --model m --ctx 16384 --max-tokens 4096
-docket setup model preset local                    # or anthropic | openai | google | openrouter | ai-gateway
-docket setup model set implementer <provider/model> # one role
+docket setup provider add local http://127.0.0.1:8081/v1 --model m --ctx 32768 --max-tokens 4096
+docket setup model preset local                  # or anthropic | openai | google | openrouter | ai-gateway
+docket setup model set implementer <provider/model>
 docket setup provider add openrouter --credential <key>   # stored once, never written into a workspace
 
 # Health
-docket status --all                           # every project at a glance
-docket setup [--fix]                         # workstation diagnostics and repairs
+docket status --all                              # every pod at a glance
+docket setup [--fix]                             # what this machine is missing, and repairs
 ```
 
 The full surface is in the [command reference](commands.md).
@@ -103,49 +109,37 @@ The full surface is in the [command reference](commands.md).
 
 ## Where things live
 
-Everything docket owns is under `~/.docket/` (`DOCKET_HOME` relocates it), split into `config/`
-(what you author) and `state/` (what docket writes while it runs). The team itself lives in your
-repository:
+The team lives in your repository; everything else docket owns is under `~/.docket/`
+(`DOCKET_HOME` moves it), split into `config/`, what you author, and `state/`, what docket writes
+while it runs.
 
 ```
-<your repo>/.docket/                  # the team's configuration of record (commit it)
-├── pod.yaml                          # kind: pod — members to add, settings, optional pipeline file
-├── roles/<name>.yaml + <name>.md     # kind: role — what a kind of agent is, and its instructions
-├── pipeline.yaml                     # kind: pipeline — who works, in what order, behind which gates
-├── policies/*.yaml                   # kind: policy — what is forbidden or needs a human
-├── skills/<name>/SKILL.md            # Agent Skills: listed in the prompt, read on demand with the skill tool
+<your repo>/.docket/                  # the team's configuration of record: commit it
+├── pod.yaml                          # kind: pod: members, settings, the pipeline file
+├── roles/<name>.yaml                 # kind: role: what a kind of agent is and may not do
+├── pipeline.yaml                     # kind: pipeline: who works, in what order, behind which gates
+├── policies/*.yaml                   # kind: policy: what is forbidden or needs a person
+├── prompts/<layer>/*.md              # kind: prompt: the text a step or an identity is built from
+├── skills/<name>/SKILL.md            # instructions an agent reads on demand
 └── .schemas/                         # JSON Schemas for editor autocompletion (export writes them)
 
 ~/.docket/
-├── config/                           # what you author
-│   ├── docket-providers.json         # your kind: provider documents; fourteen ship built in
-│   ├── docket-models.json            # role -> model policy and the default model
-│   ├── docket-mcp-servers.json       # external MCP tool servers
-│   ├── docket-exporters.json         # your changes to the kind: exporter documents; five ship built in, all off
-│   ├── docket-channels.json          # your changes to the kind: channel documents; console is the only one on by default
-│   ├── policies/                     # global policies (most-restrictive wins with a pod's own)
-│   ├── plugins/                      # operator-scope predicate plugins (rare)
-│   ├── recipes/<name>/               # your own recipes, addressable by name like the shipped ones
-│   ├── skills/<name>/SKILL.md        # global skills, every pod on this machine
-│   └── pods/<project>/               # this pod's own overlay: roles/, prompts/, policies/, plugins/, skills/, applied.lock
-└── state/                            # what docket writes
-    ├── fleet.json                    # agent registration, channel bindings, isolation flag
+├── config/                           # providers, models, MCP servers, services, exporters,
+│                                     # channels, global policies and skills, your recipes,
+│                                     # and pods/<project>/: a pod's own overlay
+└── state/
+    ├── audit.log                     # the hash-chained record (docket log verify)
     ├── secrets.json                  # stored credentials (0600), referenced by name
-    ├── audit.log                     # hash-chained audit log (docket log verify)
-    ├── docket-runs.json  docket-schedules.json  docket-conversations.json  notify-state.json
-    ├── traces/  sessions/  approvals/  escalations/   # per-session traces, durable history, pending approvals and questions
+    ├── traces/  sessions/  approvals/  escalations/
     └── workspaces/
-        ├── pods/<project>/           # per-pod runtime: .scratch/, cache/, memory.json
-        └── projects/<project>-<role>/    # one isolated workspace per pod member
-            ├── SOUL.md  AGENTS.md  HEARTBEAT.md  MEMORY.md  WORKFLOW_AUTO.md   # TOOLS.md too, for an Implementer
-            ├── INSTRUCTIONS.md       # yours; docket never writes it
-            ├── .docket-meta.json     # role, codebase, model, verify command, pod settings (Lead)
-            └── tasks/<task-id>/      # one git worktree per task, on branch docket/<p>/<task-id>
+        ├── pods/<project>/           # the pod's memory, records and cache; workdir/ for a folder pod
+        └── projects/<project>-<role>/    # one isolated workspace per pod member,
+                                          # with tasks/<task-id>/: one git worktree per task
 ```
 
-Pod members each get an isolated workspace; no role is ever shared between projects. The
-complete file list is in [Configuration §1](CONFIGURATION.md#1-what-an-install-creates); which of these files reach a model, and which only look like settings, is the subject
-of [Configuration §2](CONFIGURATION.md#2-how-the-files-reach-a-running-agent).
+No workspace is shared between projects. Every file, and which of them reach a model, is in
+[Configuration §1](CONFIGURATION.md#1-what-an-install-creates) and
+[§2](CONFIGURATION.md#2-how-the-files-reach-a-running-agent).
 
 ---
 
@@ -155,14 +149,17 @@ Read these before trusting docket with anything consequential.
 
 **Scope**
 
-- **Beta, single-operator software.** One machine, one operator: no tenant axis, hosted
-  scheduler, worker queue, quota system, or large-deployment claim. If you need hosted,
+- **Beta, single-operator software.** One machine, one operator: no tenants, no hosted
+  scheduler, no claim about large deployments. If you need hosted,
   multi-tenant execution, docket is the wrong tool; if you want a board or a UI, point Tack (or
   your own consumer) at docket's read API, because docket does not ship one.
 - **A pipeline is a list of steps with bounded routes** (`on`, `until`, `when`, `run`,
   `parallel`), not a general graph. The four blueprints (`build`, `respond`, `operate`, `routine`)
   are code, so a new team shape beyond them is a recipe, and a recipe against a real model is
   proven by running it. Nothing in `.docket/` is applied without an operator command.
+- **The service needs a service manager.** `docket start` hands the service to systemd (a user
+  unit) or launchd and returns. Where neither is available it says so and runs in the foreground,
+  so it stops with your terminal. Routines and unattended queues run only while the service does.
 
 **Models**
 
@@ -173,16 +170,17 @@ Read these before trusting docket with anything consequential.
   Google documents its Gemini compatibility layer as beta, which the built-in `google` document's
   preset note says, and a model registered by hand against Anthropic's compatibility layer gets no
   prompt caching ([Models, gateways and harnesses](MODEL-GATEWAYS.md)).
-- **Small models vary.** A small local model still varies run to run; a 16k-context endpoint is
-  the honest integration test.
+- **Small models vary.** A small local model varies run to run and calls tools less reliably. A
+  small context window (16k to 32k tokens) is still the honest test of a configuration: it turns a
+  silent context problem into a loud failure.
 
 **Isolation and the record**
 
-- **Network egress is open until you close it.** `fetch` is deny-by-default, but with isolation
-  off (a machine with no Landlock or Seatbelt backend, or after `docket setup sandbox off`)
-  `bash` runs on the host and reaches the network. With isolation on (`docket init` turns it on
-  where a backend is detected), the jail has no network unless `docket setup sandbox network open`
-  grants it; verify commands and pipeline `run:` steps run in the same jail.
+- **Without the jail, the network is open.** `docket init` turns isolation on where it detects
+  Landlock (Linux) or Seatbelt (macOS); the jail then has no network unless
+  `docket setup sandbox network open` grants it, and verify commands and pipeline `run:` steps run
+  in the same jail. On a machine with no backend, or after `docket setup sandbox off`, `bash` runs
+  on the host and reaches the network. `fetch` is deny-by-default either way.
 - **The audit log is tamper-evident, not tamper-proof.** One predecessor link survives rotation,
   so deleting the log is visible, not impossible.
 - **MCP tools are writes unless the operator says otherwise.** Nothing can prove a remote tool is

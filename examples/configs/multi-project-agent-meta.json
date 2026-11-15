@@ -1,5 +1,4 @@
 {
-  "schemaVersion": 1,
   "kind": "project",
   "scope": "project",
   "role": "lead",
@@ -8,12 +7,10 @@
   "codebase": "/home/user/Sites/ecommerce",
   "stack": "Python, Django, React, Redis, Celery",
   "model": "anthropic/claude-haiku-4-5",
-  "modelSource": "policy",
   "description": "Multi-tenant e-commerce platform with payment processing.",
   "created": "2026-02-20T09:15:00Z",
   "sessionKey": "agent:ecommerce:staging",
   "projectKey": "staging",
   "templateVersion": "2",
-  "blueprint": "build",
-  "notes": "Session scoped to 'staging' (the member's own `sessionKey`) to isolate from production work. 'notes' is not a schema field docket reads -- AgentMeta allows and round-trips unknown extra fields."
+  "blueprint": "build"
 }

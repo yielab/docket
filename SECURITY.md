@@ -2,8 +2,9 @@
 
 ## Supported Versions
 
-docket is a personal R&D project under active development. Security fixes are applied to the
-`main` branch only; there are no long-term support branches.
+docket is a personal R&D project under active development. Only `main` is supported: a fix is
+made on `develop` and reaches `main` with the next release, which moves `main` by a fast-forward.
+There are no long-term support branches.
 
 | Version | Supported |
 | ------- | --------- |
@@ -17,7 +18,7 @@ of API keys, or path traversal in workspace handling), please report it privatel
 opening a public issue.
 
 - **Preferred:** open a [private security advisory](https://github.com/yielab/docket/security/advisories/new) on this repository.
-- **Alternative:** email the maintainer at `info@yielab.com` with the subject `docket security`.
+- **Alternative:** email the maintainer at `info@yielab.com` with the subject `Security report for docket`.
 
 Please include:
 
@@ -39,8 +40,9 @@ the handlers it calls into (`agent/tools/builtins/toolbox.py`'s `bash`/`write`/`
 `grep`, `platform/fetch.py`'s domain-allowlisted `fetch`, plus any MCP server an operator
 has added). docket:
 
-- writes its own config (`.docket-meta.json` per workspace, `~/.docket/fleet.json`, and the
-  rest of `~/.docket/` — see `src/docket/config.py`) and reads usage and health data;
+- writes only under its home (`~/.docket`, or `DOCKET_HOME`): authored configuration in
+  `config/`, and in `state/` the fleet registry, each member's `.docket-meta.json`, sessions,
+  traces, approvals and the audit log; every path is named in `src/docket/kernel/home.py`;
 - runs as your user; it does **not** require or request root for normal operation;
 - enforces `700` on workspace dirs and `600` on files, and keeps secrets out of `argv`
   (values flow via stdin/env/inside-Python, never as process arguments — no `/proc` leakage).
@@ -49,22 +51,26 @@ has added). docket:
 into each agent's `SOUL.md` prompt) — guidance, not enforcement, on their own. On top of that,
 docket **always enforces its tool-approval gate** — there is no switch that turns it off: a
 curated allowlist plus an approval step for dangerous operations not on it (e.g. `rm`, `dd`,
-`docker`), with a fail-closed default — a call gated `ask` blocks on docket's own approval
-store (`governance/approval.py`) and times out to **denied**, never left pending. Approvals are
-answerable through **four channels** — `docket task answer <escalation-id> --option
-approve_once|approve_task|deny` from any shell, `docket start`'s `POST /escalations/<id>` for
-CI/automation, MCP (a client like Claude Code or
-Codex answering through `docket start --mcp`, the `resolve` tool), and Telegram (`docket setup notify`, then `docket
-start --telegram`) — and every grant, deny, or timeout is audit-logged with the channel it came
-from
-(`channel="cli"|"http"|"mcp"|"telegram"|"timeout"`). The classifier behind this
+`docker`). A call gated `ask` never runs until a person grants it. It is recorded in docket's own
+approval store (`governance/approval.py`) and, by the pod's `approvalMode`, either waits (an
+interactive run; denied after 120 seconds with no answer), parks the task as `waiting_approval`
+(the service and non-interactive runs; denied when the pod's `approvalExpiryHours`, 24 by default,
+pass) or is refused at once (`refuse`). Approvals are answered with `docket task answer
+<escalation-id> --option approve_once|approve_task|deny` from any shell, `docket start`'s
+`POST /escalations/<id>` for CI and automation, the MCP `resolve` tool (a client like Claude Code
+or Codex through `docket start --mcp`), or Telegram (`docket setup notify enable telegram`, then
+`docket start --telegram`). Every grant, denial and expiry is audit-logged with the channel that
+answered (for example `channel="cli"`, `"http"`, `"mcp"`, `"telegram"` or `"timeout"`). The
+classifier behind this
 (`governance/security.py`'s `classify_command`) is **argument-aware**: it reads the whole command
 line, including every segment behind a `;`, `&&`, `||`, or pipe, so `git status` is allowed
 while `git push origin production` asks — `git`/`npm` stay on the curated allowlist for
 usability, but that no longer means their dangerous invocations are unexamined.
 
-Workspace isolation is a separate layer, **opt-in** (off by default): `docket setup sandbox on`
-runs everything the project runs (the agent's `bash`, verify commands, `run:` steps and stdio MCP
+Workspace isolation is a separate layer. **`docket init` turns it on where the machine has a
+backend** and nobody has chosen yet; with no backend it stays off and init says so. `docket setup
+sandbox on|off` records a choice, and `docket setup sandbox status` shows the state. When on, it runs
+everything the project runs (the agent's `bash`, verify commands, `run:` steps and stdio MCP
 servers) in one jail: Landlock plus seccomp on Linux (kernel 5.13 or newer, no package needed),
 Seatbelt on macOS, or Docker when chosen with `docket setup sandbox backend docker`. Turning it on
 is refused when no backend is usable. Once on, it **fails closed**: with no usable backend when a
@@ -84,7 +90,8 @@ decides a merge.
 
 There is no command or flag that turns the tool-call gate off, and no approval-routing posture
 flag. See [`specs/functional/security-gates.spec.md`](specs/functional/security-gates.spec.md)
-(Status: Implemented; the gate is always on, workspace isolation is opt-in).
+(the gate is always on; isolation is on where `docket init` found a backend or the operator
+turned it on).
 
 ## `docket start --mcp`: the control plane over MCP
 
@@ -106,8 +113,9 @@ external server's tools into ordinary registry entries so they are gated exactly
 namespaced `mcp__<server>__<tool>` so a remote server cannot shadow `bash`. A remote tool's
 name/description is screened through the `pre_input` policy hook before it is ever registered,
 since it is untrusted input arriving as tool metadata rather than task text. See
-[`specs/functional/mcp-client.spec.md`](specs/functional/mcp-client.spec.md) for the current
-status, including what is configured/gated versus what is wired into a live turn today.
+[`specs/functional/mcp-client.spec.md`](specs/functional/mcp-client.spec.md). These tools reach a
+live turn; a read-only role is offered them only from a server declared `--kind read`, and each
+stdio server is started again for every turn.
 
 ## Where you run docket matters: homelab vs. public VPS
 
@@ -117,8 +125,8 @@ status, including what is configured/gated versus what is wired into a live turn
 >
 > **Public VPS / shared / internet-exposed host — treat as dangerous.** An autonomous agent
 > with exec access on an exposed host is a serious liability. The tool-call gate is always on, but also
-> **turn workspace isolation on** (`docket setup sandbox on`; it is off by default and fails
-> closed once on), keep the jail's network `none`, use the `keyring` secret backend, and never
+> **make sure workspace isolation is on** (`docket setup sandbox status`; `docket setup sandbox on`
+> if it is not; it fails closed once on), keep the jail's network `none`, use the `keyring` secret backend, and never
 > run with broad ambient credentials. For runs nobody watches, record the `lights-out` profile,
 > which refuses to start without those. Instruction-level constraints alone are *not* sufficient
 > here — and remember that with isolation off, egress is open: `bash` can reach the network
@@ -137,8 +145,9 @@ API keys are stored via a pluggable backend (`DOCKET_SECRETS_BACKEND`):
 docket is honest about its limits. It does **not**:
 
 - **lock down network egress by default.** `fetch` is domain-allowlisted and refuses everything
-  by default until you opt a domain in (`FETCH_ALLOWED_DOMAINS`) — but with isolation off (the
-  default), `bash` can still reach the network through interpreters and package managers on the
+  by default until you opt a domain in (`FETCH_ALLOWED_DOMAINS`, or a pod's `fetchDomains`) — but
+  with isolation off (a machine with no backend, or after `docket setup sandbox off`), `bash` can
+  still reach the network through interpreters and package managers on the
   curated allowlist (`SAFE_BINS` in `governance/security.py`, e.g. `python3`, `pip`, `npm`, `git`).
   With isolation on, the jail's network is `none` unless opened (`docket setup sandbox network`,
   or a pod's `network` setting), so `bash`, verify commands, `run:` steps and stdio MCP servers
@@ -152,8 +161,9 @@ docket is honest about its limits. It does **not**:
   gated MCP tool call still runs whatever that server implements;
 - encrypt data at rest beyond the `0600`/keyring options above, or protect against an attacker
   who already has your user account or root;
-- guarantee budget caps are instantaneous — the cap is checked before each dispatch hop against a
-  token-based estimate, so a single in-flight hop can overshoot;
+- stop a token budget exactly at its cap — the budget counts measured tokens and is checked before
+  each hop and between a turn's model requests, so the request in flight when the cap is reached
+  can overshoot it;
 - enforce anything on a process started **outside** docket's own turn loop — gating covers
   every tool call docket itself dispatches, which is not the same as being a system-wide
   enforcement daemon.

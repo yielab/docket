@@ -51,13 +51,14 @@ unchanged and the first task becomes `approval_denied`. Enter `grant` at the sec
 resumes at the gated Implementer hop and its governed `write` tool changes only
 `starter-output.txt` to `docket starter approved` followed by one LF.
 
-The final output includes the exact target, task-list, trace, and audit paths. The starter runs the
-last three public inspection commands below itself and checks their output; the first, `task list`,
-it only prints for you to run:
+The final output includes the exact target, task-list, trace, and audit paths, and these inspection
+commands with the real ids filled in. The starter runs `task show <task-id>`, `task trace` and
+`log verify` itself and checks their output; the other two it only prints for you to run:
 
 ```text
 docket task list --pod docket-starter --json
 docket task show <task-id> --pod docket-starter --json
+docket task show <run-id> --pod docket-starter --json
 docket task trace <task-id> --export --pod docket-starter
 docket log verify
 ```

@@ -1,13 +1,12 @@
 # Configuring docket: the files it creates and how to use them
 
 This guide maps every file docket writes, on the machine and per project, to what it controls,
-how to change it, and what reads it while an agent is actually running. Its focus is the question
-the other guides leave open: **how do I customize my agents, the orchestration between them,
-what they are allowed to do, and what of it leaves this machine?**
+how to change it, and what reads it while an agent is running. It answers one question: **how do
+I customize my agents, the orchestration between them, what they are allowed to do, and what of
+it leaves this machine?**
 
-Every statement here is checked against the specs and the code on the live turn path. When a
-file is written but nothing on the live path reads it, this guide says so. Several files look
-like settings and are not.
+When a file is written but nothing on a running turn reads it, this guide says so. Several files
+look like settings and are not.
 
 > Related: [Agent Teams](AGENT-TEAMS.md) explains the pod model, [Command Reference](commands.md)
 > lists every flag, and its [Environment Variables](commands.md#environment-variables) table lists
@@ -45,7 +44,8 @@ The result, with the moment each file appears. Files are `0600` and directories 
 noted.
 
 ```text
-~/.docket/                              DOCKET_HOME: two directories, config/ and state/ (a token file you keep at the top is left alone)
+~/.docket/                              DOCKET_HOME: config/ and state/, plus the service's token
+├── token                               start        the bearer token of the service `docket start` runs, reused by every restart (delete it to rotate)
 ├── config/                             what you author; the commands below write some of it for you
 │   ├── docket-providers.json           setup provider your kind: provider documents (built-ins ship in the wheel)
 │   ├── docket-models.json              init/setup model  role -> model policy
@@ -139,8 +139,7 @@ Nothing is cached, so an edit takes effect on the next turn with nothing to rest
 
 The system prompt is, in this order, stable first (two tasks of one member get the same bytes):
 
-1. **`SOUL.md`**. An oversized
-   `SOUL.md` is visibly middle-truncated rather than starving the sections below.
+1. **`SOUL.md`**, the member's identity, rendered from its role.
 2. **`INSTRUCTIONS.md`**, your own text. Docket never writes it, so `pod update` and `pod reset`
    leave it alone.
 3. **`AGENTS.md`**, the member's method, without its `## Session Startup` section.
@@ -153,32 +152,33 @@ The system prompt is, in this order, stable first (two tasks of one member get t
 7. **`MEMORY.md`**, verbatim, only when it holds more than its generated template.
 8. **The pod's accepted memory**, last, behind an untrusted frame.
 
-`HEARTBEAT.md` and `TOOLS.md` stay on disk but are not part of a pod task's prompt.
+The pod's memory (item 8) is `state/workspaces/pods/<pod>/memory.json`: facts a task's reply
+ended with, kept only when docket verified them. Review it with `docket pod memory list`.
 
-The prompt shares one budget, resolved per turn from the model actually being called: half the
-registered context window (minus the output reserve and a labelled tool-schema allowance),
-floored at `CONTEXT_TOKEN_BUDGET` (default 6000) × `CONTEXT_BYTES_PER_TOKEN` (default 4) ≈ 24 KB.
-A 16k local endpoint resolves below that floor, so it gets exactly the floor; a 200k hosted model
-fits every section in full. Setting `CONTEXT_TOKEN_BUDGET` explicitly overrides both. The
-`prompt_composed` trace event names the resolved `budgetTokens` and its `budgetSource`
-(`env`/`window`/`default`). An oversized `SOUL.md` is capped (middle-truncated with a visible
-marker) so it cannot crowd out the contract or `MEMORY.md`; a section that does not fit
-is truncated or omitted **with a one-line marker in the prompt naming it**, and every composition
-emits a `prompt_composed` trace event listing each section as full, truncated or omitted
-(`docket task trace`). Nothing is dropped silently. `docket setup --fix` warns when the static
-context passes the budget.
+The prompt has one budget, resolved per turn from the model being called: half the registered
+context window, minus the output reserve and an allowance for tool schemas, and never less than
+6,000 tokens. Sizes are estimated at `CONTEXT_BYTES_PER_TOKEN` (default 4) bytes per token, so the
+floor is about 24 KB. A 16k local endpoint gets the floor; a 200k hosted model fits every section
+in full. `CONTEXT_TOKEN_BUDGET`, when set, replaces the resolved budget.
+
+Nothing is dropped silently. `SOUL.md` is capped at half the budget, middle-truncated with a
+visible marker, so it cannot crowd out the sections after it. A section that does not fit is
+truncated or omitted with a one-line marker in the prompt naming it. Every composition writes a
+`prompt_composed` trace event (`docket task trace`) with the resolved `budgetTokens`, its
+`budgetSource` (`env`, `window` or `default`) and each section as full, truncated or omitted.
+`docket setup --fix` warns when the static context passes the budget.
 
 **Not sent to the model**, despite what the file names suggest:
 
-| File | What it is actually for |
+| File | What it is for |
 |---|---|
-| `WORKFLOW_AUTO.md` | The startup contract for an agent reading its workspace by hand. A live turn replaces it with the runtime contract above. Editing it changes nothing a docket turn sees. |
-| `state/workspaces/pods/<pod>/memory.json` | What the pod learned: entries a task's reply ended with, accepted only when docket verified them. Accepted entries reach every member's prompt last, behind an untrusted frame. |
-| `workflows/*.yaml` in a workspace | Nothing reads it. Pipelines are passed with `--pipeline` or bound with `docket pod set pipeline` (see §3.5). |
+| `WORKFLOW_AUTO.md` | The startup contract for an agent reading its workspace by hand. A docket turn uses the runtime contract above instead, so editing it changes nothing a turn sees. |
+| `HEARTBEAT.md` | The task ledger. Dispatch rewrites a docket-owned region of the Lead's copy at every claim, hop and finish. |
+| `TOOLS.md` | An Implementer's ports, scratch directory and verify gate, for a reader of the workspace. |
 
 ### Who decides what: the ownership map
 
-Six layers make up the orchestration, and each answers exactly one question. When you are unsure
+Seven layers make up the orchestration, and each answers exactly one question. When you are unsure
 where a change belongs, find the question first. **Scope** is which of the three provenance
 levels a resolved value can come from — `built-in` (shipped, unwritable), `global`
 (`~/.docket/config/`, every pod), or `pod` (this pod's own `config/pods/<pod>/` directory, nearest-wins above
@@ -189,17 +189,23 @@ global) — the same three `docket pod show <member> --json` labels per value.
 | What needs doing? | **Task** | pod | the Lead's `TASK_LIST.json` | `docket task add` |
 | Which team shape does a new pod get? | **Blueprint** | pod (creation-time only) | Lead meta `blueprint` | `docket init --blueprint` |
 | Who works a task, in what order, behind which quality gates, with how much rework? | **Pipeline** | global \| pod | the blueprint's built-in default; a YAML file for a custom route, run once or bound as the pod default | `docket pod validate`, `docket pod plan`, `docket run`, `docket pod set pipeline` |
-| How does each *kind* of agent behave, and which tools is it structurally denied? | **Role archetype** | built-in \| pod | built-ins + the operator's `config/roles/` + this pod's own `config/pods/<pod>/roles/` files | `docket pod roles [--pod <p>]`, `docket pod add <role>` |
-| What does *this* agent know about *this* project? | **Workspace instructions** | pod (per-agent) | `SOUL.md`, `TOOLS.md`, `MEMORY.md`; operator-owned `INSTRUCTIONS.md` (never regenerated); the codebase root's `AGENTS.md` by default, or the files `projectInstructions` names | edit `INSTRUCTIONS.md` directly; `docket pod set projectInstructions CONTRIBUTING.md` |
+| How does each *kind* of agent behave, and which tools is it structurally denied? | **Role archetype** | built-in \| global \| pod | built-ins + the operator's `config/roles/` + this pod's own `config/pods/<pod>/roles/` files | `docket pod roles [--pod <p>]`, `docket pod add <role>` |
+| What does *this* agent know about *this* project? | **Workspace instructions** | pod (per-agent) | `SOUL.md`, `AGENTS.md`, `MEMORY.md`; operator-owned `INSTRUCTIONS.md` (never regenerated); the codebase root's `AGENTS.md` by default, or the files `projectInstructions` names | edit `INSTRUCTIONS.md` directly; `docket pod set projectInstructions CONTRIBUTING.md` |
 | What is forbidden or human-gated, across everything? | **Policies + command classifier** | global \| pod | `~/.docket/config/policies/*.yaml|json` + this pod's own `config/pods/<pod>/policies/*.yaml|json` (+ fixed `SAFE_BINS`) | `docket pod policies [--pod <p>]` |
-| What budget, timeouts, approval posture, extra allowed commands, tool/MCP-server denials and verify gate bound this pod? | **Pod settings** | pod | the Lead's / member's `.docket-meta.json` | `docket pod show`, `pod set`, `pod unset` (`budgetTokens`, `budgetWindow`, `maxReworkCycles`, `turnTimeoutS`, `verifyTimeoutS`, `approvalMode`, `approvalExpiryHours`, `inputExpiryHours`, `requireVerify`, `maxConsultationsPerTask`, `consultMode`, `network`, `profile`, `readOnly`, `prepare`, `protects`, `fetchDomains`, `allowCommands`, `pipeline`, `schedule`, `projectInstructions`, `mcpServers`, `deniedTools`); `pod set verify "<cmd>" --member <id>` |
+| What budget, timeouts, approval posture, extra allowed commands, tool/MCP-server denials and verify gate bound this pod? | **Pod settings** | pod | the Lead's `.docket-meta.json` (`verify` on its member's; `schedule` in `state/docket-schedules.json`) | `docket pod show`, `pod set`, `pod unset` (`budgetTokens`, `budgetWindow`, `maxReworkCycles`, `turnTimeoutS`, `verifyTimeoutS`, `approvalMode`, `approvalExpiryHours`, `inputExpiryHours`, `requireVerify`, `maxConsultationsPerTask`, `consultMode`, `network`, `profile`, `readOnly`, `prepare`, `protects`, `fetchDomains`, `allowCommands`, `pipeline`, `schedule`, `projectInstructions`, `mcpServers`, `deniedTools`); `pod set verify "<cmd>" --member <id>` |
 
 Authored files resolve through four scopes, nearest first, and the first one that holds a name wins:
 the repository's `.docket/` (prompts and skills only, read from the task's base commit, never from
 the worktree), the pod's own overlay, the operator's `config/`, then what ships. Roles, pipelines
 and MCP servers enter from a repository only through `docket pod update`.
 
-**A pod's own overlay lives at `~/.docket/config/pods/<pod>/`** (`Home.pod_config_dir(project)`) — `roles/` (each role's authored `<name>.yaml` and its `.md`), `prompts/<layer>/` (prompt files), `plugins/`, `pipelines/`, `skills/`, `routines/` and `mcp-servers.json` (resolved the same way), `applied.lock` (what the last `docket pod update <dir>` applied: one item per file with its sha256; the Lead's `configDigest` records the hash of the lock file) and `policies/*.yaml|json` (same shape as the global policy store), `services/*.yaml` (this pod's own `kind: service` documents, resolved before the operator's `services.json`) and `records/*.yaml` (its `kind: records` sets; the rows are in `records.sqlite`, not here), each resolving *above* the built-in or global layer for that pod alone, never shared with any other pod. `docket setup` flags a malformed role file or policy, naming the pod.
+**A pod's own overlay lives at `~/.docket/config/pods/<pod>/`.** It holds the same kinds as the
+operator's `config/`, for that pod alone: `roles/` (each role's `<name>.yaml` and its `.md`),
+`prompts/<layer>/`, `policies/`, `plugins/`, `pipelines/`, `skills/`, `routines/`, `services/`
+(resolved before the operator's `services.json`), `records/` (the set declarations; the rows are
+in `records.sqlite`) and `mcp-servers.json`. `applied.lock` records what the last `docket pod
+update <dir>` applied, one item per file with its sha256. `docket pod update` writes the overlay;
+`docket setup` names a malformed role or policy file in it, with the pod.
 
 Two boundaries worth stating because they are easy to get backwards:
 
@@ -217,18 +223,22 @@ Two boundaries worth stating because they are easy to get backwards:
 **The task itself** arrives as the turn's user message, built by dispatch. A non-Lead hop gets two
 sections, `## Task` and `## Hop`; the Lead gets its instruction, the task description and the
 working-directory line. The [Agent Teams](AGENT-TEAMS.md#what-a-hop-is-sent-and-what-it-returns)
-guide lists what each section holds. The instruction is, in order of precedence: the pipeline
-step's own `instructions` (which may interpolate declared `${variables}`, fed by `docket run --var
-key=value` or the webhook body), the built-in role's shipped hop prompt, or a custom role's
-`hopInstruction` (declared, or generated from its `gateContract` so a verdict role always knows its
-marker). Workspace files are not re-read into it, and no message carries an absolute path.
+guide lists what each section holds. The instruction is, in order of precedence:
 
-**Private means read-only for the agent.** The generated `WORKFLOW_AUTO.md` tells an agent that
-reads the workspace by hand to write its plan into `HEARTBEAT.md`. In a docket turn it cannot. Its tools are confined to the codebase (or worktree, or workdir), and
-the runtime contract forbids touching private files. Durability comes from docket instead: session
-history in `sessions/`, and a docket-owned region in the **Lead's** `HEARTBEAT.md` that dispatch
-rewrites at every claim, hop and finish. That prose exists for an agent operating the workspace
-outside a docket turn. **You** are the one who edits these files.
+1. the pipeline step's own `instructions`, which may interpolate declared `${variables}` fed by
+   `docket run --var key=value`, `docket task add --var` or the webhook body;
+2. for the Implementer and Reviewer, the nearest `hop/<role>` prompt document: the repository's
+   `.docket/prompts/` at the task's base commit, the pod overlay, `config/prompts/`, then the
+   shipped one (§4 has the file format);
+3. otherwise the role's `hopInstruction`, declared or generated from its gate, so a verdict role
+   always knows its markers.
+
+Workspace files are not re-read into it, and no message carries an absolute path.
+
+**Private means read-only for the agent.** In a docket turn the agent's tools are confined to the
+codebase (or its worktree, or the pod's workdir), and the runtime contract forbids touching its
+private files. Durability comes from docket instead: session history in `sessions/`, and the
+docket-owned region of the Lead's `HEARTBEAT.md`. **You** are the one who edits these files.
 
 ---
 
@@ -247,12 +257,12 @@ never a fork. Find what you want to change, then read its section:
 | Reusable instructions an agent pulls on demand | Skills | `skills/<name>/SKILL.md` in `.docket/`, a recipe or `~/.docket/config/skills/`; the prompt lists them, the `skill` tool reads one through the chokepoint, deniable per role ([3.13](#313-skills-instructions-an-agent-pulls-on-demand)) |
 | What is forbidden or needs a human, everywhere | Policies | a `kind: policy` YAML (`when`/`then`), live on the next call; `docket pod check`/`validate`; hashed predicate plugins for the rare complex rule ([3.6](#36-govern-what-agents-may-do)) |
 | What one pod may run unattended | Pod settings | `docket pod set allowCommands uv,tox` · `approvalMode refuse` · `budgetTokens` · timeouts · `schedule` ([3.3](#33-configure-a-pod-verify-gate-budget-rework-timeouts), [3.8](#38-run-unattended)) |
-| Which model each role uses | Model policy | `docket setup model set <role> <provider/model>`; a role file or a pipeline step's `model:` overrides it for one role or one hop ([3.1](#31-choose-which-model-each-agent-runs-on)) |
+| Which model each role uses | Model policy | `docket setup model set <role> <provider/model>`; a role file's `model:` picks its class (`cheap` or `strong`), and a pipeline step's `model:` overrides it for one hop ([3.1](#31-choose-which-model-each-agent-runs-on)) |
 | What a provider is: URL, dialect, model limits, credential by name | Provider catalog | `docket setup provider add <name> [url]`; `docket setup provider export <name>` prints the `kind: provider` document, and the key is stored by name with `--credential` ([3.1](#31-choose-which-model-each-agent-runs-on)) |
 
 One rule keeps the map honest: a guarantee is a docket-managed registry evaluated by code and
-audited when it fires; a file the agent merely reads is advice. Every setting has one writer, is
-validated when written, and is refused loudly when broken.
+audited when it fires; a file the agent merely reads is advice. A setting is validated when
+written and refused loudly when broken.
 
 ### 3.1 Choose which model each agent runs on
 
@@ -263,7 +273,7 @@ Three layers, from broad to narrow:
 | Register an endpoint | `docket setup provider add <file.yaml>` (a `kind: provider` document), or the shortcut `docket setup provider add <name> <base-url> [--model ID] [--ctx N] [--max-tokens N] [--credential KEY] [--no-preset]`. It stores the credential, probes `/models` (an unreachable endpoint registers nothing) and applies the provider's preset to every role unless `--no-preset` | `config/docket-providers.json` → `providers` |
 | List every provider | `docket setup provider list` | — (read-only) |
 | Show one provider's resolved entry and scope | `docket setup provider show <name> [--json]` | — (read-only) |
-| Remove a global override | `docket setup provider remove <name>` | `config/docket-providers.json` → `providers` |
+| Remove a provider's global document and its stored credential | `docket setup provider remove <name>` | `config/docket-providers.json` → `providers`, `state/secrets.json` |
 | Print or write a provider as a document | `docket setup provider export <name> [<file>]` | the given file, or stdout |
 | Point every role at one provider | `docket setup model preset <anthropic\|openai\|google\|openrouter\|openrouter-free\|ai-gateway\|local>` | `config/docket-models.json` |
 | Change one role's model | `docket setup model set <role> <provider/model>` (or `set default …`) | `config/docket-models.json` → `roles` |
@@ -271,7 +281,9 @@ Three layers, from broad to narrow:
 
 The model an agent actually calls is the `model` in its own `.docket-meta.json`. Every policy
 change (`setup model set`, `preset`, `reset`) re-resolves that field on every agent at once; there
-is no per-agent pin. A role file's or a pipeline step's `model:` overrides it for one role or one hop.
+is no per-agent pin. A role file's `model:` names only a class (`cheap` or `strong`), resolved
+through the policy; a model id there is refused. A pipeline step's `model:` (a class or a
+`<provider/id>`) overrides the model for that one hop.
 
 `--ctx` and `--max-tokens` are optional: a value you give is the model's declared limit, and
 one you leave out is what the provider's `/models` publishes (recorded at `provider add` and once
@@ -303,7 +315,7 @@ Edit the agent's workspace files directly, under `~/.docket/state/workspaces/pro
 |---|---|---|
 | Role instructions, scope, tone, house rules | `SOUL.md` | Sent first, middle-truncated past half the budget. The highest-leverage generated file. |
 | Your own instructions, which survive every regeneration | `INSTRUCTIONS.md` (create it) | Sent right after `SOUL.md`. Docket never writes it. |
-| Durable facts about the product | `MEMORY.md` | Sent only when it holds text beyond its generated header; docket never writes it. |
+| Durable facts about the product | `MEMORY.md` | Sent only when it holds text beyond its generated header; docket writes only that header. |
 | Red lines shared by a role | `AGENTS.md` | Everything except `## Session Startup` is sent. |
 | Ports, scratch directory and verify gate of an Implementer | `TOOLS.md` | Generated, and not part of a pod task's prompt (§2). |
 | What the repository tells every coding agent | `AGENTS.md` at the codebase root | Read by default when `projectInstructions` is unset, screened as untrusted (§3.12). |
@@ -322,7 +334,9 @@ Edit the agent's workspace files directly, under `~/.docket/state/workspaces/pro
   file is not sent to the model.
 
 To change the instructions of a role, define a custom role (§3.4); existing members pick it up when
-`docket pod update` re-renders them.
+`docket pod update` re-renders them. An edit takes effect on the next turn; to confirm it was
+sent, `docket task trace <task>` shows each section of the `prompt_composed` event as full,
+truncated or omitted.
 
 ### 3.3 Configure a pod: verify gate, budget, rework, timeouts
 
@@ -343,8 +357,8 @@ member it gates.
 #### Budgets
 
 Three questions have three owners. Each resolved limit says where it came from (`source`: `task`,
-`step`, `pod` or `default`), and a stop names the key that raises it; the hop's `budget` carries the
-same key as a field, `raise`, so a plan of record never parses the message.
+`step`, `pod` or `default`), and a stop names the key that raises it; the hop's `budget` record
+carries the same key in its `raise` field.
 
 | Question | Owner | Declared by | Raised by |
 |---|---|---|---|
@@ -353,13 +367,20 @@ same key as a field, `raise`, so a plan of record never parses the message.
 | Guards: has a loop run away | the machine | nobody: no step, role or task declares them | `AGENT_LOOP_MAX_ITERATIONS`, 200 rounds; `AGENT_LOOP_MAX_TOOL_CALLS`, 400 calls |
 
 Rounds and tool calls are guards, not budgets: far above any measured hop, so tokens and time stop
-a costly hop first. A pipeline step or a role that still carries `maxIterations` or `maxToolCalls`
+a costly hop first. A pipeline step or a role that carries `maxIterations` or `maxToolCalls`
 is refused, naming the key. A long step says so with its `timeout`:
 
 ```yaml
-# .docket/teams/<pod>/pod.yaml
+# .docket/pod.yaml
+kind: pod
+name: myapp
 settings: {turnTimeoutS: 600}
-# .docket/teams/<pod>/pipelines/<pipeline>.yaml
+```
+
+```yaml
+# .docket/pipelines/long-build.yaml
+kind: pipeline
+name: long-build
 steps:
   - build: implementer
     timeout: 1200
@@ -393,21 +414,24 @@ resolves to, the tools it is denied, its gate contract and its context budget. T
 dump one as a starting point with `docket pod roles reviewer`.
 
 ```yaml
-# security-reviewer.yaml — the one authored form; `docket pod roles reviewer` dumps the persisted
-# wire object this normalizes to (role-archetypes.spec.md, "Wire format"). A file that carries
-# a persisted key (`modelClass`, `deniedTools`, `gateContract`, `soulTemplate`, `agentsTemplate`)
-# is refused, naming the key to write instead.
+# security-reviewer.yaml
 kind: role
 name: security-reviewer
 description: read-only security pass over the implementer's change
 model: strong                        # cheap | strong -> resolved through docket-models.json
 cannot: [write, edit, bash]          # tools the role never holds (`tools: [...]` is the allow-list form)
-verdict: [APPROVE, REQUEST-CHANGES]  # or verify: true | approval: <message> | nothing
+verdict: [APPROVE, REQUEST-CHANGES]  # or verify: true | approval: true | nothing
 instructions: security-reviewer.md   # default: <name>.md next to this file
 ```
 
+This short form is the only one a role file is written in: a file that carries a key of the
+stored form (`modelClass`, `deniedTools`, `gateContract`, `soulTemplate`, `agentsTemplate`) is
+refused, naming the key to write instead. `cannot` also takes `send` (tools that act outside the
+machine) and `record` (tools that change the pod's record rows). The instructions file,
+`security-reviewer.md`, holds the `SOUL.md` template, then the `AGENTS.md` template after a
+`## AGENTS` line:
+
 ```markdown
-# security-reviewer.md
 # SOUL.md — ${project} · ${role}
 
 You are the **${role}** of the **${project}** pod (agent id `${memberId}`).
@@ -433,20 +457,20 @@ docket pod add security-reviewer          # provisions myapp-security-reviewer
 
 Template variables: `project`, `role`, `memberId`, `sessionKey`, `objective`, `codebase`,
 `codebaseOrConfigured`, `codebaseOrIt`, `stack`, `workDir`, `requiredStartupFile`. An unknown
-`${var}` fails `validate`.
-
+`${var}` fails `validate`. Check the result with `docket pod roles security-reviewer`, which shows
+the role as the registry resolved it.
 
 What is read **when**:
 
-- The instructions file (the persisted `soulTemplate`/`agentsTemplate`) is rendered when a member is
-  provisioned, and again by `docket pod update` (no argument) when the member's files no longer match it.
+- The instructions file is rendered into `SOUL.md` and `AGENTS.md` when a member is provisioned,
+  and again by `docket pod update` (no argument) when the member's files no longer match it.
   The role's `model` class resolves through the model policy (§3.1) on every change to it.
-- `cannot`, `tokenBudget` and the gate (`verdict`/`verify`/`approval`) are read **live** on every
-  hop, from the merged registry.
-- A custom role gets **no built-in per-hop instruction line**, so everything it must do belongs in
-  its instructions file.
-- The `build` blueprint's default pipeline runs only `lead → implementer → reviewer`. A custom role joins a
-  dispatch **only through a pipeline file** (§3.5).
+- `cannot`, `tools`, `tokenBudget` (the room for the handoff carried from earlier hops) and the
+  gate (`verdict`/`verify`/`approval`) are read **live** on every hop, from the merged registry.
+- A custom role's per-hop instruction is its `hopInstruction`, or, when it declares none, one
+  generated from its gate. Everything else it must do belongs in its instructions file.
+- The `build` blueprint's default pipeline runs only `lead → implementer → reviewer`. A custom role
+  joins a dispatch **only through a pipeline file** (§3.5).
 
 ### 3.5 Change the orchestration: pipelines and blueprints
 
@@ -477,7 +501,9 @@ steps:
 ```bash
 docket pod validate pipeline.yaml              # structure only, no pod needed
 docket pod plan --pipeline pipeline.yaml       # resolves against the real roster, runs nothing
-docket run --pipeline pipeline.yaml            # executes; same budget/gates/traces/runs as dispatch
+docket run --pipeline pipeline.yaml            # executes once; same budget/gates/traces/runs as dispatch
+docket pod set pipeline pipeline.yaml          # binds it as the pod's default for every trigger
+docket pod plan                                # Source: names the route that would run
 ```
 
 Short form (unknown keys are rejected at every level; `pipeline-format.spec.md`, "Short form",
@@ -497,7 +523,8 @@ cannot be one of the sugar keys' names):
   rework — to an earlier or later step, `fail`, or `stop`; a backward or self target requires
   `max`. **`when:`** (`changed`, `var`+`is`, `memberPresent`) skips a step; a **command step**
   (`- lint: {run: "ruff check ."}`) runs no agent turn at all, its exit code and last stdout
-  line becoming its outcome.
+  line becoming its outcome. A **wait step** (`- hold: {wait: "72h"}`, optionally with
+  `until: {run: <command>, every: <duration>}`) pauses the task until a time or a probe passes.
 
 **An outside verifier: the external gate.** A step's gate can be any command you name; docket
 runs it after the hop, in the task's worktree and the pod's sandbox, and reads only its exit
@@ -525,11 +552,10 @@ answer reaches the retry. Route `pass` too, or a pass walks straight into the qu
 
 A backward route out of any gate that did not pass, `until: verify` included, gives the
 retried hop the gate's output the same way. The gate's label, exit code and `reasonsInvalid`
-appear in the task's evidence (`docket task show --json`, `v: "1.1.0"`).
+appear in the task's evidence (`docket task show --json`).
 
-One rule to plan around: a **bound** pipeline (`docket pod set pipeline`) is treated like a
-caller-supplied `--pipeline` — the pod's `maxReworkCycles` setting never patches it, so the file's own
-rework edges are what run. Only the blueprint/built-in default is patched by that setting.
+A pipeline file bounds its own rework with `on: ... max:`; the pod's `maxReworkCycles` applies only
+to the blueprint's default (§3.3).
 
 ### 3.6 Govern what agents may do
 
@@ -581,26 +607,17 @@ statically, or a redirect outside the pod's roots, which still ask.
   metacharacters, opaque names (`eval`, `source`, …) and high-risk-class bins (`git`, `npm`) are
   rejected at write time; a redirected call still asks unless every target is inside the workspace. Policies remain stricter-only: an `allow`
   policy cannot loosen the classifier.
-- **In an unattended run,** an ask does not block at all by default: `docket start`'s
-  sweep and a non-interactive `docket run` both resolve an unset `approvalMode` to
-  `park` (§3.15) — the first ask records the call and parks the task `waiting_approval`
-  immediately, ending the turn rather than eating a 120-second wait. An explicit `approvalMode:
-  wait` (or an interactive foreground TTY, which defaults to `wait`) blocks instead: each ask blocks the turn for `TOOL_APPROVAL_TIMEOUT` (120 s) and is then denied, and
-  after three denials in a row (`AGENT_LOOP_MAX_CONSECUTIVE_TOOL_DENIALS`) the hop fails. For a
-  pod that should never wait *or* park — a CI job with no one to grant it later — set
-  `docket pod set approvalMode refuse`: a gated call then fails the hop immediately
-  with `approval_unavailable`, naming the tool and policy.
-- **A command that asks stops the hop under `wait`.** `uv run pytest` asks, because `uv` is not on
-  the list, while `pytest` and `python3 -m pytest` do not. Under `park` the first ask parks the task
-  rather than accumulating three denials.
+- **What an ask does depends on `approvalMode`** (§3.15): `park` records the call and parks the
+  task `waiting_approval`; `wait` blocks the turn for `TOOL_APPROVAL_TIMEOUT` (120 s), then denies,
+  and three denials in a row (`AGENT_LOOP_MAX_CONSECUTIVE_TOOL_DENIALS`) fail the hop; `refuse`
+  fails the hop at once with `approval_unavailable`. For example, `uv run pytest` asks, because
+  `uv` is not on the list, while `pytest` and `python3 -m pytest` do not.
 
 Three ways to keep a command from asking:
 
-- **Allowlist the bins for that pod.** `docket pod set allowCommands uv,tox`
-  (see above) is the direct fix for exactly this failure.
-
+- **Allowlist the bins for that pod.** `docket pod set allowCommands uv,tox` (see above).
 - **Run checks through the verify gate.** Put them in the mechanical gate (`pod set verify`, or a
-  pipeline `mechanical` gate). That command runs outside the tool classifier; only high-risk
+  pipeline `verify:` step). That command runs outside the tool classifier; only high-risk
   commands are refused there.
 - **Use allowlisted forms.** Say in `INSTRUCTIONS.md` to run `python3 -m pytest` or `pytest`
   rather than `uv run pytest`. `bash` already starts in the agent's first project root (the
@@ -609,11 +626,11 @@ Three ways to keep a command from asking:
 
 **Policies** (`~/.docket/config/policies/*.yaml|yml|json`, relocatable with `POLICIES_DIR`). Every file
 in the directory is loaded, and all of them are re-read on every call, so a new file is live
-immediately. Write the short form (the shipped templates under `policies/` are examples); it is the
-only form a policy file is written in. `governance.policy.normalize_policy` turns it into the
-shape the evaluator reads, and a file carrying one of that shape's keys (`id`, `applies_to`,
-`hook`, `action`, `match`) is refused, naming the key to write instead; an installed file like that
-blocks every call until it is fixed (fail closed). See `security-gates.spec.md`, "Policy format v1":
+immediately. The short form below is the only form a policy file is written in (the shipped
+`block-destructive.yaml` is a full example). A file carrying a key of the stored form (`id`,
+`applies_to`, `hook`, `action`, `match`) is refused, naming the key to write instead, and an
+installed file like that blocks every call until it is fixed (fail closed). The format is
+`security-gates.spec.md`, "Policy format v1":
 
 ```yaml
 kind: policy
@@ -628,7 +645,7 @@ message: curl needs approval
 |---|---|
 | `appliesTo` | Role names as dispatch sees them (`implementer`, `reviewer`, … or a custom role), or `"*"`. |
 | `on` | `input` (a task entering the queue; always evaluated as role `lead`), `toolCall` (tool name and arguments, the default), `output` (a hop's output). |
-| `when` | `tool`, `notTool` (a name or a list: holds unless the call is one of these tools), `path` (glob over a path/file argument), `matches` (regex over the rendered call, case-insensitive; for text with no structure, such as SQL; the shipped `ask` templates give it `notTool: [write, edit]`, since a file the agent writes moves no money and drops no table until something runs it), `branch` (glob over the worktree branch), `command` (a shell command read by invocation, below), `anyOf` (OR over a list of the above); sibling keys AND. |
+| `when` | `tool`, `notTool` (a name or a list: holds unless the call is one of these tools), `path` (glob over a path/file argument), `matches` (regex over the rendered call, case-insensitive; for text with no structure, such as SQL; the shipped `block-destructive` policy gives it `notTool: [write, edit]`, since a file the agent writes moves no money and drops no table until something runs it), `branch` (glob over the worktree branch), `command` (a shell command read by invocation, below), `anyOf` (OR over a list of the above); sibling keys AND. |
 | `then` | `allow`, `warn` (record only), `redact`, `ask` (require approval), `block` (deny). There is no `deny` action; use `block`. |
 | `limit` | In place of `when`: a send quota, `{kind: send, count: <n>, per: hour\|day}`, with `tool: <name>` or `service: <name>` in place of `kind` to cap one tool or one declared service. It applies to each pod under the policy's `appliesTo` and counts executions in the trailing hour or day (`quota.json`); a call over the count is blocked before it asks, and `docket status` shows `send 2/2 today`. |
 
@@ -669,29 +686,24 @@ for a check no built-in predicate expresses, `~/.docket/config/plugins/` (operat
 hold a small Python file registering a named predicate, referenced as `when: {plugin: <name>,
 with: {...}}` — `then:` still decides the action. Every predicate plugin is loaded only from
 operator/pod scope (never the agent's own workspace), audited by name and file hash, and a
-plugin that raises, times out, or returns a non-`bool` fails **closed** (`deny`), never open.
+plugin that raises, times out, or returns a non-`bool` fails **closed** (`block`), never open.
 `docket pod policies --plugins` shows each one's name, scope, file and hash. See
 [ADR 0010](adr/0010-config-format-v1-and-extension-points.md) §4 for the trust boundary this is
 built around.
 
-**Approvals.** A `require_approval` hit, or a high-risk command such as `git push origin main`,
-creates `approvals/<id>.json`.
-
-- **Answering.** Answer it with `docket task answer <escalation-id> --option
-  approve_once|approve_task|deny` (the id `docket inbox` prints), `POST /escalations/<id>` under
-  `docket start`, the MCP `resolve` tool, or Telegram `/answer <escalation-id> <option>`; a task id
-  works in place of the escalation id on the CLI. Every channel is audited.
-- **Expiry.** Unanswered requests are denied: after `TOOL_APPROVAL_TIMEOUT` (120 s) when a live
-  tool call is waiting, after `APPROVAL_TIMEOUT` (900 s) at a pipeline approval gate.
-- **Non-interactive runs.** A pod set to `approvalMode refuse` never waits. It returns `approval_unavailable` instead.
+**Approvals.** An `ask` hit, or a high-risk command such as `git push origin main`, creates
+`approvals/<id>.json` and an escalation `docket inbox` lists. Answer it with `docket task answer
+<escalation-id> --option approve_once|approve_task|deny` or any other surface in §3.15. An
+unanswered request is denied: after `TOOL_APPROVAL_TIMEOUT` (120 s) when a live tool call waits
+in the turn, after `APPROVAL_TIMEOUT` (900 s) at a pipeline `approval:` step, and after the pod's
+`approvalExpiryHours` (default 24) once parked.
 
 **Network.** `fetch` refuses every host until you allow it, except for one shape of team. A pod that
 works in a folder (`workspaceKind: workdir`), under an enforced jail (isolation recorded on and a usable
 backend), with no host declared (the machine's list and the pod's `fetchDomains` both empty), reaches any
-public host with no grant; `docket pod show` prints the answer as `Web:`. `docket init` records isolation on
-where it finds a backend, and `docket setup sandbox on` records it otherwise. A repository pod, a pod whose jail does not run and a
-pod that declares hosts reach the declared hosts only, and a private address stays refused whatever the
-list says. To allow hosts:
+public host with no grant; `docket pod show` prints the answer as `Web:`. A repository pod, a pod
+whose jail does not run and a pod that declares hosts reach the declared hosts only, and a private
+address stays refused whatever the list says. To allow hosts:
 `FETCH_ALLOWED_DOMAINS=docs.python.org,api.github.com` for every pod, or `docket pod set fetchDomains
 docs.python.org,*.wikipedia.org` for one (`*.host` covers subdomains, never the apex; `*` for any public host
 name only with `--widen`). That makes `fetch` the *inspectable*
@@ -715,21 +727,23 @@ larger one is refused whole, never truncated). With Docker the image has no dock
 it is the one place an extractor is external: the image (`DOCKET_SANDBOX_IMAGE`) must carry
 `pdftotext` (poppler), and one without it is refused naming the image.
 
-**Isolation.** `docket init` records it on where the machine has a backend and no choice was
-recorded yet; with no backend, or with no recorded choice, tools run on the host. `docket setup
-sandbox on` jails `bash`, stdio MCP servers, verify commands and `run:` steps with Landlock (Linux)
-or seatbelt (macOS), or Docker when chosen with `docket setup sandbox backend docker`, and refuses
-to record on when no backend is usable; `docket setup sandbox off` records an explicit off; once on, a turn is refused rather than run unjailed if the backend
-disappears. The Docker image is `DOCKET_SANDBOX_IMAGE`. The choice is `isolationMode` in
-`fleet.json`; `sandboxBackend`, `networkMode` (`docket setup sandbox network`) and `readOnly` (`docket setup sandbox
-read add|remove`, toolchain paths every jail may read, never write; a pod's `readOnly` setting only
-narrows them) are the other `security` keys the live path enforces. Requirements and coverage:
+**Isolation.** With isolation on, `bash`, stdio MCP servers, verify commands and `run:` steps run
+in one jail: Landlock on Linux, Seatbelt on macOS, or Docker when chosen with `docket setup sandbox
+backend docker` (image `DOCKET_SANDBOX_IMAGE`). `docket init` turns it on where the machine has a
+backend and no choice was recorded yet; with no backend, or no recorded choice, tools run on the
+host. `docket setup sandbox on` records it on (and refuses when no backend is usable), `docket setup
+sandbox off` records an explicit off, and `docket setup sandbox` shows the state. Once on, a turn is
+refused rather than run unjailed if the backend disappears. The choices are the `security` keys of
+`fleet.json`: `isolationMode`, `sandboxBackend`, `networkMode` (`docket setup sandbox network`) and
+`readOnly` (`docket setup sandbox read add|remove`: toolchain paths every jail may read, never
+write; a pod's `readOnly` setting only narrows them). Requirements and coverage:
 [SECURITY-SIMPLE.md](SECURITY-SIMPLE.md#workspace-isolation-on-where-the-machine-can-jail-the-sandbox-for-the-agents-shell).
 
 ### 3.7 Give agents external tools (MCP)
 
 ```bash
-docket setup mcp add github --env GITHUB_TOKEN=... --timeout 20 -- npx -y @modelcontextprotocol/server-github
+docket setup secret set github                 # the token, from a hidden prompt
+docket setup mcp add github --secret GITHUB_TOKEN=github --timeout 20 -- npx -y @modelcontextprotocol/server-github
 docket setup mcp list
 ```
 
@@ -747,41 +761,48 @@ The command writes `config/docket-mcp-servers.json`. Its tools appear in a turn 
   github,fs` limits that pod to those servers (`unset` restores every configured one); a name
   absent from the catalog refuses dispatch loudly. `docket pod set deniedTools fetch`
   removes a tool from every role of that pod.
-- **Spawn cost.** Each turn spawns each selected server once to list its tools, about 0.6 s
-  measured, and every tool call spawns it again unless the server was added with `--lifetime hop`,
-  which keeps one session for the hop's calls.
+- **Spawn cost.** Each turn spawns each selected server once to list its tools, and every tool
+  call spawns it again unless the server was added with `--lifetime hop`, which keeps one session
+  for the hop's calls (what a stateful server such as a browser needs).
 - **Credentials.** `--env` values are stored in plaintext and masked only in `list`. Use
   `--secret VAR=NAME` for a credential: the file keeps the reference `secret:NAME` and each turn
   takes the value from the secret store.
 
 ### 3.8 Run unattended
 
-- **Continuous sweep.** `docket start` drains every pod's queue; there is no flag to turn that off. Add `--telegram` for
-  the approval channel. A gated tool call an unattended hop hits doesn't block the sweep: it
-  resolves to `approvalMode: park` by default (an explicit stored value always wins) and moves on
-  — see §3.15 for parking, the derived inbox, and how a human answers.
+- **The service.** `docket start` writes a systemd user unit (a LaunchAgent on macOS), starts it,
+  waits until it answers `/health` and returns; the service manager keeps it running after the
+  terminal closes, a crash or a login. `docket stop` stops it and removes the unit. The options you
+  give (`--port`, `--bind`, `--interval`, `--telegram`, `--token-file`) are saved in
+  `state/service-options.json` and reused by a bare `docket start`; `docket setup` shows them.
+  `docket start --foreground` runs the service in the terminal instead, for a supervisor of your
+  own, and saves nothing.
+- **Continuous sweep.** The service drains every pod's queue, fires due schedules and routines,
+  and serves the HTTP API. Add `--telegram` for the approval channel. A gated tool call an
+  unattended hop hits doesn't block the sweep: it resolves to `approvalMode: park` by default (an
+  explicit stored value always wins) — see §3.15 for parking, the inbox, and how a human answers.
 - **Schedules.** `docket pod set schedule "<spec>"` validates and writes one
-  (`unset schedule` removes it); an invalid spec is refused at `set`, and the `docket start` sweep logs a
-  line for any hand-edited spec it has to skip. Schedules fire
-  only while `docket start` runs:
+  (`unset schedule` removes it); an invalid spec is refused at `set`. Schedules fire only while
+  the service runs:
 
   ```json
   {"schedules": {"myapp": "@every 30m", "otherapp": "09:00", "third": "*/15 9-17 * * 1-5"}}
   ```
 
   - **Formats.** `@every Ns|m|h`, a daily `HH:MM` in **UTC**, or a numeric 5-field cron in UTC.
-  - **Skips are named.** An entry docket cannot parse never fires; the `docket start` sweep logs a line
-    for it and `docket setup` reports it.
-  - **Don't add other keys.** `docket start` rewrites the file with `lastRun` and drops any other
+  - **Skips are named.** A hand-edited entry docket cannot parse never fires; the sweep logs a
+    line for it and `docket setup` reports it.
+  - **Don't add other keys.** The sweep rewrites the file with `lastRun` and drops any other
     top-level key.
 - **Routines.** A pod can create its own tasks on a schedule: a `kind: routine` document in the
   pod's overlay (`config/pods/<pod>/routines/`, which a recipe's `routines/` fills) or the operator's
-  `config/routines/` is fired by the `docket start` sweep, one task per due slot, evaluated
+  `config/routines/` is fired by the service's sweep, one task per due slot, evaluated
   in the routine's own `tz` (default UTC). `docket pod routine list` shows each one's next and last
   slot; the last fired slot is kept in `state/docket-routines.json`. This is separate from
   `pod set schedule`, which only dispatches the queue that exists.
-- **Webhooks.** Use `POST /dispatch/<project>` with the `docket start` bearer token. Set
-  `DOCKET_SERVE_TOKEN` to make that token stable.
+- **Webhooks.** Use `POST /dispatch/<pod>` with the service's bearer token. The managed service
+  keeps it in `~/.docket/token` (0600) and reuses it on every restart; `--token-file` names
+  another file, and `DOCKET_SERVE_TOKEN` pins a fixed value.
 - **A read-only token.** `DOCKET_SERVE_READ_TOKEN` is a second bearer token that may only read: `GET`
   and `HEAD` answer as for the serve token, and any `POST` answers `403` with `code: read_scope`.
   `docket start` refuses to start when it equals the serve token. It has no token file and is
@@ -803,14 +824,14 @@ The command writes `config/docket-mcp-servers.json`. Its tools appear in a turn 
   `docket status` and `docket setup` show the profile and what it still lacks. The default is
   `attended`, which changes nothing.
 - **What a pause does when nobody is there: the task's level.** `docket task add --autonomy
-  L3|L4|L5` (or `autonomy` on `POST /tasks`) sets it per task, and it only narrows: the pod's
+  L3|L4|L5` (or `autonomy` on `POST /tasks/<pod>`) sets it per task, and it only narrows: the pod's
   profile is the ceiling (`attended` up to `L3`, `lights-out` up to `L5`), a higher level is refused
   at enqueue, and a task with none takes the profile's default (`L3` attended, `L4` lights-out).
   `L3` is a person validating every pause; `L4` a person only for a tool call that asks, denied
   at its deadline; `L5` nobody waiting, so an `ask` is denied at once and the task fails with
   `failureKind: "needs_human"`. The table is the built-in `kind: autonomy` document
   (`templates/autonomy/default.yaml`); `consultMode` and `approvalMode`, where a pod sets them,
-  win over the row. The level never loosens a policy: `deny` is `deny` at every level.
+  win over the row. The level never loosens a policy: `block` is `block` at every level.
 
 ### 3.9 Turn-loop limits
 
@@ -827,13 +848,12 @@ The per-turn stop conditions are all environment variables:
 Each is a process-wide default. A task's `maxTokens` replaces the token budget and a step's `timeout`
 or the pod's `turnTimeoutS` replaces the clock (§3.3, "Budgets"); the other limits have no per-role
 or per-pod value. See the
-[Environment Variables](commands.md#environment-variables) table for defaults. For
-`docket start`, set them in the shell that runs `docket start --foreground`; the managed
-service's unit carries only `DOCKET_HOME`, so give it the others with `systemctl --user edit
-docket-serve` (a drop-in `docket stop` leaves alone) on Linux, or in the LaunchAgent's
-`EnvironmentVariables` on macOS.
-
----
+[Environment Variables](commands.md#environment-variables) table for defaults. For the
+service, set them in the shell that runs `docket start --foreground`. The managed service's unit
+carries no tuning variable (only `DOCKET_HOME`, when it is not the default); on Linux give it the
+others with `systemctl --user edit docket-serve`, a drop-in that `docket stop` leaves in place. On macOS every `docket start`
+rewrites the LaunchAgent, so an edit to it does not last; run `docket start --foreground` under
+a supervisor of your own instead.
 
 ### 3.10 Start from a recipe
 
@@ -845,7 +865,7 @@ same summary line (`roles 1 · policies 1 · members 1 · pipeline secure-build 
 that ship with docket fall into the kinds below (the table gives examples, not every recipe); the
 full page, generated from the recipes themselves, is [the recipe library](recipes.md).
 
-| Kind | Recipes | What `apply` plans on a lean pod |
+| Kind | Recipes | What `pod update` plans on a lean pod |
 |---|---|---|
 | Team | `secure-build`, `research-review`, `intake` | roles and members it needs, a pipeline, sometimes a policy |
 | Policy pack | `git-safety`, `no-egress`, `secrets-guard`, `outward` | policy items only: no roster change, no pipeline change |
@@ -865,18 +885,18 @@ docket pod update .docket --dry-run   # the repository's own directory, plan onl
 
 A name resolves in three places, nearest wins: a directory path as given, then your own
 `~/.docket/config/recipes/<name>/`, then the shipped library. Dropping a directory under
-`~/.docket/config/recipes/` makes it addressable from `init --recipe` and `apply` with no registration.
+`~/.docket/config/recipes/` makes it addressable from `init --recipe` and `pod update` with no registration.
 
-`apply` copies the directory's roles (each role file and its instructions file) and prompts (`prompts/<layer>/<name>.md`) into this pod's own overlay (`config/pods/<pod>/roles/`,
-`config/pods/<pod>/prompts/`), records every applied file in `applied.lock`,
-validates and binds its `pipeline.yaml` as the pod's default (§3.5), adds the `members` its
-`pod.yaml` names, copies its policy pack into this pod's own `config/pods/<pod>/policies/` (§3.6), its
-skills into `config/pods/<pod>/skills/` (§3.13) and each `pipelines/<name>.yaml` into
-`config/pods/<pod>/pipelines/`,
-where a task that names `pipeline: <name>` finds it — the same steps you would otherwise do by hand, scoped to
-this pod alone, validated as a whole before anything is written. `--dry-run` shows the plan;
-re-running is idempotent (an applied recipe plans every item `skip`). Every apply records the
-directory as the pod's `configSource` (§3.11), the all-`skip` one included.
+`pod update` validates the whole directory before writing anything, then, for this pod alone:
+
+- copies its roles, prompts, policies (§3.6), skills (§3.13) and `pipelines/<name>.yaml` into the
+  pod's overlay under `config/pods/<pod>/`, where a task that names `pipeline: <name>` finds it;
+- validates and binds its `pipeline.yaml` as the pod's default (§3.5);
+- adds the `members` its `pod.yaml` names and sets its `settings`;
+- records every applied file in `applied.lock` and the directory as the pod's `configSource`
+  (§3.11).
+
+`--dry-run` shows the plan; re-running is idempotent (an applied recipe plans every item `skip`).
 
 **Compose, then commit.** Recipes are seeds; the repository is where they combine. Apply the
 team you want, then the policy packs security asks for, then write the result back next to the
@@ -892,7 +912,7 @@ git add .docket && git commit -m "Add: the myapp agent team"
 ```
 
 Two pipelines applied in sequence replace each other (the plan says `replace`); policies and
-roles accumulate. `docket pod export <dir>` writes the reverse of `apply`: this pod's own
+roles accumulate. `docket pod export <dir>` writes the reverse of `pod update`: this pod's own
 scope, in the same directory shape and the short form, with a `# yaml-language-server:` header
 resolved against the `config-v1` JSON Schemas it copies into `<dir>/.schemas/` (the same schemas
 `scripts/gen_config_schemas.py` publishes under `docs/contracts/config-v1/`).
@@ -907,9 +927,9 @@ export` writes and every shipped recipe ships:
   pod.yaml            kind: pod       members (roles to add), settings, optional pipeline filename
   roles/<name>.yaml   kind: role      short form: model, cannot, verdict|verify|approval, instructions
   roles/<name>.md                     the role's instructions, plain Markdown
-  pipeline.yaml       kind: pipeline  short form: `- id: role` steps with verify/verdict/approval/on
+  pipeline.yaml       kind: pipeline  short form: `- <id>: <role>` steps with verify/verdict/approval/on
   pipelines/*.yaml    kind: pipeline  named pipelines a task selects with `pipeline: <name>`
-  policies/*.yaml     kind: policy    when/then; JSON still loads
+  policies/*.yaml     kind: policy    when/then; JSON also loads
   plugins/*.py                        hashed predicate plugins (rare)
   mcp-servers/*.yaml  kind: mcp-server  MCP servers for the pod
   services/*.yaml     kind: service   declared HTTP services
@@ -974,7 +994,7 @@ shape above. When it exists, `init --name <pod>`, `pod update`, `pod export`, `p
 `docket run` use it instead of `.docket/`; `init` without a matching name exits 2 and lists the
 teams, and `pod export` in a repository that already has `teams/` writes `teams/<pod>/`.
 
-Three commands read it, and nothing else does:
+These commands read it; the service never does:
 
 | Moment | Command | What happens |
 |---|---|---|
@@ -984,10 +1004,11 @@ Three commands read it, and nothing else does:
 
 Rules worth knowing:
 
-- **Nothing is applied without an operator command.** Dispatch, `docket start` and schedules
-  never read `.docket/`: an Implementer editing it in its worktree changes nothing until
-  you apply it. `docket pod show` prints `configSource`, `configDigest` and
-  `drift: yes|no`, so you can see that the directory moved on since it was applied.
+- **Nothing is applied without an operator command.** `docket init`, `docket pod update` and
+  `docket run` read `.docket/`; the service's sweep, schedules and webhooks never do. An
+  Implementer editing it in its worktree changes nothing until you apply it. `docket pod show`
+  prints `configSource`, `configDigest` and `drift: yes|no`, so you can see that the directory
+  moved on since it was applied.
 - **A repository cannot loosen your rules.** Its policies land in the pod scope and accumulate
   with the global ones under the most-restrictive rule; a global `block` stays a block.
 - **A credential value never appears.** Provider documents and policies carry names; keys live in
@@ -1002,7 +1023,7 @@ Rules worth knowing:
 Many repositories keep an `AGENTS.md` at the root for coding agents (Codex, Copilot, Cursor and
 Claude Code all read it). docket reads it too, by default: when a pod's `projectInstructions`
 setting is unset and the codebase root holds `AGENTS.md`, it is composed into every member's
-system prompt as the project-instructions section, right after `INSTRUCTIONS.md`. It is treated
+system prompt as the project-instructions section, after the runtime contract (item 5 in §2). It is treated
 as content from the codebase, not from you: screened through the `pre_input` policy hook as
 untrusted (a `block` replaces it with an audited one-line marker), middle-truncated to its budget
 share, and reported as `projectInstructions` in the `prompt_composed` trace event.
@@ -1035,8 +1056,8 @@ name:
 
 | Scope | Directory | How it gets there |
 |---|---|---|
-| repository | `<codebase>/.docket/skills/<name>/` | committed with the code, read in place |
-| pod | `~/.docket/config/pods/<project>/skills/<name>/` | a recipe's `skills/` copied by `apply`; `export` writes it back |
+| repository | `<codebase>/.docket/skills/<name>/` | committed with the code; read at the task's base commit (§3.12) |
+| pod | `~/.docket/config/pods/<pod>/skills/<name>/` | a recipe's `skills/` copied by `pod update`; `pod export` writes it back |
 | global | `~/.docket/config/skills/<name>/` | you put it there, for every pod on this machine |
 
 Disclosure is progressive, as the shape intends. The system prompt gets a `# Skills` section of
@@ -1066,13 +1087,22 @@ The record `docket task trace` reads can also go to a tool you already run: an O
 collector, Jaeger, Phoenix, Honeycomb or Langfuse. A destination is a `kind: exporter` YAML
 document, the same shape as a `kind: provider` (§3.1). Five ship in the wheel, all off:
 `otel-collector`, `jaeger` and `phoenix` need no credential, `honeycomb` takes a header key and
-`langfuse` a basic-auth pair. Credentials resolve from the environment first, then from the secret store. Nothing is sent until you run `docket setup export enable`, and a
-present credential never turns an exporter on by itself.
+`langfuse` a basic-auth pair. Credentials resolve from the environment first, then from the
+secret store. Nothing is sent until you run `docket setup export enable`, and a present credential
+never turns an exporter on by itself.
 
-Every turn docket runs (a dispatch hop, a `docket start` sweep) hands
-the records it writes to the local trace, already redacted, to `observability/telemetry.py`, which turns
-each session into spans: a `docket.session` root with `gen_ai.chat` and `execute_tool` children,
-their ids derived from the session id so a re-send lands on the same trace. A pod dispatch runs
+```bash
+docket setup export list                                # every destination, all off
+docket setup export preview langfuse                    # what it would receive; nothing is sent
+docket setup export enable langfuse --privacy actions   # asks for the keys, probes, then writes
+docket setup export show langfuse                       # delivery counters and what leaves this host
+```
+
+The rest of this section explains what is sent, the privacy levels and the commands in full.
+
+Every turn docket runs (a dispatch hop, a sweep of the service) turns the records it writes to
+the local trace, already redacted, into spans: each session is a `docket.session` root with
+`gen_ai.chat` and `execute_tool` children, their ids derived from the session id so a re-send lands on the same trace. A pod dispatch runs
 every hop in one session, so its lead, implementer and reviewer appear as one trace, each
 hop a `docket.hop <role>` span holding its model calls and tool calls, under one root that stays
 open from the first hop to the last. A `gen_ai.chat` span carries the measured tokens, the cache
@@ -1084,11 +1114,10 @@ its Input and Output. A session resumed in another process (after an approval) k
 that starts at the session's first record. A background
 pipeline delivers them to every enabled exporter as OTLP/HTTP JSON over the standard library
 (the `otlp-http` dialect; no OpenTelemetry SDK is involved). It holds a bounded
-queue, counts what it drops, and never raises into a turn. The pipelines start when a `docket`
-command starts (embedded, with the first turn or task dispatch) and keep that set of exporters and
-levels for the process's life, so a change made with
-the commands below reaches the next `docket run` at once and a running
-`docket start` only after `docket stop` and a new `docket start`. `DOCKET_NO_EXPORT=1` turns export off for one process;
+queue, counts what it drops, and never raises into a turn. A process reads the set of exporters
+and their levels once, at its first turn, and keeps it for its life: a change made with the
+commands below reaches the next `docket run` at once, and a running service only after `docket
+stop` and `docket start`. `DOCKET_NO_EXPORT=1` turns export off for one process;
 `DOCKET_NO_TRACE=1` stops the local write and, with it, the export.
 
 #### What leaves this host: the privacy level
@@ -1223,48 +1252,51 @@ with the credential before writing anything.
 | `docket setup export remove <name>` | Removes a global override; a built-in reverts to its shipped defaults instead of disappearing |
 | `docket setup export export <name> [<file>]` | Writes the effective document back out, short-form YAML |
 
-A pod names the destinations it wants in `pod.yaml`'s `exporters:` list (validated against the
-live catalog by `apply`/`validate`/`init --recipe`; unknown names refuse before anything is
-written); the list is recorded and reported, never itself the thing that turns an exporter on --
-`docket setup export enable` is still the one write that flips `enabled: true`, so naming a
-destination in a recipe documents intent without silently starting to ship data anywhere.
+A pod names the destinations it wants in `pod.yaml`'s `exporters:` list, checked against the
+catalog by `pod update`, `pod validate` and `init --recipe` (an unknown name is refused before
+anything is written). The list is recorded and reported, and never turns an exporter on: only
+`docket setup export enable` does, so a recipe can name a destination without starting to send
+data anywhere.
 
 ```yaml
 # .docket/pod.yaml
+kind: pod
+name: myapp
 exporters: [otel-collector, langfuse]
 ```
 
 ### 3.15 Notify a human, and answer without blocking
 
-An unattended pod's gated tool call has three postures. `wait` blocks the hop for up to
-`TOOL_APPROVAL_TIMEOUT` (120s) with nobody watching; `refuse` loses the call outright; `park` records
-the exact call and moves the task to `waiting_approval` without blocking anything — the sweep moves
-on to the next pod in the same pass. `approvalMode` resolves per caller when a pod hasn't set one explicitly: the `docket start`
-sweep and a non-interactive `docket run` both resolve to `park`; an
-interactive foreground dispatch (a real TTY) resolves to `wait`. A pod's own stored
-`approvalMode` (`docket pod set approvalMode wait|park|refuse`) always wins over the
-caller's default. A parked approval is granted or denied exactly like any other (CLI, HTTP, MCP,
-Telegram); granting it re-runs the same hop, carrying a single-use pre-grant matched by a stable
-argument digest so the model's identical next call passes once without asking again. Left
-untouched past the pod's `approvalExpiryHours` (`docket pod set approvalExpiryHours
-N`, default 24), it expires and denies — the same fail-closed sweep a pre-hop `approval` gate's
-pending approval already used.
+A gated tool call has three postures, set with `docket pod set approvalMode wait|park|refuse`:
 
-A pipeline can also pause a task to ask a real *question*, not a permission: an `input` step
-(`- ask: {input: {from: <step-id>}}`) mints a question from another step's output and moves the
-task to `waiting_input`, distinct from `waiting_approval` in the CLI/HTTP/MCP surfaces even
-though both read the same `INPUT_REQUIRED` A2A state. The `intake` recipe (§3.10) wires this to a
+- `wait` blocks the hop for up to `TOOL_APPROVAL_TIMEOUT` (120 s), then denies the call;
+- `park` records the exact call and moves the task to `waiting_approval` without blocking
+  anything, so the sweep moves on to the next pod in the same pass;
+- `refuse` fails the hop at once with `approval_unavailable`, for a pod nobody can answer (a CI
+  job).
+
+A pod with no stored `approvalMode` takes its caller's default: the service's sweep and a
+non-interactive `docket run` park; `docket run` on a terminal waits. `docket pod show` prints the
+mode dispatch will use and where it came from. A parked approval is answered like any other
+(below); granting it re-runs the same hop with a single-use pre-grant, so the model's identical
+next call passes once without asking again. Left unanswered past the pod's `approvalExpiryHours`
+(default 24), it expires and denies.
+
+A pipeline can also pause a task to ask a *question*, not a permission: an `input` step
+(`- ask: {input: {from: <step-id>}}`) makes a question from another step's output and moves the
+task to `waiting_input`. The `intake` recipe (§3.10) wires this to a
 Lead's own typed brief: the Lead writes an `objective`/`acceptance`/`resources`/`questions`
 brief and ends with `READY`/`NEEDS-INPUT`/`REJECT`; `READY` runs a deterministic check that every
 declared resource (`secret:NAME`, `path:P`, or `verify`) actually exists before handing off to
 the Implementer, `NEEDS-INPUT` asks the brief's own `questions[]` and returns to the Lead once
 they're answered, `REJECT` fails the task outright naming the reason. An unanswered question past
-its own deadline (`docket pod set inputExpiryHours N`, default 72 — a separate knob
-from `approvalExpiryHours`, since a question is reasonable to leave open longer than a
-permission) moves the task to `blocked` (`blockedReason: "input_expired"`), never `failed`.
+its own deadline (`docket pod set inputExpiryHours N`, default 72) moves the task to `blocked`
+(`blockedReason: "input_expired"`), never `failed`.
 
 ```yaml
 # pipeline.yaml — a generic input step
+kind: pipeline
+name: brief-first
 steps:
   - lead: lead
   - ask:
@@ -1285,13 +1317,13 @@ cursor so the next one's `doneSince` only shows tasks that finished meanwhile; `
 explicit `--since` don't.
 
 **Pushing.** A destination is a `kind: channel` YAML document, the same shape as `kind: exporter`
-(§3.14). Seven dialects ship, all disabled except `console` (your own terminal, already the
-inbox): `desktop`, `webhook`, `command`, `ntfy`, `email` and `telegram` notify only; `console` and
-`telegram` may also `decide` (act on an approval from inside the channel). Console sends
-nothing, so with nothing else enabled a parked task waits unseen until `docket inbox`: `docket
-setup` counts that as an issue once a pod exists (`checks.notifications` in `--json`), and
-`docket init`, `docket start` and a foreground dispatch that found events print the
-same warning; `docket setup notify enable desktop` is the zero-configuration fix. A channel declares
+(§3.14). Seven channels ship, all disabled except `console` (your own terminal, already the
+inbox): `desktop`, `webhook`, `command`, `ntfy` and `email` notify only; `console` and `telegram`
+may also `decide` (act on an approval from inside the channel). Console sends nothing, so with
+nothing else enabled a parked task waits unseen until `docket inbox`: `docket setup` counts that
+as an issue once a pod exists (`checks.notifications` in `--json`), and `docket init`, `docket
+start` and a `docket run` that found events print the same warning; `docket setup notify enable
+desktop` is the zero-configuration fix. A channel declares
 `content: minimal|actions|conversation` (default `minimal`) the same way an exporter declares
 `privacy`, and widening it is the same confirmed, audited command shape:
 
@@ -1314,10 +1346,10 @@ escalation id: a parked approval, `docket task answer <task-id> --option approve
 question, `docket task answer <task-id> [--pod <name>]` (interactive — shows the brief and any prior
 answers, prompts once per schema property on a TTY, then answers) or non-interactively `docket
 task answer <task-id> [text] [--field name=value]... [--decline]` — a bare `text` fills a
-single-property question, `--field` names each property of a richer one. Both, plus `POST
-/escalations/<id>`, the MCP `resolve` tool and Telegram `/answer`, resolve through the same
-`resolve` function, so an answer is screened by the same input policy hook
-regardless of which surface sent it.
+single-property question, `--field` names each property of a richer one.
+`POST /escalations/<id>` on the service, the MCP `resolve` tool and Telegram
+`/answer <escalation-id> <option>` resolve through the same path, so every answer is audited and
+screened by the same input policy hook whichever surface sent it.
 
 ## 4. File reference
 
@@ -1334,8 +1366,8 @@ keeps the bad copy as `.corrupt`. Your editor does not take that lock, so **hand
 | `config/docket-providers.json` | `providers{<name>: kind: provider document}` (fields in "Provider catalog" above) | `setup provider add/remove` | endpoint resolution (`baseUrl`, `dialect`, `auth`, `models[].id` and any declared `contextWindow`/`maxTokens`) | via `setup provider add/remove/export`. Malformed entries are named by `docket setup`. |
 | `state/provider-models.json` | `providers{<name>: {observedAt, models{<id>: {contextWindow, maxTokens, estimateRatio, estimateRatioAt}}}}`: the limits each registered provider's `/models` published, `null` where it published none, and the ratio of the endpoint's token count to docket's estimate that the model's last turn measured on its first call, with its date | `setup provider add`, the daily `docket start` sweep, and each turn that made a call (the ratio) | endpoint resolution: a model's limit when its provider document declares none; the first request of a turn is estimated with the ratio | no. Delete it to forget what was observed. |
 | `config/docket-models.json` | `default`, `roles{role: provider/model}`, `rankAnchors{economy,standard,premium}` | `setup model set/preset/reset` | policy resolution for agents following policy; `economy`/`standard` back `modelClass` cheap/strong | yes, but prefer `setup model set`. A malformed entry is skipped on the live path and named by `docket setup`. |
-| `config/pods/<pod>/roles/<name>.yaml` + `.md` | the role's authored short form (fields in §3.4) | `pod update <file>` | tool narrowing, hop budget, gate contract; templates at provisioning | by hand, or `pod update <file>` |
-| `config/prompts/<layer>/<name>.md`, and the pod's own `config/pods/<pod>/prompts/<layer>/<name>.md` | a `kind: prompt` document: YAML front matter (`kind`, `name`, `version`, `layer`, `for`, and optional keys such as `modelClass`, `inputs`, `output`, `tests`), then the prompt's text | `pod update <dir>` (its `prompts/`), or by hand | the prompt a turn of that scope is built from; the nearest scope that holds the name wins (§2) | by hand, or `pod update <dir>`; `docket pod validate` checks each file |
+| `config/pods/<pod>/roles/<name>.yaml` + `.md` | the role's authored short form (fields in §3.4) | `pod update <file>` | tool narrowing, handoff budget, gate contract on every hop; templates at provisioning | by hand, or `pod update <file>` |
+| `config/prompts/<layer>/<name>.md`, and the pod's own `config/pods/<pod>/prompts/<layer>/<name>.md` | a `kind: prompt` document: YAML front matter (`kind`, `name`, `version`, `layer`, `for`, and optional keys such as `modelClass`, `inputs`, `output`, `tests`), then the prompt's text | `pod update <dir>` (its `prompts/`), or by hand | every hop: a `hop/<role>` prompt for the Implementer and Reviewer and `compaction/history` (§2); the nearest scope that holds the name wins. An `identity/<role>` prompt is recorded in the hop's prompt manifest but does not change the member's `SOUL.md` (§5) | by hand, or `pod update <dir>`; `docket pod validate` checks each file, `docket pod test <layer>/<name>` runs its tests |
 | `config/pods/<pod>/applied.lock` | `{"items": [{kind, name, version, scope, path, applied, sha256}]}`: one item per file the last `pod update <dir>` applied | `pod update <dir>` | `pod show`, which reports drift when an applied file no longer matches its `sha256` | no |
 | `config/policies/*.yaml\|json` | one policy per file (§3.6) | `docket setup`, init, you | every tool call, task enqueue and hop output | **yes, this is the intended interface** |
 | `config/docket-mcp-servers.json` | `servers[{name,command,args,env,timeout,kind,tools,lifetime}]`, plus `pins` (each server's tool definitions as first loaded) and `pending` (changed ones held back) | `setup mcp add/remove/accept` | every turn | via command |
@@ -1344,11 +1376,12 @@ keeps the bad copy as `.corrupt`. Your editor does not take that lock, so **hand
 | `config/docket-exporters.json` | `exporters{<name>: kind: exporter override}` — only the keys you changed (`enabled`, `endpoint`, `privacy`/`share`, `contentMaxChars`, `events`) over the built-in | `setup export enable/disable/privacy/add/remove` | the export pipeline at the start of every turn: which destinations run, and at what level (§3.14) | via command. A hand edit that widens `privacy` skips the confirmation and the `exporter.privacy` audit entry. |
 | `state/exporters-health.json` | `{<name>: {exported,dropped,failed,…}}` | the export pipeline, after every turn | `setup export show`, `setup` | no |
 | `config/docket-channels.json` | `channels{<name>: kind: channel override}` — only the keys you changed (`enabled`, `capabilities`, `on`, `content`, `actors`, `config`, `secret`) over the built-in | `setup notify enable/disable/privacy/add/remove` | `docket setup notify flush`, `docket start`'s sweep and a foreground `docket run`, each after their own work: which channels run, and how much they carry (§3.15) | via command. A hand edit that widens `content` skips the confirmation and audit entry. |
-| `state/channels-health.json` | `{<name>: {delivered,failed,lastOk,lastError,…}}` | `operator.notify.flush`, after every delivery attempt | the next flush, which carries the counters on; no command prints it | no |
-| `state/notify-state.json` | `{<dedupe-key>: version}` plus an `expiring` list | `operator.notify.flush`, saved before delivering | `operator.notify.diff_events` on the next flush, to avoid re-sending an unchanged item | no |
+| `state/channels-health.json` | `{<name>: {delivered,failed,lastOk,lastError,…}}` | every notify flush (`setup notify flush`, the service's sweep, `docket run`), after each delivery attempt | the next flush, which carries the counters on; no command prints it | no |
+| `state/notify-state.json` | `{<dedupe-key>: version}` plus an `expiring` list | every notify flush, saved before delivering | the next flush, so an unchanged item is not sent again | no |
 | `state/inbox-cursor.json` | `{"next": "<iso timestamp>"}` | a plain `docket inbox` call | the next plain `docket inbox` call's `doneSince` filter | no |
 | `state/docket-schedules.json` | `schedules{pod: spec}`, `lastRun{pod: epoch}` | `pod set/unset schedule`, `docket start` (`lastRun`) | `docket start` sweep | via command; `docket setup` names a bad hand edit |
 | `state/service-options.json` | `{port, bind, interval, telegram, tokenFile}`: only the options ever given to a `docket start` without `--foreground`; delete it to forget them (a saved `--telegram` has no other way off) | `docket start` (not `--foreground`), once the service answers | the next `docket start` (not `--foreground`), `docket setup` | no |
+| `token` (at the top of `~/.docket/`) | the bearer token, 0600 | the managed `docket start`, when no `--token-file` was given | the service, which reuses it on every restart; your HTTP clients | no. Delete it to rotate. |
 | `state/docket-routines.json` | `routines{"<pod>/<routine>": {seen, lastSlot}}` | `docket start` sweep, after it enqueues a routine's task | the next sweep (which slots are due), `docket pod routine list` | no |
 | `state/quota.json` | `pods{pod: [[epoch, tool], …]}`: one pair per send of the last day | a `send` call that ran | the quota check of a `limit:` policy (§3.6), `docket status` | no |
 | `state/prompt-tests.json` | `results{model: {<prompt sha256>: {prompt, result, cases, failed}}}` | `docket pod test` | `pod test` (a recorded result is not rerun) and model selection, which refuses a model that failed a prompt in a role's `floor` | no. Delete it to forget the results. |
@@ -1364,7 +1397,7 @@ keeps the bad copy as `.corrupt`. Your editor does not take that lock, so **hand
 | `state/traces/<pod>/<session>.jsonl` | one event per line `{ts,session_id,agent_role,event_type,payload}` | every turn | `docket task trace`, `docket status`, `/traces`; each record also reaches the enabled exporters as it is written | no. `docket task prune` prunes after `TRACE_RETENTION_DAYS`. |
 | `state/approvals/<id>.json` | `{token,project,role,action,state,created,expiresAt,context}` (a gated call adds `call`, `rationale`, `options`) | gated calls | the approval wait | no. Answer with `docket task answer <escalation-id> --option ...`. Resolved records are pruned after `TRACE_RETENTION_DAYS`. |
 | `state/escalations/esc-<id>.json` (+ `settled/`, `_seq.json`) | one `Escalation` (`id,task,pod,kind,prompt,options,state,resolution,seq,…`); a settled record moves to `settled/` | every pause: gated call, consult, `input` step, gate, changed check | `docket inbox`, `GET /escalations`, `docket task answer`, the claim that applies an answer | no. `docket start`'s sweep deletes settled records after `TRACE_RETENTION_DAYS`. |
-| `state/consult-parked/<q-id>.json` | one operator-v1.1 `QuestionV11` | a pod hop's `consult` | dispatch, once, when it parks the task | no. Dispatch removes it; the task's escalation keeps the question. |
+| `state/consult-parked/<q-id>.json` | the question a `consult` asked, with its options | a pod hop's `consult` | dispatch, once, when it parks the task | no. Dispatch removes it; the task's escalation keeps the question. |
 | `state/audit.log` (+ `.1`), `state/audit.head` | JSONL `{seq,ts,user,pid,action,detail,prev_hash}`; the head file holds the last `seq` and hash | every mutating command | `docket log`, `docket log verify` | **never.** It breaks the hash chain. |
 
 **Built-in provider documents** ship in the wheel at `templates/providers/NN-<name>.yaml`
@@ -1385,13 +1418,14 @@ what you changed on top of one.
 
 ### Per agent (`~/.docket/state/workspaces/projects/<pod>-<role>/`)
 
-`.docket-meta.json`, with each key and what uses it:
+`.docket-meta.json`, with the main keys and what uses them (every key, and every pod setting with
+its default, is in [`docket-meta.spec.md`](../specs/data/docket-meta.spec.md)):
 
 | Key | Used for | Set by |
 |---|---|---|
 | `model` | the model this agent calls; every policy change re-resolves it | `setup model set`, `preset`, `reset` |
 | `role`, `pod`, `blueprint` | tool narrowing, gate, pipeline choice (the Lead's `blueprint`) | provisioning |
-| `codebase`, `workDir` | the directories tools may touch; verify cwd (a dispatched task uses its own worktree) | provisioning |
+| `codebase`, `workDir`, `workspaceKind` | the directories tools may touch; verify cwd (a dispatched task uses its own worktree) | provisioning |
 | `verifyCmd` | the mechanical gate after this member's hop | `pod set verify`, `--verify` |
 | `budgetTokens`, `paused`, `pausedReason` | pod budget and auto-pause, **Lead only** | `pod set budgetTokens`, `run --resume` |
 | `maxReworkCycles`, `turnTimeoutS`, `verifyTimeoutS` | pod dispatch, **Lead only** | `pod set` (§3.3) |
@@ -1424,16 +1458,21 @@ Each one is a reason to check a setting's effect instead of assuming it
   skips it — and `docket setup` reports each one with pod (when applicable), file, key and reason
   (a broken *policy* file instead fails closed at evaluation, §3.6). Run `docket setup` after hand-editing
   any registry.
-- **A live `warn`/`redact` policy hit is recorded in the audit log** (`docket log`, action
-  `tool.warn`), not in traces — so `docket task trace`/`docket status` won't show it.
-- **A running `docket start` keeps the exporters it started with.** Export pipelines start once
-  per process (§3.14), so `docket setup export enable`, `disable` and `privacy` reach a
-  long-running `docket start` only after it restarts, and that includes **narrowing**: until
-  the restart, it keeps sending at the old level. Restart it after any change to what leaves.
+- **A live `warn`/`redact` policy hit is recorded in the audit log** (`docket log`, actions
+  `tool.warn`, `tool.redact`), not in traces — so `docket task trace`/`docket status` won't show it.
+- **An `identity` prompt does not reach `SOUL.md`.** A built-in role's `SOUL.md` is rendered from
+  its shipped identity text; an `identity/<role>.md` prompt in `config/prompts/` or a pod overlay
+  (where `pod update` copies a repository's `prompts/`) is validated and named in the hop's prompt
+  manifest, but the member is not told it. Change what an agent is told with `INSTRUCTIONS.md`
+  (§3.2) or a custom role (§3.4).
+- **A running service keeps the exporters it started with.** A process reads them once
+  (§3.14), so `docket setup export enable`, `disable` and `privacy` reach the service only after
+  `docket stop` and `docket start`, and that includes **narrowing**: until then, it keeps sending
+  at the old level. Restart it after any change to what leaves.
 - **A destination gets only what was captured while it was allowed to.** Prompts, replies and
   tool output are recorded only while an enabled exporter grants them (§3.14), so a wider level
   cannot send an earlier session's conversation, and `preview --level conversation` on that
   session says so.
-- **`docket pod delete` keeps an unmerged branch.** Teardown deletes each task branch `docket/<pod>/<taskId>` when it
-  is merged into your current branch; an unmerged one is kept and the command to remove it is
-  printed.
+- **`docket pod delete` keeps an unmerged branch.** Teardown deletes each task branch
+  `docket/<pod>/<taskId>` when it is merged into your current branch; an unmerged one is kept and
+  the command to remove it is printed.

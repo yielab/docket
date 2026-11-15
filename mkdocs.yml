@@ -1,34 +1,22 @@
 site_name: docket
-site_description: Agent teams as configuration. Your rules, in YAML.
+site_description: docket staffs, governs and records teams of AI agents.
 site_url: https://yielab.github.io/docket/
 repo_url: https://github.com/yielab/docket
 docs_dir: docs
 site_dir: site
 
-# W31-C6 owns only this file and docs/commands.md, so the three references
-# the fixed nav below needs from outside docs/ (the spec index, the
-# changelog, and the docket-runtime API page) are surfaced read-only via
-# `scripts/mkdocs_hooks.py`'s `on_files` hook rather than by copying,
-# symlinking, or moving anything into docs/ or specs/. The same hook also
-# rewrites any other-wise-unresolvable relative link that points at a real
-# on-disk file into an absolute GitHub blob link at build time only -- see
-# the hook's docstring for why this repository's docs were never going to
-# resolve cleanly under a docs_dir that is (correctly) narrower than the
-# whole repository. A link to something that does not exist on disk is left
-# alone, so a genuinely dead link still fails `--strict`.
+# Three pages in the nav live outside docs/ (the spec index, the changelog and
+# the docket-runtime API page). `scripts/mkdocs_hooks.py` surfaces them
+# read-only at build time instead of copying them into docs/, and rewrites any
+# relative link to a real file outside docs/ into a GitHub blob link. A link to
+# a file that does not exist is left alone, so a dead link still fails --strict.
 hooks:
   - scripts/mkdocs_hooks.py
 
-# `docs/cycles-ended/roadmap-phases.md`, `roadmap-changelog.md`,
-# `roadmap-decisions.md` (links authored against the repository root),
-# `todo-waves.md` and `handoffs/` are a verbatim historical archive (not
-# owned by this card) whose own internal links point at pre-Phase-19 paths
-# that no longer exist at all (an already-deleted `CLAUDE.md`, `sync.py`,
-# `openclaw.py`, ...) -- unresolvable by definition, not a docs_dir
-# artifact, so the hook's on-disk-existence check correctly leaves them
-# broken. Excluded from the build entirely rather than left to fail it;
-# `docs/cycles-ended/README.md`'s own links to these three files still
-# resolve, via the same hook, to their real GitHub location.
+# The archive of closed cycles is verbatim history: its internal links point at
+# paths that no longer exist, so it is excluded from the build rather than left
+# to fail it. `docs/cycles-ended/README.md` is built, and its links to these
+# files resolve to GitHub through the hook above.
 exclude_docs: |
   cycles-ended/roadmap-changelog.md
   cycles-ended/roadmap-decisions.md
@@ -36,9 +24,8 @@ exclude_docs: |
   cycles-ended/todo-waves.md
   cycles-ended/handoffs/
 
-# The rest of docs/ (the docs index, the other guides, assets) still builds -- so relative links between docs resolve under
-# --strict -- it just isn't forced into the *sidebar*, which this file
-# fixes per D-36.
+# Every other page under docs/ is built, so relative links between guides
+# resolve under --strict; only the pages in `nav` below appear in the sidebar.
 not_in_nav: |
   *.md
   assets/**
@@ -60,11 +47,13 @@ plugins:
 nav:
   - Home: README.md
   - Guides:
-      - Agent Teams (Pods): AGENT-TEAMS.md
       - Quick Start: QUICK-START-DOCKET.md
+      - Agent Teams (Pods): AGENT-TEAMS.md
       - Configuration: CONFIGURATION.md
       - Recipe Library: recipes.md
-      - Security (simple): SECURITY-SIMPLE.md
+      - Models and Gateways: MODEL-GATEWAYS.md
+      - Security Model: SECURITY-SIMPLE.md
+      - Troubleshooting: troubleshooting.md
   - CLI Reference: commands.md
   - docket-runtime API: packages/docket-runtime/docs/api.md
   - Specifications: specs/README.md

@@ -1,231 +1,356 @@
-# Agent Teams (Pods) — the heart of docket
+# Agent teams (pods)
 
-> **This is the most important concept in docket.** docket gives a repository a team of coding
-> agents and governs what they may do; the team is YAML in `.docket/`. This guide explains the
-> roles, pods and gates that YAML describes. If you read one guide, read this one.
+docket gives a repository a team of AI agents and governs what each of them may do. This guide
+builds the model in the order you need it: what a pod is, the roles in it, the pipeline that
+orders their work, the gates between steps, and what happens during a run. Then it covers how to
+shape a team for other kinds of work, how a pod reaches outside systems, and which model each role
+runs on.
 
-A single autonomous agent is easy. Getting several agents to ship real software together is
-harder: it needs the same separation of duties a human team has — someone who plans and talks to
-people, someone who writes the code, someone who judges it — with hard boundaries so one
-project's work never contaminates another's. The tests are run by a mechanical gate, not by a
-role that could talk its way past a failure. docket makes that structure
-first-class.
-
----
-
-## The two axes: scope and role
-
-Every agent docket manages has two independent properties. Conflating them is the mistake that
-makes naive multi-agent setups fall apart.
-
-| Axis | Values | Meaning |
-|------|--------|---------|
-| **scope** | `pod` | Owned by exactly one pod, and so one project; no agent is shared between pods |
-| **role** | lead, implementer, reviewer, … | What the agent is *for* |
-
-Every team member lives in a **project pod** — `scope: pod`, a self-contained team **per project**, never shared.
-
-The role list above is the everyday roster, not a closed enum — see "Role archetypes" below for
-how a role is actually defined and how you add your own.
+A single agent with every tool can write code, but nothing separates the work from the judgment
+of the work, and nothing stops one project's context from leaking into another's. A pod applies
+the separation a human team has: one member plans, one writes, one judges, and a mechanical check
+runs the tests instead of a role that could talk its way past a failure.
 
 ---
 
-## Project pods — one isolated team per project
+## A pod: one team per project
 
-`docket init <project>` provisions a **pod**: a small team of project-scoped agents that owns one
-codebase (or, for a non-software pod, one shared working directory — see "Pod blueprints" below).
-Each member is a distinct registered agent with its **own permission-locked workspace**
-(`700`/`600`, with `SOUL.md`, `AGENTS.md`, `TOOLS.md`, `HEARTBEAT.md`, `MEMORY.md`,
-`WORKFLOW_AUTO.md` and `.docket-meta.json`) — so **no role is ever shared between two projects.**
+A **pod** is a small team of agents that owns one codebase (or, for non-software work, one shared
+working directory). Each member is a registered agent with its own workspace, owner-only
+(directories `700`, files `600`), under `~/.docket/state/workspaces/projects/<pod>-<role>/`. The
+workspace holds the member's identity (`SOUL.md`, `AGENTS.md`), its notes (`MEMORY.md`,
+`HEARTBEAT.md`, `WORKFLOW_AUTO.md`), its settings (`.docket-meta.json`) and, for an Implementer
+with a verify command or a port allocation, `TOOLS.md`. No member belongs to two pods, so one
+project's memory and files never reach another's.
 
-The default pod is **lean — a Lead and an Implementer.** The full code pod is a Lead, an
-Implementer and a `strong` Reviewer, the one judge; you add the Reviewer, or extra Implementers,
-when the work warrants it.
+```bash
+cd ~/code/myapp && docket init           # pod "myapp": Lead + Implementer
+docket init myapp ~/code/myapp            # the same, naming the pod and the path
+docket init myapp ~/code/myapp --pod full         # Lead + Implementer + Reviewer
+docket init myapp ~/code/myapp --with reviewer    # the lean pod plus the roles you name
+docket pod show                           # the members, their models and the pod's settings
+```
+
+Member ids are predictable: `myapp-lead`, `myapp-implementer`, `myapp-implementer-2`,
+`myapp-reviewer`. A pod has exactly one Lead; any other role may have several members. Inside the
+repository, docket finds the pod from the current directory; elsewhere, pass `--pod <name>` or set
+`DOCKET_POD`.
+
+If the repository has a committed `.docket/` directory (what `docket pod export` writes), plain
+`docket init` validates it and applies it, so the team definition travels with the code. See
+[Keep the team in the repo](CONFIGURATION.md#311-keep-the-team-in-the-repo).
 
 <p align="center">
   <img src="assets/isolation.png" alt="Real terminal output: the Implementer's own workspace and model, isolation on, the task's git worktree on its own branch, the operator's main checkout holding only the exported team, and the one-line fix living only in the worktree" width="760">
 </p>
 
-| Pod role | Edits code? | Responsibility | Default model class |
-|----------|:-----------:|----------------|---------------------|
-| **Lead** | **never** | Orchestrates the pod, owns its context and memory, decomposes work, dispatches to workers; decides from the workspace when it can, lists every assumption at the top of its plan, and asks a person only when a decision needs one | cheap (coordination) |
-| **Implementer** | **yes** | Runs *inside* the project workspace and writes the code | strong (reasoning-dense) |
-| **Reviewer** *(optional)* | no (read-only) | Veto on the work of the step before — correctness + security gate | strong |
+---
 
-Member ids are predictable: `myapp-lead`, `myapp-implementer`, `myapp-implementer-2`,
-`myapp-reviewer`. Because each is an ordinary registered agent,
-`docket status --all` and `docket setup` cover every pod member for free.
+## Roles
+
+A pod for code uses three roles:
+
+| Role | Edits code? | What it does | Model class |
+|------|:-----------:|--------------|-------------|
+| **Lead** | never | Plans: breaks the task into a plan for the Implementer, decides from the repository when it can, lists its assumptions, and asks a person only when a decision needs one | cheap |
+| **Implementer** | yes | Writes the code in the task's worktree | strong |
+| **Reviewer** | never (read-only) | Judges the work of the step before for correctness, security and fit to the request, and approves it or sends it back | strong |
+
+Each restriction has a reason. The Lead cannot edit, so there is one writer and one owner of the
+change. The Reviewer cannot edit, so it cannot quietly fix what it was asked to judge. Both are
+enforced: a denied tool is absent from that role's turn, not merely discouraged.
+
+The default pod is lean (Lead and Implementer). Add a Reviewer when a change must be judged before
+it lands, and more Implementers when one is the bottleneck:
 
 ```bash
-docket init myapp ~/code/myapp       # lean pod: myapp-lead + myapp-implementer
-docket init myapp ~/code/myapp --pod full        # full pod: + reviewer
-docket init myapp ~/code/myapp --with reviewer   # lean pod + a reviewer
-cd ~/code/myapp && docket init       # same lean pod, id/path/stack derived from the cwd;
-                                     # a committed .docket/ is validated and applied
-docket init --recipe secure-build    # lean pod + a shipped recipe (or a directory of your own)
-docket pod show                      # inspect the pod and its roles
-docket pod add reviewer              # add a role to an existing pod (never creates one)
-docket pod add implementer           # scale out: adds another implementer
-docket pod remove <member-id>        # drop a member
-docket pod delete                    # tear down the whole pod
+docket pod add reviewer                 # add a role to the pod
+docket pod add implementer --count 2    # more Implementers
+docket pod remove myapp-implementer-2   # drop one member
+docket pod delete --confirm myapp       # remove the whole pod (the audit log stays)
 ```
 
-A pod has **exactly one Lead** (its single orchestrator); every other role may be duplicated.
+### Roles are data
+
+A role is a **role archetype**: a versioned record of its model class, its identity templates, its
+gate, the tools it is denied and its tool profile. The three built-in roles are archetypes, a
+starter library ships six more, and you can add your own without changing code.
+
+| Name | Source | Class | Gate | Denied tools |
+|---|---|---|---|---|
+| `lead` | built-in | cheap | none | write, edit, bash |
+| `implementer` | built-in | strong | mechanical (`verifyCmd`) | none |
+| `reviewer` | built-in | strong | verdict (APPROVE / REQUEST-CHANGES) | write, edit, bash |
+| `researcher` | starter | strong | none | none |
+| `analyst` | starter | cheap | none | none |
+| `writer` | starter | cheap | none | bash, fetch |
+| `operator` | starter | strong | mechanical | none |
+| `monitor` | starter | cheap | approval | write, edit, bash |
+| `actor` | starter | strong | none | write, edit, bash (holds only `read` and `glob`) |
+
+```bash
+docket pod roles                     # every archetype: built-in, starter and yours
+docket pod roles reviewer            # one archetype in full
+docket pod validate ./producer.yaml  # check a role file before installing it
+docket pod update ./producer.yaml    # install a role file into this pod
+docket pod add researcher            # a starter role joins like any other
+```
+
+A role file of your own adds a new role name or overrides an existing one; the nearest definition
+wins (the pod's own, then yours, then the shipped ones). The authored form is in
+[Define a custom role](CONFIGURATION.md#34-define-a-custom-role).
+
+Two rules decide which tools a role holds. A denied tool (`cannot:` in the role file) is removed
+from the turn; denying a built-in tool also removes every MCP tool of the same kind, so denying
+`write` removes MCP tools that write. A role's `tools` list is the allow-list side, and it never
+grants a tool the role denies.
 
 ---
 
-## Role archetypes — roles are data, not hardcoded branches
+## The pipeline: who works, in what order
 
-A pod role is not a closed set wired into code, and adding another role needs no code change.
-Every role — including the three built-in ones — is a **role archetype**
-(`teams/roles.py`): a versioned, declarative record of its scope, model class, identity
-templates, gate contract, denied tools, and tool profile.
+A **pipeline** is the ordered list of steps a task goes through. Each step names a role, and a step
+may carry a gate. With no pipeline of your own, a code pod runs the built-in one:
 
-```bash
-docket pod roles                 # every registered archetype: built-in, starter, user
-docket pod roles reviewer        # one archetype's full definition (YAML/JSON)
-docket pod update ./producer.yaml  # register a custom archetype from a YAML file
-docket pod validate ./producer.yaml   # dry-run the schema + template render
+```
+Lead  ->  Implementer (verify gate)  ->  Reviewer (verdict gate, one rework back to the Implementer)
 ```
 
-Three **built-in** archetypes cover the everyday roster. A **starter library**
-ships more you can drop into any pod without writing a line of YAML:
+Only the roles a pod has take part, so a lean pod runs two steps. Written out as a file, the same
+shape is:
 
-| Name | Class | Gate | Denied tools |
-|---|---|---|---|
-| `lead` *(built-in)* | cheap | none | write, edit, bash |
-| `implementer` *(built-in)* | strong | mechanical (`verifyCmd`) | none |
-| `reviewer` *(built-in)* | strong | verdict (APPROVE / REQUEST-CHANGES) | write, edit, bash |
-| `researcher` *(starter)* | strong | none | none |
-| `analyst` *(starter)* | cheap | none | none |
-| `writer` *(starter)* | cheap | none | bash, fetch |
-| `operator` *(starter)* | strong | mechanical | none |
-| `monitor` *(starter)* | cheap | approval | write, edit, bash |
-| `actor` *(starter)* | strong | none | write, edit, bash (reads with `read`, `glob` only) |
+```yaml
+# .docket/pipeline.yaml
+kind: pipeline
+name: build-and-review
+steps:
+  - plan: lead
+  - build: implementer
+    verify: true                                   # the Implementer's verify command must pass
+  - review: reviewer
+    verdict: [APPROVE, REQUEST-CHANGES]            # the first value passes
+    on: {REQUEST-CHANGES: {goto: build, max: 1}}   # one rework cycle, then the task fails
+```
 
-Provisioning a starter role into a live pod works exactly like any other role:
-`docket pod add researcher`. A user-authored archetype (a standalone YAML file,
-`docket pod update`) can add a brand-new role name or override an existing one — merged into the
-pod's own `config/pods/<pod>/roles/` files, the pod wins by name. A denied tool is absent from that role's turn,
-not merely discouraged (`cannot:` in the short form); a role's `tools` list is the allow-list side,
-and it never grants a tool the role denies. Denying a built-in tool removes that tool alone; denying one also removes every MCP tool of
-its kind.
+```bash
+docket pod validate .docket/pipeline.yaml      # structure only
+docket pod plan --pipeline .docket/pipeline.yaml   # the steps against the real roster; spends nothing
+```
 
-A custom role's hop message is also data: an archetype can declare its own `hopInstruction` text;
-if it doesn't, one is generated from its `gateContract` (a verdict role, for example, is told its
-exact marker convention). Either way, a pipeline step's own `instructions`
-(when set) overrides it for that one hop — see
-[Change the orchestration](CONFIGURATION.md#35-change-the-orchestration-pipelines-and-blueprints).
+Pipelines can also run steps in parallel, run a command with no agent (`- lint: {run: "ruff
+check ."}`), ask a person a question (`input`), wait for a time or a condition (`wait`), skip a
+step (`when:`), and route any outcome to another step (`on:`). The full syntax and the binding
+rules are in [Change the orchestration](CONFIGURATION.md#35-change-the-orchestration-pipelines-and-blueprints).
 
-Composing several starter roles into one pod shape, in a single command, is a **pod blueprint** —
-next section.
+### Gates: what must hold before the task moves on
+
+A gate is checked after a step and decides whether the pipeline advances. There are four kinds:
+
+- **Mechanical.** A command runs in the task's worktree and its exit status decides. For the
+  Implementer this is its `verifyCmd`:
+
+  ```bash
+  docket pod set verify "pytest -q" --member myapp-implementer
+  docket pod add implementer --verify "npm test"    # a new Implementer with its own command
+  ```
+
+  A non-zero exit fails the task (`verification_failed`) and the Reviewer never runs. An unset
+  `verifyCmd` is not passed silently: `docket run` prints `verification skipped`, so "not
+  configured" never reads as "configured and passing".
+- **Verdict.** The step closes with one of the declared values (`APPROVE` or `REQUEST-CHANGES`).
+  `REQUEST-CHANGES` sends the task back to the Implementer with the Reviewer's feedback, for at
+  most `maxReworkCycles` cycles (default 1); a further rejection fails the task.
+- **Approval.** A person signs off before the step runs; the task waits in `waiting_approval`.
+- **External.** A command you name (`gate: {external: "<command>"}`) judges the work; docket reads
+  only its exit status. See [Running unattended](SECURITY-SIMPLE.md#running-unattended-the-lights-out-profile-and-the-external-gate).
 
 ---
 
-## Pod blueprints — named pod shapes
-
-`docket init` doesn't have to produce a Lead+Implementer pod against a codebase. A **pod blueprint**
-(`teams/blueprints.py`) is a named, versioned pod shape: a roster of archetypes, a default
-pipeline, a workspace kind — provisioned in one command.
+## What happens during a run
 
 ```bash
-docket init my-market-scan --blueprint respond
-# Provisioning 'respond' pod 'my-market-scan' (lead, researcher, writer, reviewer, actor)...
+docket task add "Fix the null-token login crash"   # queue a task
+docket task list                                   # the queue and each task's status
+docket run                                         # run the queued tasks now, one agent turn per hop
+docket task show <task-id>                         # the hops, the evidence and the worktree
+docket task diff <task-id>                         # what the task's branch changed
 ```
 
-Four blueprints exist, one per pipeline shape behind every department:
+`docket run` claims each pending task and runs its pipeline. Each step is a **hop**: one real
+agent turn run by docket's own turn loop, whose result is passed to the next step. In order:
 
-| Blueprint | Workspace kind | Roster | Pipeline |
+1. **A worktree.** A code pod's task gets its own git worktree on the branch
+   `docket/<pod>/<task-id>`. Your main checkout stays untouched until you merge the branch.
+2. **The budget check.** Before each hop docket compares the tokens the pod has used with its cap
+   (`docket pod set budgetTokens 500000`). Over the cap, the task is blocked and the pod paused
+   until you raise the cap or run `docket run --resume`. Tokens are counted from what the model
+   endpoint reports; see [Budgets](CONFIGURATION.md#budgets).
+3. **The hop.** The member runs with only its own tools. Every tool call it makes passes the
+   tool-call gate described in [Security](SECURITY-SIMPLE.md), and with isolation on its shell runs
+   in a jail confined to the worktree.
+4. **The gate.** The step's gate decides whether the task moves on, goes back for rework or fails.
+5. **The record.** Every hop is written to the task's trace (`docket task trace <task-id>`) and
+   saved as it finishes, so a crash loses at most the hop in flight.
+
+A hop that needs a person does not stall other pods. When a tool call asks for approval and nobody
+is at a terminal, the task is parked (`waiting_approval`) and the run moves on. `docket inbox`
+lists everything that needs you across every pod, and `docket task answer` resumes the exact hop
+that parked:
+
+```bash
+docket inbox
+docket task answer <escalation-id> --option approve_once     # or approve_task, or deny
+docket task answer <task-id> "use the v2 endpoint"           # answer a parked question
+```
+
+How approvals, parking and notifications work is in
+[The operator loop](SECURITY-SIMPLE.md#the-operator-loop-how-you-find-out-and-how-you-answer).
+
+Dispatch only ever runs a pod's own members: no pod can run another pod's agents. Each task runs on
+its own session (`agent:<pod>:<task-id>`), so tasks do not share conversation history.
+
+### What starts a run
+
+Nothing runs on its own. The same pipeline runs from:
+
+- `docket run`, by hand;
+- the background service, `docket start`, which drains every pod's queue on each sweep and fires
+  schedules (`docket pod set schedule "@every 30m"`) and routines (`kind: routine` documents that
+  add a task on a cron schedule; `docket pod routine list` shows them);
+- `POST /dispatch/<pod>` on the service's HTTP API, or the MCP `dispatch` tool of
+  `docket start --mcp`;
+- a task delegated from a bound Telegram chat (`/delegate`).
+
+`docket start` installs a user service (systemd or launchd) and returns; `docket start
+--foreground` runs it in the terminal instead. Schedules and routines are covered in
+[Run unattended](CONFIGURATION.md#38-run-unattended).
+
+### What a hop is sent, and what it returns
+
+A hop's message is built from prompt **layers**, and the hop's record keeps the layers it used:
+
+- **identity**: the role's identity prompt, the text its `SOUL.md` is generated from;
+- **task**: the `## Task` section, below;
+- **hop**: the instruction for this hop: the pipeline step's own `instructions`, else the role's hop
+  prompt, else a line generated from its gate.
+
+The Lead's message has no headings: its instruction, the task description, the working-directory
+line and a map of the repository. Every other hop's message has two sections:
+
+- `## Task`: the task description, never shortened, and a repository map bounded to the paths the
+  Lead's plan names. Every non-Lead hop of one task gets the same bytes.
+- `## Hop`: the working-directory line, any operator answer, gate failure or rework note, the
+  earlier hops' handoffs (each trimmed to the role's token budget, least important fields first)
+  and the role's instruction.
+
+No message carries an absolute path: a hop is told that its tools start at the repository root.
+Each hop record carries a `promptManifest` (each layer's name, version, SHA-256, scope and estimated
+tokens, then the model and its profile), so two hops show whether a prompt changed between them.
+
+**`handoff`: how a hop closes.** A hop is offered the `handoff` tool when its step has a verdict
+gate or its prompt declares `output: handoff/v1` (every built-in hop prompt does). Calling it ends
+the turn:
+
+- `summary` is what the next hop reads instead of the reply. It carries the decisions, names and
+  paths the next step must use.
+- `verdict` is required on a verdict-gated step and must be one of the gate's values.
+- `filesChanged`, `assumptions` and `questions` are optional. A question reaches the next hop and
+  the operator; it does not park the task.
+
+A reply whose last line is the gate's marker (`APPROVE`) is still read when no `handoff` call was
+made. A verdict-gated hop that gives no verdict is asked once more, then the task fails.
+
+### Prompt tests and the floor
+
+A prompt can ship a `tests` file: cases, each an `input` and assertions (`contains`,
+`matchesSchema`, `calledHandoff`, `underTokens`). `docket pod test <layer>/<name> [--model
+<provider/model>]` sends each case to the model and records `pass` or `fail` for that model and that
+prompt text, so a repeat reads the record; `--force` runs it again. Without `--model`, the model is
+the one the prompt's role runs on. The command exits `0` on pass, `1` on fail and `2` when it cannot
+run.
+
+A role lists the prompts it depends on in its `floor` (`floor: [hop/reviewer]`). It refuses a model
+whose recorded test of one of them failed: the task ends as `dispatch_refused`, naming the prompt and
+the fix (`docket pod test <ref> --force` after a change, or another model for the role). docket
+never falls back to another model.
+
+---
+
+## Pod blueprints: shapes for other kinds of work
+
+A **blueprint** is a named pod shape: a roster, a default pipeline and a workspace kind. Four ship:
+
+| Blueprint | Workspace | Roster | Pipeline |
 |---|---|---|---|
 | `build` *(default)* | codebase | lead, implementer, reviewer | lead -> implementer (mechanical) -> reviewer (verdict, rework -> implementer) |
-| `respond` | workdir | lead, researcher, writer, reviewer, actor | intake -> research -> draft -> review (verdict, rework -> draft) -> act |
-| `operate` | workdir | lead, monitor, operator, reviewer | watch -> propose (approval) -> act (mechanical) -> review (verdict) |
-| `routine` | workdir | lead, analyst, writer, reviewer | compile -> draft -> review (verdict, rework -> draft) |
+| `respond` | folder | lead, researcher, writer, reviewer, actor | intake -> research -> draft -> review (verdict, rework -> draft) -> act |
+| `operate` | folder | lead, monitor, operator, reviewer | watch -> propose (approval) -> act (mechanical) -> review (verdict) |
+| `routine` | folder | lead, analyst, writer, reviewer | compile -> draft -> review (verdict, rework -> draft) |
 
-Omitting `--blueprint` (or passing `--blueprint build` explicitly) is exactly a plain
-`docket init` — the lean Lead + Implementer pod, same files; the `build` roster
-carries the Reviewer so the pipeline's review step reaches a hop once you widen the pod
-(`--pod full`). `respond`, `operate` and `routine` are **`workdir`-kind**: no codebase is assumed or
-auto-detected; the pod gets a shared working directory instead (the current directory, unless you name
-another). `--pod full`/`--with` only apply to the `build` roster — passing them against another blueprint
-warns and provisions that blueprint's own fixed roster instead of trying to combine the two.
+```bash
+docket init market-scan --blueprint respond
+# Provisioning 'respond' pod 'market-scan' (lead, researcher, writer, reviewer, actor)...
+docket init ops --blueprint operate --workdir ~/ops     # name the working directory
+```
 
-A department is a shape plus your own prose, connectors and policy, not another blueprint. A
-`respond` pod needs the operator's role overlay to name the Actor's send tool; the `outward` recipe is
-the policy pack that asks before every send and caps them.
+Plain `docket init` is the `build` blueprint with the lean roster; `--pod full` adds the Reviewer
+the pipeline already expects. `--pod` and `--with` apply only to `build`: against another blueprint
+they are ignored with a warning, and that blueprint's own roster is provisioned.
 
-The `workdir` shapes have **no git**. A hop in a plain working directory has no commit or diff
-to show for its work, so its handoff carries an empty file list and its evidence an empty
-`commit`, `baseCommit` and `diffStat`; what a `routine` or `respond` pod leaves behind is the files in its
-working directory and the pod's records (below). A task on one runs in that directory, never in a
-worktree, so a `baseRef` or a `prepare` command on it fails the task before any hop, with a reason
-that names the pod as working in a folder; `GET /pods` and `GET /pods/<p>` report the kind as
-`workspaceKind` (`codebase` or `workdir`). `docket init --blueprint operate --workdir <dir>` names
-the directory (the location argument and `--codebase` are the same option).
-
-Start lean and grow only when the work earns it:
-
-| Situation | Pod |
-|-----------|-----|
-| Prototyping, low-risk changes, solo project | **lean** (Lead + Implementer) — the default |
-| Code that needs a correctness/security gate before it lands | add a **Reviewer** (`--with reviewer`) |
-| High-stakes or high-blast-radius work | **full** pod (`--pod full`) |
-| One Implementer is the bottleneck | `docket pod add implementer` (parallel doers) |
-| Non-software work (research, writing, ops) | pick a **blueprint** (`--blueprint respond`) instead of building roles up by hand |
-
-The Reviewer is the difference between "an agent changed the code" and "a change was
-reviewed before it landed" — the line between a prototype and a change you can let
-into a real codebase.
+`respond`, `operate` and `routine` work in a **folder**, not a repository: the members share one
+working directory (the current directory unless you name another), and there is no git. A hop
+there has no commit or diff to show, so its handoff lists no files and its evidence has an empty
+`commit`, `baseCommit` and `diffStat`; what the pod leaves behind is the files in its folder and its
+records (below). A task on a folder pod runs in that folder, never in a worktree, so a `baseRef` or
+a `prepare` command fails the task before any hop. The HTTP API reports the kind as
+`workspaceKind` (`codebase` or `workdir`).
 
 ### Recipes each shape takes
 
-A blueprint carries the roster, the pipeline and the workspace. A recipe carries only what a
-blueprint cannot: a method, a policy pack, a set of records, a schedule. Nothing ships twice.
+A blueprint carries the roster, the pipeline and the workspace. A **recipe** carries what a
+blueprint cannot: a method, a policy pack, a set of records, a schedule. `docket pod recipes` lists
+them and what each brings; [the recipe library](recipes.md) describes each one.
 
 | Blueprint | Recipes it takes | What the recipe adds |
 |---|---|---|
-| `build` | `tdd`, `intake` (and the other code recipes in [the library](recipes.md)) | `tdd` is a red-then-green pipeline whose `check-red` step fails the task if the new test passes; `intake` is a Lead step that writes a typed brief and a resource check before any code changes |
+| `build` | `tdd`, `intake` and the other code recipes | `tdd` is a red-then-green pipeline whose check fails the task if the new test already passes; `intake` is a Lead step that writes a typed brief and checks resources before any code changes |
 | `respond` | `outward` | the policy pack: ask a person before every `send` tool, and cap the sends |
-| `operate` | none | the blueprint carries its Operator, its approval step and a Reviewer; the built-in high-risk list (`docket setup sandbox classes`) asks a person before a production deploy, a payment or a secret write |
-| `routine` | `records` | a set, a capture pipeline and a weekly report routine; apply it with `docket pod update records` on a `routine` pod |
+| `operate` | none | the blueprint already carries its approval step and Reviewer; the built-in high-risk list (`docket setup sandbox classes`) asks before a production deploy, a payment or a secret write |
+| `routine` | `records` | a record set, a capture pipeline and a weekly report routine |
 
 ```bash
-docket init my-pod --blueprint routine
-docket pod update records             # the recipe is applied to the pod that exists
+docket init --recipe secure-build        # a new pod that starts from a recipe
+docket init my-books --blueprint routine
+docket pod update records --pod my-books # apply a recipe to a pod that exists
 ```
 
----
+### The standard teams of a small business
 
-## The standard teams of a digital business
+The four shapes cover most departments. A department is an instance: a shape, the recipes that
+fit it, and what only you can supply. docket ships no blueprint named after a department; the
+table is a starting point.
 
-The same four shapes sit behind most departments of a small business. A department is an
-**instance**: a shape, the recipes that fit it, and what only you can supply. docket ships no
-blueprint named for a department, and the table is guidance for where to start, not a feature of
-its own.
-
-| Department | Shape | Recipes to apply | What you add |
+| Department | Shape | Recipes | What you add |
 |---|---|---|---|
-| software | `build` | `tdd`, `intake` | the repository and its `verify` command; prose in `INSTRUCTIONS.md`; a policy such as `git-safety` if you want one |
-| ops | `operate` | none | a service or MCP declaration for each system it changes; the runbook as prose; the input its Monitor watches |
-| support | `respond` | `outward` | a service or MCP declaration to read the queue and one to send a reply; the Actor's role overlay naming that send tool; prose for tone and when to escalate; the send quota |
-| growth | `respond` | `outward` | a service or MCP declaration for the channel it publishes or sends on; the Actor's role overlay; prose for audience and voice; a quota |
-| revenue | `respond` | `outward` | the CRM or billing system as a declared service (reads open, writes behind approval); the Actor's role overlay; prose for the rules it must not break |
-| finance | `routine` | `records` | the ledger's columns in the `records/` document; a read-only service or MCP declaration for the books; prose; a policy that asks before anything leaves the machine |
-| insight | `routine` | `records`, or `hacker-news` for the worked example that digests a news site | the sets it compiles from and the source it reads; the report's prose; the routine's schedule |
+| software | `build` | `tdd`, `intake` | the repository and its verify command; instructions in `INSTRUCTIONS.md`; a policy such as `git-safety` |
+| ops | `operate` | none | a service or MCP server for each system it changes; the runbook as instructions; the input its Monitor watches |
+| support | `respond` | `outward` | a service or MCP server to read the queue and one to send a reply; a role file that gives the Actor that send tool; tone and escalation rules; a send quota |
+| growth | `respond` | `outward` | a service or MCP server for the channel it publishes on; the Actor's role file; audience and voice; a quota |
+| revenue | `respond` | `outward` | the CRM or billing system as a declared service (reads open, writes behind approval); the Actor's role file; the rules it must not break |
+| finance | `routine` | `records` | the ledger's columns in the `records/` document; a read-only service or MCP server for the books; a policy that asks before anything leaves the machine |
+| insight | `routine` | `records`, or `hacker-news` as a worked example | the sources it compiles from; the report's instructions; the routine's schedule |
 
-Each row uses only what the sections above describe: a blueprint at `docket init --blueprint
-<shape>`, the recipe with `docket pod update <recipe>`, a service with `docket setup service`
-(below), and your own prose, role overlay and policy. The first two are shipped; the last column
-is yours. A department that needs a role the roster lacks gets it with `docket pod add <role>` or
-a role file, as in "Role archetypes".
+A `respond` pod's Actor holds no send tool until you give it one: its role file names the send
+tool, and the `outward` recipe makes every send ask a person and caps them. A department that
+needs a role the roster lacks gets it with `docket pod add <role>` or a role file.
 
 ---
 
 ## A pod reaches a service
 
-A pod reaches an HTTP API without anyone writing a program for it. A **service** is a document:
-the address, how to authenticate and the operations a pod may perform. Each operation becomes a
-tool `svc__<service>__<operation>` that passes through the same gate as every other tool.
+A pod can call an HTTP API without anyone writing code for it. A **service** is a document: the
+address, how to authenticate, and the operations a pod may perform. Each operation becomes a tool
+named `svc__<service>__<operation>` that passes the same gate as every other tool.
 
 ```yaml
 # crm.yaml
@@ -239,51 +364,34 @@ operations:
     method: POST
     path: /contacts
     body: {type: object, properties: {email: {type: string}}, required: [email]}
-  - {name: delete_contact, method: DELETE, path: "/contacts/{id}", params: [{name: id, in: path, type: integer}]}
 ```
 
 ```bash
 printf '%s' "$CRM_TOKEN" | docket setup secret set crm --stdin   # the value is never an argument
-docket setup service add crm.yaml                                # or: add crm --from-openapi spec.yaml
-docket setup service list                                        # header and secret names, never a value
+docket setup service add crm.yaml          # or: docket setup service add crm --from-openapi spec.yaml
+docket setup service list                  # header and secret names, never a value
 ```
 
 A pod can also carry its own `services/` directory, applied with `docket pod update`.
 
-- **The access rule.** A `GET` is `read` unless the document declares it `send`. A `POST`, `PUT`,
-  `PATCH` or `DELETE` is always `send`. A `send` operation reaches only a role whose own `tools`
-  list names it (`svc__crm__create_contact`, or `svc__crm` for every operation), so the roles that
-  read are never offered a write.
-- **A write asks a person.** The approver sees the whole call, credentials removed; every other
-  copy docket keeps is redacted. It is audited as `tool.send`, and a policy `limit` with
-  `service: crm` caps the sends to that service as one count.
-- **`DELETE` is one call at a time.** Its approval offers `approve_once` and `deny` only, never
-  "approve for this task".
-- **The perimeter is the service's host.** The call is made by docket's own process, not from the
-  jail. It may reach the `baseUrl` host and the hosts the document lists, nothing else: another
-  host, a redirect off the list, and a private, loopback or link-local address are refused, and
-  the last only unless the document lists that host. A path parameter is encoded, never
-  concatenated. Response size and time are bounded.
-- **The secret is never seen by the model.** `${secret:crm}` is resolved when the call runs and
-  goes only into the request header. It does not enter the prompt, the trace or the audit log,
-  and it is removed from a response that echoes it back.
-- **A call names its task.** Every call carries `X-Docket-Task: <task id>`; a document that
-  declares `idempotencyHeader` also sends a key derived from the task, step, operation and body,
-  so a service can recognize the call a resumed hop repeats.
+What an operation may do follows from its method. A `GET` is a read; `POST`, `PUT`, `PATCH` and
+`DELETE` are `send` operations, which reach only a role whose own `tools` list names them
+(`svc__crm__create_contact`, or `svc__crm` for all of them) and ask a person before every call. The
+token is resolved when the call runs and never enters the prompt, the trace or the audit log; the
+call can reach only the service's own hosts. The full rules, including quotas and the one-call-at-a-
+time `DELETE`, are in [Security: reaching a service you declared](SECURITY-SIMPLE.md#reaching-a-service-you-declared-a-document-not-a-program).
 
-Limits: a header token only (no OAuth grant), JSON in and out, and one name is never both a
-service and an MCP server. It has been exercised against a local fake service, not a live third
-party. The policy side is in [Security](SECURITY-SIMPLE.md#acting-outside-the-machine-the-send-tool);
-the `outward` recipe README shows the same service wired to an Actor.
+Limits: a header token only (no OAuth), JSON in and out, and one name is never both a service and
+an MCP server.
 
 ---
 
 ## A pod's records
 
-A pod that compiles reports, keeps a register or captures data needs a place for it that is not
-a file the model must read whole. A pod's **records** are declared tables in one SQLite file the
-pod owns, at `state/workspaces/pods/<pod>/records.sqlite` under `DOCKET_HOME`, beside the pod's
-`memory.json`. docket's own state (tasks, trace, audit, approvals) stays where it is.
+A pod that compiles reports or keeps a register needs somewhere to put rows that is not a file the
+model must read whole. A pod's **records** are declared tables in one SQLite file the pod owns
+(`~/.docket/state/workspaces/pods/<pod>/records.sqlite`). docket's own state (tasks, trace, audit)
+stays where it is.
 
 ```yaml
 # records/entries.yaml, in a directory applied with `docket pod update`
@@ -297,34 +405,23 @@ columns:
 ```
 
 A column is a `string`, `integer`, `number`, `boolean` or `date`. `docket pod update` creates the
-table, or adds a column to it; it never removes, renames or retypes one, and it refuses a document
-that tries.
+table or adds a column; it never removes, renames or retypes one, and refuses a document that tries.
 
-**The four tools.** A hop of a pod with a set is offered:
+A hop of a pod with a record set is offered four tools:
 
 | Tool | Kind | What it does |
 |---|---|---|
-| `rec__<set>__add` | record | adds a row; its parameters are the set's columns. With a `key`, an add whose key exists returns the existing row, so a resumed hop that repeats the call writes once |
+| `rec__<set>__add` | record | adds a row; its parameters are the set's columns. With a `key`, adding a row whose key exists returns the existing row, so a repeated call writes once |
 | `rec__<set>__update` | record | changes one row, found by `_id` or by the key; it cannot change the key |
-| `rec__query` | read | runs one `SELECT` on a read-only connection, with a row bound and a time bound |
+| `rec__query` | read | runs one `SELECT` on a read-only connection, bounded in rows and time |
 | `rec__export` | write | writes a query's rows as CSV or Markdown into the hop's working directory; the rows do not pass through the model |
 
-docket fills `_task`, `_session`, `_step`, `_role` and `_at` on every row from the hop, never from the
-model's arguments; an argument that names one is refused. A role holds the tools by naming
-`rec__<set>`, `rec__query`, `rec__export` or `rec` (all of them) in its `tools`. A row lives outside
-the project, so a role that denies `write` keeps add and update and loses only `rec__export`, which
-writes a file; to keep a role from changing rows, deny `record` (`cannot: [record]`) or list its tools,
-which is how the `records` recipe's Reviewer checks a set and never changes it. No record tool is `send`: the tools do not
-send a record anywhere, and a policy `ask` on `rec__*` is your choice.
-
-**What the jail can and cannot write.** The tools run in docket's process, and the records file is
-not under any directory the jail is given. With isolation on, a command the model runs cannot read
-or write it, and `rec__export` writes only inside the hop's own roots (a path outside them is
-refused). With isolation off, a shell command is not confined to anything, so the file's
-protection is the tools' discipline and your file permissions, not a boundary. The records file
-is a working store, not a tamper-evident log: unlike `audit.log` it has no hash chain.
-
-You read them yourself, read-only:
+docket fills `_task`, `_session`, `_step`, `_role` and `_at` on every row from the hop, never from
+the model, so each row traces back to the task that wrote it. A role holds the tools by naming
+`rec__<set>`, `rec__query`, `rec__export` or `rec` (all of them) in its `tools`. Rows live outside
+the project, so a role that denies `write` keeps add and update and loses only `rec__export`; to
+stop a role changing rows, deny `record` (`cannot: [record]`). What the jail can and cannot reach
+of the records file is in [Security](SECURITY-SIMPLE.md#a-pods-records-what-the-jail-can-and-cannot-write).
 
 ```bash
 docket pod records                          # the sets and their row counts
@@ -332,93 +429,66 @@ docket pod records entries --limit 20       # the rows
 docket pod records entries --sql "SELECT title, amount FROM entries ORDER BY amount DESC" --csv out.csv
 ```
 
-The plan of record reads the same rows over the HTTP API (`GET /pods/<pod>/records` and
+A program reads the same rows over the HTTP API (`GET /pods/<pod>/records` and
 `GET /pods/<pod>/records/<set>`). `docket pod export` writes the `records/` documents back, not the
 rows. Not covered: deleting rows, a set shared between pods, vector search.
 
 ---
 
-## Session keys & isolation
+## Which model each role runs on
 
-Pod members share the project's session-key namespace (`agent:<project>:<key>`), which keeps the
-pod's conversation context together and **isolated from every other project**. Dispatch runs each
-task on its own per-task session (`agent:<project>:<task_id>`) so tasks don't bleed into each
-other. The real isolation
-primitive, though, is the **per-member workspace** — session keys isolate conversation; separate
-workspaces isolate files, memory, and identity.
+Each role has a **model class**: `cheap` for coordination (Lead, Analyst, Writer, Monitor) and
+`strong` for writing code, researching and judging (Implementer, Reviewer, Researcher, Operator,
+Actor). The machine's model policy maps each role to a model; a provider's preset fills it for you,
+and you override one role at a time:
 
----
+```bash
+docket setup model                                       # the role -> model table and its source
+docket setup model set reviewer anthropic/claude-opus-5-5
+```
 
-## Per-role model policy
-
-Each role maps to the **cheapest model adequate for its workload** — coordination is
-cheap-class; the Implementer and the Reviewer get the strong class. Change a
-role once and every policy-following agent re-resolves; override per-pod with a role overlay or set per step (`model:` in the pipeline). A
-starter or custom archetype with no dedicated policy-table row falls back to resolving through its
-own `modelClass` (`cheap`/`strong`) instead of the global default — see `docket pod roles <name>`
-for what class a given role carries.
-
-| Role | Default class |
-|------|---------------|
-| Lead | cheap |
-| Implementer | strong |
-| Reviewer | strong |
-
-See the [Command Reference](commands.md) for every flag.
+A pipeline step's `model:` picks the model for one hop. A role file sets only the class
+(`model: cheap` or `model: strong`); a role of your own with no row in the policy resolves through
+that class until you pin it with `docket setup model set <role> <model>`. Registering
+providers, gateways and local endpoints is in [Models and gateways](MODEL-GATEWAYS.md).
 
 ---
 
 ## Command reference (teams)
 
 ```bash
-# Provision / resize a pod
-docket init                               # lean pod for the cwd (id, path, stack derived from it)
-docket init <project> [path]              # lean pod (Lead + Implementer)
-docket init <project> [path] --pod full   # + Reviewer
-docket init <project> [path] --with reviewer
-docket init <project> [path] --blueprint <name>   # build (default) | respond | operate | routine
-docket pod recipes                      # the shipped recipes and your own, what each brings
-docket init --recipe <name|dir>          # + a recipe (a team, a policy pack, a methodology) or
-                                         #   your own directory; a committed .docket/ is applied
-                                         #   by plain `docket init`
-docket pod update <name|dir>    # apply a recipe name or a directory such as .docket
-docket pod export [<dir>]      # write the pod's own scope back to .docket/
-docket pod validate [<dir|file>]       # check every kind: document before applying
-docket pod show                         # list members
-docket pod add <role> [--count N]
-docket pod add <role> [--pod <name>] [--count N]  # same, from outside the repo
+# Create and resize a pod
+docket init [<pod>] [<path>] [--pod full] [--with <role,...>]
+docket init [<pod>] --blueprint build|respond|operate|routine [--workdir <dir>]
+docket init --recipe <name|dir>
+docket pod show
+docket pod add <role> [--count N] [--verify "<cmd>"]
 docket pod remove <member-id>
-docket pod delete                      # tear down the whole pod
+docket pod delete --confirm <pod>
 
-# Role archetypes
-docket pod roles                        # every registered archetype
-docket pod roles <name>                 # one archetype's full definition
-docket pod update <file.yaml>             # register/override a custom archetype
-docket pod validate [file.yaml]        # dry-run schema + template validation
+# Roles, recipes and configuration
+docket pod roles [<name>]
+docket pod recipes [<name>]
+docket pod validate [<dir|file>]
+docket pod update [<recipe|dir|file>]
+docket pod export [<dir>]
+docket pod plan [--pipeline <file>]
+docket pod set verify "<cmd>" --member <member-id>
 
-# Services and records (the sections above)
-docket setup secret set <NAME> --stdin           # a token, by prompt or stdin, never an argument
+# Services and records
+docket setup secret set <name> --stdin
 docket setup service add <file> | <name> --from-openapi <spec>
 docket setup service list | remove <name>
-docket pod records [<set>] [--sql "<SELECT>"] [--limit N] [--csv FILE]   # read-only
+docket pod records [<set>] [--sql "<SELECT>"] [--limit N] [--csv FILE]
 
-# Run the pipeline
+# Work
 docket task add [--priority high|normal|low] [--brief FILE.json] "<task>"
 docket task list
-docket run
-docket pod add implementer --verify "<cmd>"   # Implementer's mechanical gate
-docket pod set verify "<cmd>" --member <member-id>
-docket start                             # autonomous: drive every pod's queue
-
-# The operator loop: what needs you, and answering it
-docket inbox [--json] [--since <iso>] [--peek]           # everything across every pod that needs you
-docket task answer <task-id> [--pod <project>]                  # see + answer one task's parked question
-docket task answer <task-id> [text]                   # answer, non-interactively
-docket task pregrant <task-id> "<command>"             # pre-approve one exact call
-docket setup notify list                                # who gets notified, and how much they see
-docket setup notify flush                               # push pending notifications now
-
+docket run [--resume] [--dry-run]
+docket inbox
+docket task answer <escalation-id|task-id> [text] [--option <id>] [--field k=v]
+docket task pregrant <task-id> "<command>"
+docket start [--foreground]
 ```
 
-> Every project's pod owns its own task queue and runs (see above). There is no org-wide
-> queue.
+Every flag is in the [Command Reference](commands.md).

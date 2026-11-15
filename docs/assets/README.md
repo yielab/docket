@@ -22,7 +22,15 @@ real CLI through every scene against a live OpenAI-compatible endpoint (default
 capture root rendered as `~`. It takes about five minutes because the gate scene waits out the
 120-second approval timeout. A local model's output varies run to run, so copy what the new run
 actually printed into the scene lists in the renderer: elide with `⋯`, never reword or invent a
-line. The current scenes were captured on 2026-10-09 against a local 16k-context model; the gate scene was re-captured on 2026-11-07 after the high-risk classes became one list applied by the gate. The `setup sandbox` lines of `isolation.png` were re-transcribed on 2026-10-13 from the real command on this host after bwrap was deleted (Landlock, network `none`). The CLI prints its plain voice (`ok`, `->`, `!`) when piped, which is what a transcript is, so the scenes show those prefixes. The local model may park a consultation before delegating; when it does, the capture is continued by answering it (`docket inbox`, `docket task answer <id> --option <id>`, `docket run`) in the same throwaway home, and the scene shows that round.
+line.
+
+The current scenes were captured against a local 16k-context model: the journey on 2026-10-09, the
+gate scene again on 2026-11-07, and the `setup sandbox` lines of `isolation.png` transcribed on
+2026-10-13 from the real command (Landlock, network `none`). The CLI prints its plain voice (`ok`,
+`->`, `!`) when piped, which is what a transcript is, so the scenes show those prefixes. When the
+local model parks a consultation before delegating, continue the capture in the same throwaway home
+by answering it (`docket inbox`, `docket task answer <id> --option <id>`, `docket run`); the scene
+then shows that round.
 
 ## Regenerate and verify
 
@@ -48,8 +56,8 @@ copy. A maintainer still visually inspects all three outputs when refreshing the
   a dashboard, a hosted UI, or a line the CLI did not print.
 - Use anonymized project names and `~` paths. Never capture a real client, username, token, URL, or
   approval identifier.
-- Lead with isolation, governed side effects, and inspectable evidence. Cost remains a labelled
-  estimate, never the headline.
+- Lead with isolation, governed side effects, and inspectable evidence. Show measured tokens,
+  never a dollar figure.
 - Prefer one image with a clear product question over a collage of command output.
 - Delete replaced assets instead of retaining an unreferenced screenshot “for later”; Git history
   is the archive.

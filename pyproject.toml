@@ -7,7 +7,7 @@ build-backend = "hatchling.build"
 [project]
 name = "docket"
 version = "0.3.0-beta.1"
-description = "docket runs teams of coding agents and governs what they may do"
+description = "docket staffs, governs and records teams of AI agents"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]

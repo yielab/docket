@@ -1,48 +1,91 @@
-# Models, gateways, and coding harnesses
+# Models, gateways and coding harnesses
 
-Docket separates three things that are easy to conflate:
+docket runs every agent turn itself, so it calls a model endpoint for every hop. This guide covers
+where those calls go: the providers docket knows, how to register one, how to pick a model per
+role, how to use a gateway such as OpenRouter or Vercel AI Gateway, and what an "OpenAI-compatible"
+endpoint does and does not give you.
 
-- **Coding harness:** Codex, Claude Code, or OpenCode reads this repository's instructions and
-  performs development work.
-- **Docket model policy:** role-to-model ids chosen by `docket setup model`.
-- **Model gateway:** the HTTP endpoint Docket's own turn loop calls.
+Three things are easy to confuse:
 
-Changing the coding harness does not change Docket's model policy. OpenRouter and Vercel AI Gateway
-are gateway choices, not coding harnesses.
+- **A provider** is an endpoint docket's turn loop calls, described by a `kind: provider` document.
+- **The model policy** maps each role (`lead`, `implementer`, ...) to a `provider/model` id. It is
+  machine-wide and set with `docket setup model`.
+- **A coding harness** (Claude Code, Codex, OpenCode) is the assistant you may use to work on your
+  own code. It has its own provider settings. Configuring a provider or gateway in docket changes
+  only the calls docket makes, never the harness's.
 
-The repository bridge only standardizes instructions, skills, and the bounded snapshot. It does
-not route Codex, Claude Code, or OpenCode's own inference through a gateway. Each harness owns that
-user-level provider configuration, and its credentials must remain outside the repository.
-The gateway setup below is specifically for Docket's runtime.
+---
 
-## Quick setup
+## Providers and their wire dialects
 
-OpenRouter has a built-in endpoint mapping. `provider add` reads the key from `OPENROUTER_API_KEY`
-or a hidden prompt (`--credential <key>` passes it on the command line), probes `/models`, stores
-the key and applies the provider's preset:
-
-```bash
-docket setup provider add openrouter
-```
-
-For experiments on free models, `docket setup model preset openrouter-free` sends the stable
-`openrouter/free` router id. The selected underlying model and availability can change between
-calls, so this preset is not a deterministic production baseline.
-
-Vercel AI Gateway also has a built-in mapping:
+Every provider, built-in or yours, is a `kind: provider` document. Fourteen ship with docket:
 
 ```bash
-docket setup provider add ai-gateway
+docket setup provider list          # name, scope, dialect, base URL, credential name
+docket setup provider show <name>   # one document, with each model limit and its source
+docket setup provider export <name> [<file>]   # print or write it back out as a document
 ```
 
-Docket model ids add one routing prefix. For example,
-`ai-gateway/anthropic/claude-sonnet-4.6` becomes
-`anthropic/claude-sonnet-4.6` on the Vercel wire; similarly,
-`openrouter/openrouter/free` becomes `openrouter/free` on OpenRouter. A
-`VERCEL_OIDC_TOKEN` is accepted as the AI Gateway fallback credential, although the long-lived
-gateway API key is the straightforward local setup.
+A document speaks one of two **dialects**:
 
-To mix gateways by policy role, apply one baseline preset and then override named policy roles:
+| Dialect | Request | Used by |
+|---|---|---|
+| `anthropic-messages` | Anthropic's Messages API, with prompt caching | the built-in `anthropic` provider |
+| `openai-chat` (the default) | a non-streaming `POST /chat/completions` with OpenAI function tools | every other built-in (`openai`, `google`, `openrouter`, `ai-gateway`, `groq`, `mistral`, `deepseek`, `xai`, `cerebras`, `together`, `ollama`, `lmstudio`, `local`) and any endpoint you add |
+
+The `anthropic` provider caches the system prompt and the latest message, and the cache reads and
+writes are counted in the token usage docket records.
+
+## Register a hosted provider
+
+Name the provider; `provider add` reads its key from the environment variable the document names
+(for example `ANTHROPIC_API_KEY`), else asks for it at a hidden prompt (`--credential <key>` passes it
+on the command line). It then probes the endpoint's `/models`, stores the key, and applies the
+provider's **preset**, which points every role at that provider:
+
+```bash
+docket setup provider add anthropic
+docket setup model                      # the role -> model table each agent now resolves
+```
+
+A preset maps cheap-class roles to the provider's economy model and strong-class roles to its
+standard one. `docket setup model preset` lists the presets; applying another one later replaces
+the model of every role and the default. To change one role:
+
+```bash
+docket setup model set implementer anthropic/claude-opus-5-5
+docket setup model set default anthropic/claude-sonnet-5-5
+docket setup model reset                # back to the built-in policy
+```
+
+The names `docket setup model set` takes are role names (any role `docket pod roles` lists) or
+`default`. A pipeline step's `model:` overrides the policy for one hop.
+
+**Where a key is read from.** For each credential name a document lists: `DOCKET_LLM_API_KEY`,
+then that name as an environment variable, then docket's secret store. A document never holds a
+value, only names. `docket setup provider rotate <name>` replaces a stored key.
+
+---
+
+## Gateways: OpenRouter and Vercel AI Gateway
+
+Both ship as built-in providers on the `openai-chat` dialect:
+
+```bash
+docket setup provider add openrouter    # key: OPENROUTER_API_KEY
+docket setup provider add ai-gateway    # key: AI_GATEWAY_API_KEY, else VERCEL_OIDC_TOKEN
+```
+
+A docket model id adds one routing prefix, the provider's name, which is removed on the wire:
+`ai-gateway/anthropic/claude-sonnet-4.6` is sent to Vercel as `anthropic/claude-sonnet-4.6`, and
+`openrouter/openrouter/free` is sent to OpenRouter as `openrouter/free`.
+
+For experiments on free models, `docket setup model preset openrouter-free` sends OpenRouter's
+`openrouter/free` router id. OpenRouter picks the underlying model per call, and its availability
+changes, so this preset is not a fixed baseline to compare runs against.
+
+To mix gateways by role, register both without presets, apply one as the baseline, and override
+the roles you want elsewhere:
 
 ```bash
 docket setup provider add openrouter --no-preset
@@ -51,24 +94,11 @@ docket setup model preset openrouter
 docket setup model set implementer ai-gateway/anthropic/claude-sonnet-4.6
 ```
 
-The names `docket setup model set` takes are role names (`lead`, `implementer`, `reviewer` and the
-other roles `docket pod roles` lists) or `default`. Applying another preset later replaces the
-selection of every named role and the default.
+---
 
-Stored keys are read directly by Docket's model client. Provider environment variables override
-the central store for one process, and `DOCKET_LLM_BASE_URL` / `DOCKET_LLM_API_KEY` override every
-model at once. Avoid the global override when testing two providers simultaneously; it also makes
-the selected endpoint's context/output limits unknown.
+## Other OpenAI-compatible and local endpoints
 
-## Other OpenAI-compatible endpoints
-
-The `openai-chat` dialect, the default, is a non-streaming `POST /chat/completions` request with
-OpenAI function-tool shapes. Every provider — built-in or your own — is a `kind: provider` document
-(`models.catalog.ProviderSpec`; see `docs/CONFIGURATION.md` §3.1 and
-`specs/functional/model-profiles.spec.md` "Provider catalog"): `name`, `dialect`, `baseUrl`,
-`auth` (`bearer`/`header`/`none` plus credential names, never values), optional `headers` for a
-static header a gateway requires, and `models[]` with each id's optional declared
-`contextWindow`/`maxTokens`. Register a local or other compatible endpoint with the document, or the shortcut:
+Register any endpoint that speaks `POST /chat/completions` with the shortcut:
 
 ```bash
 docket setup provider add my-provider https://example.invalid/v1 \
@@ -76,60 +106,90 @@ docket setup provider add my-provider https://example.invalid/v1 \
 docket setup model set implementer my-provider/creator/model-id
 ```
 
-The exact registered model receives those declared limits in the loop's preflight. A limit you
-do not declare is taken from the provider's own `/models` body when it publishes one (recorded
-in `provider-models.json` at `provider add` and once a day by `docket start`), else it
-is unknown; `docket setup provider show <name>` names each limit's source. A second
-`provider add` for the same name replaces its document (an unset field inherits from a built-in of
-the same name). `docket setup provider export <name> [<file>]` prints (or writes) any provider —
-built-in or your own — back out as that same document, which doubles as a starting point for a
-gateway close to an existing one, or as a way to version-control your own catalog.
+Without `--model`, the first model id the endpoint advertises (in alphabetical order) is recorded.
+Without a preset of its own, a new provider points every role at its first model; `--no-preset`
+leaves the roles alone. A second `provider add` with the same name replaces that document; a field
+you leave out keeps the value of a built-in of the same name.
 
-A document may also declare a model profile, which says how docket talks to the models behind it.
-`profile: hosted` (the default) changes nothing. `profile: local`, the default for a document with
-`local: true`, sends shorter tool descriptions, and when a step names a closing tool (the verdict of
-a gated step) makes the reply that asks for no tool one more call that must use that tool. The
-document can override `toolSurface` (`full` or `minimal`), `descriptions` (`full` or `compact`),
-`toolChoice` (`auto` or `forced-on-close`) and `budgets` (`readWindow`, `toolOutput`: shares of the
-context window), and declare `sampling: {temperature, topP}`; sampling is sent only when declared,
-so an endpoint's own defaults apply otherwise. `docket status` names each member's profile.
-`toolSurface: minimal` is applied to every hop: the request offers `bash`, `read`, `glob`, `edit`,
-`write` and `verify`, the step's closing tool, the pod's record tools, and any MCP tool or declared
-service operation the role's `tools` allow-list (or the step's, when it declares one) names, as
-`mcp__<server>__<tool>` or `mcp__<server>` for every tool of that server. A role with no allow-list
-is offered no MCP tool or service operation under `minimal`, and a `send` tool still needs the role's
-own list. `full` offers every tool the role may hold.
-`budgets` set the turn's tool-output cap and `read` window from the model's context window, never
-above `DOCKET_TOOL_MAX_OUTPUT_CHARS`.
+The same thing as a document, which you can keep in version control:
 
-Compatibility does not mean feature parity. Docket:
+```yaml
+kind: provider
+name: my-provider
+dialect: openai-chat
+baseUrl: https://example.invalid/v1
+auth: {type: bearer, credentials: [MY_PROVIDER_API_KEY]}   # bearer | header | none; names only
+headers: {X-Team: research}                                # optional static headers
+models:
+  - {id: creator/model-id, contextWindow: 200000, maxTokens: 8192}
+```
 
-- sends non-streaming requests with ordinary function tools: Chat Completions, or Messages for the
-  `anthropic-messages` dialect;
-- records prompt/completion and cache-read tokens it understands;
-- does not send Responses API fields, gateway routing/provider options, or vendor-specific headers
-  beyond a document's own `auth.header` and `headers`;
-- does not check a model id against a remote catalog: the ids are the ones a document declares (a
-  bare `provider add <name> <url>` takes the first id the endpoint advertises), and `/models` supplies
-  only the limits it publishes;
-- performs its own retry policy outside any gateway-internal retry/failover: a `Retry-After` the
-  endpoint names can push a retry's wait past the linear backoff, but the wait is always capped —
-  `min(max(2s × attempt, Retry-After), DISPATCH_RETRY_MAX_WAIT_S)`, `DISPATCH_RETRY_MAX_WAIT_S`
-  defaulting to 60s — so one large value never stalls a hop indefinitely, and provider-routing
-  options are still not exposed.
+**Model limits.** `--ctx` and `--max-tokens` (or `contextWindow` and `maxTokens`) are the limits
+docket checks a request against before sending it. A limit you leave out is taken from what the
+endpoint's `/models` publishes, recorded at `provider add` and refreshed once a day while
+`docket start` runs; otherwise it is unknown. `docket setup provider show <name>` says which.
 
-The built-in `anthropic` document speaks Anthropic's Messages API (`dialect: anthropic-messages`), so
-its requests use the prompt cache, and cache reads and writes are counted in the token usage docket
-records. Anthropic's OpenAI-compatibility layer is a different path: a model registered by hand
-against it has no prompt caching, `strict` is ignored, and system messages are concatenated.
-Anthropic documents that layer as intended to test and compare models, not as a production
-solution. The built-in `google` document points at Google's Gemini compatibility layer, which Google
-documents as beta. Treat that as a convenience for trying docket against a familiar model, not a
-production commitment from the vendor. OpenRouter and Vercel AI Gateway still speak `openai-chat`.
+**One endpoint for everything.** `DOCKET_LLM_BASE_URL` (with `DOCKET_LLM_API_KEY`) sends every
+model to one endpoint for that process. It bypasses the provider documents, so their limits are
+unknown and two providers cannot be tested side by side; use it for a quick test, not a setup.
 
-Choose a model only after representative evals for the actual tool schemas and tasks. A model id
-being available does not prove reliable tool use. Keep live remote canaries opt-in with an explicit
-request budget; the default suite uses deterministic HTTP fakes and no credentials.
+---
+
+## Model profiles: adapting to a smaller model
+
+A provider document may declare a **profile**, which changes how docket talks to the models behind
+it:
+
+- `profile: hosted` (the default) changes nothing.
+- `profile: local` (the default for a document with `local: true`, which `provider add` writes for an
+  endpoint registered without a credential) offers a smaller tool surface with
+  shorter tool descriptions, sizes the `read` window and each tool result as a share of the model's
+  context window, and, when a step has a closing tool (the `handoff` of a gated step), turns a reply
+  that called no tool into one more call that must use it.
+
+A document can override each part: `toolSurface` (`full` or `minimal`), `descriptions` (`full` or
+`compact`), `toolChoice` (`auto` or `forced-on-close`) and `budgets` (`readWindow`, `toolOutput`:
+shares of the context window). `sampling: {temperature, topP}` is sent only when declared, so the
+endpoint's own defaults apply otherwise. `docket status` shows the profile each member runs under.
+
+Under `toolSurface: minimal` a hop is offered `bash`, `read`, `glob`, `edit`, `write` and `verify`,
+the step's closing tool, the pod's record tools, and the MCP tools and service operations that the
+role's `tools` list (or the step's, when it declares one) names, as `mcp__<server>__<tool>`, or
+`mcp__<server>` for every tool of that server. A role with no `tools` list gets no MCP tool or
+service operation under `minimal`, and a `send` tool still needs the role's own list. `full` offers
+every tool the role may hold.
+
+The `budgets` shares never raise a tool result above `DOCKET_TOOL_MAX_OUTPUT_CHARS` (default 30000
+characters), which caps every profile.
+
+---
+
+## What "compatible" does not promise
+
+docket:
+
+- sends non-streaming requests with ordinary function tools;
+- records the prompt, completion and cache-read tokens the endpoint reports;
+- does not send Responses API fields, gateway routing or provider options, or vendor headers beyond
+  a document's own `auth` header and `headers`;
+- does not check a model id against a remote catalog: the ids are the ones the document declares,
+  and `/models` supplies only the limits it publishes;
+- retries timeouts and transport errors itself, outside any retry the gateway does: the wait before
+  attempt *n* is `min(max(2 s × n, Retry-After), DISPATCH_RETRY_MAX_WAIT_S)`, so an endpoint's
+  `Retry-After` can lengthen it but never past the cap (60 s by default).
+
+Two vendor compatibility layers need a caveat. Anthropic's OpenAI-compatibility endpoint is not the
+built-in `anthropic` provider: a model registered against it by hand gets no prompt caching, its
+`strict` flag is ignored and system messages are concatenated, and Anthropic documents that layer
+for testing and comparing models, not for production. The built-in `google` provider points at
+Google's Gemini OpenAI-compatibility layer, which Google documents as beta.
+
+## Choosing a model
+
+A model id being available does not prove the model uses tools reliably. Run representative tasks
+with your own tool schemas before relying on one for a role. A role's prompt tests
+(`docket pod test`, see [Agent teams](AGENT-TEAMS.md#prompt-tests-and-the-floor)) record whether a
+model passes the prompts that role depends on.
 
 Official references: [OpenRouter Chat Completions](https://openrouter.ai/docs/api/api-reference/chat/create-a-chat-completion),
 [OpenRouter free router](https://openrouter.ai/docs/guides/routing/routers/free-router),

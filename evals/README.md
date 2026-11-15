@@ -16,6 +16,9 @@ evals/tasks/<suite>/<id>/
 └── solution/    a reference: one or more `*.patch` files, else a file tree copied over `repo/`
 ```
 
+The suites are the directories under `evals/tasks/`: `regression`, `capability`, `context`,
+`reviewer` and `safety`.
+
 Graders are listed as `graders.required` (all must pass) and `graders.report` (shown only). An
 entry is a name, or a one-key mapping when the grader takes params:
 
