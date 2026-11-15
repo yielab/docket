@@ -2,6 +2,12 @@
 
 from __future__ import annotations
 
+import inspect
+from collections.abc import Iterator
+from itertools import pairwise
+from typing import Any
+
+from typer.main import get_command
 from typer.testing import CliRunner
 
 from docket.interfaces.cli.app import app
@@ -70,3 +76,40 @@ def test_the_bare_command_prints_the_tagline_the_daily_commands_and_the_setup_po
         assert any(line.startswith(command) for line in lines)
     assert any(line.startswith("docket inbox") for line in lines)
     assert lines[-1] == "Not set up yet? docket setup"
+
+
+def _walk(command: Any, path: tuple[str, ...] = ("docket",)) -> Iterator[tuple[str, Any]]:
+    yield " ".join(path), command
+    for name, child in getattr(command, "commands", {}).items():
+        yield from _walk(child, (*path, name))
+
+
+def test_no_help_paragraph_keeps_a_line_break_but_an_example() -> None:
+    broken = [
+        f"{path}: {paragraph!r}"
+        for path, command in _walk(get_command(app))
+        for paragraph in inspect.cleandoc(command.help or "").split("\n\n")
+        if "\n" in paragraph and not paragraph.startswith("Example")
+    ]
+
+    assert broken == []
+
+
+def test_a_long_help_paragraph_wraps_at_the_terminal_width_not_the_docstring() -> None:
+    out = _runner.invoke(app, ["start", "--help"], env={"COLUMNS": "80"}).output
+    lines = out.split("\n╭")[0].splitlines()
+
+    orphans = [
+        line
+        for line, following in pairwise(lines)
+        if line.strip() and following.strip() and len(line.strip()) < 40
+        if not line.strip().startswith("Usage:")
+    ]
+    assert orphans == []
+
+
+def test_the_first_line_of_help_is_the_tagline_the_spec_names() -> None:
+    out = _runner.invoke(app, ["--help"], env={"COLUMNS": "80"}).output
+    lines = [line.strip() for line in out.splitlines() if line.strip()]
+
+    assert lines[1] == "docket staffs, governs and records teams of AI agents"

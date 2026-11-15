@@ -287,3 +287,35 @@ class TestModelRegistryEntries:
             assert issues == 1
             assert "default" in out
             assert "not-a-model-id" in out
+
+
+class TestFixReport:
+    """`docket setup --fix` is the repair; its report neither points back at itself nor prints an empty section."""
+
+    def test_the_fix_run_does_not_send_the_reader_back_to_fix(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        with _seed(tmp_path, monkeypatch, full_workspace=False):
+            rc = _setup_check.run_check(json_out=False, do_fix=True)
+            out = capsys.readouterr().out
+            assert rc == 1
+            assert "critical issue(s) found" in out
+            assert "Re-sync" not in out
+            assert "docket setup --fix" not in out
+
+    def test_a_pod_only_home_prints_no_empty_template_header(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        from docket.interfaces.cli.commands import pod as _pod
+
+        home = tmp_path / ".docket"
+        (home / "state" / "workspaces" / "projects").mkdir(parents=True)
+        (home / "state" / "fleet.json").write_text(json.dumps({"agents": [], "bindings": []}))
+        with _point_config_at(home), landlock_host():
+            _channel.enable_channel("desktop")
+            build_pod("demo", _pod.pod.DEFAULT_POD_ROLES, codebase="/src/demo")
+            capsys.readouterr()
+            _setup_check.run_check(json_out=False, do_fix=True)
+            out = capsys.readouterr().out
+        assert "demo-lead" in out
+        assert "Template version" not in out
