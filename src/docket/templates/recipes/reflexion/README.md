@@ -1,38 +1,38 @@
 # reflexion
 
-**Practice:** Reflexion — bounded self-critique before verification.
+## What it is for
 
-**Source idea:** an agent's own output is critiqued and revised before it counts as final,
-bounded so the critique-and-revise loop cannot run forever (Shinn et al., "Reflexion: Language
-Agents with Verbal Reinforcement Learning").
+Bounded self-critique, after Reflexion (Shinn et al., "Reflexion: Language Agents with Verbal
+Reinforcement Learning"): a change is critiqued and revised before it counts as final, and the
+critique-and-revise loop has a fixed limit.
 
-**What docket's gates make structural:** `critique`'s `REQUEST-CHANGES` verdict is a real rework
-edge back to `build`, bounded to two cycles by `maxCycles: 2` — not a suggestion an Implementer
-can ignore, and not an unbounded loop either. The pipeline ends at the Reviewer's `APPROVE`; the Implementer's own verify command is the
-gate that runs the suite.
+## What it adds
 
-## Apply it
+- `pipeline.yaml`, bound as the pod's pipeline: `build` (Implementer, gated on its verify command)
+  -> `critique` (Reviewer).
+- The Reviewer's verdict is the last gate: `APPROVE` ends the task, `REQUEST-CHANGES` sends it back
+  to `build`, at most twice. The rework is a pipeline edge, not advice the Implementer can ignore.
+- One member, `reviewer`, added if the pod has none.
 
-For a new pod, or onto one that already has its `lead` and `implementer`:
+## How to use it
 
 ```bash
-docket init --recipe reflexion          # a new pod for the current repository
-docket pod update reflexion    # onto an existing pod
+docket init --recipe reflexion    # a new pod for the current repository
+docket pod update reflexion       # onto an existing pod
 ```
 
-`pod.yaml` names the one member this recipe adds (`reviewer`); `apply` validates the
-roster and `pipeline.yaml` before writing anything, and is safe to run again (a second run plans
-every item `skip`). `--dry-run` prints the plan without writing.
+`docket pod update` checks the roster and the pipeline before it writes anything and is safe to
+run again; `--dry-run` shows the plan without writing.
 
-## Files
-
-- `pod.yaml` — what `apply` reads: `kind: pod`, `name: reflexion`, `members: [reviewer]`.
-- `pipeline.yaml` — `build` (Implementer, gated on its own verify command) -> `critique` (Reviewer,
-  APPROVE/REQUEST-CHANGES verdict, rework -> build, maxCycles 2).
-
-## Undo
+To undo (remove the Reviewer only if this recipe added it):
 
 ```bash
 docket pod unset pipeline
 docket pod remove <project>-reviewer
 ```
+
+## What it does not do
+
+- The critique comes from the Reviewer, a separate read-only member, not from the Implementer's
+  own turn.
+- It has no planning step: the task goes straight to the Implementer.

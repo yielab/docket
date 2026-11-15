@@ -1,39 +1,50 @@
 # spec-writer
 
-**Practice:** test-driven implementation where a different model writes the tests.
+## What it is for
 
-**Source idea:** write the tests first, from the brief alone, with one model; then implement
-against them with another. A model that writes both the tests and the code can make them agree
-with each other instead of with the brief.
+Tests first, written by a different model. One model writes tests from the brief alone; another
+implements against them. A model that writes both the tests and the code can make them agree with
+each other instead of with the brief.
 
-**What docket's gates make structural:** the write-tests step runs before the Implementer and
-is briefed separately to write failing tests from the brief alone. The implementation step is
-gated on `verify: true` (the Implementer's own verify command), so tests must pass to proceed.
-The two steps pin different models (`openai/gpt-4.1-mini` writes the tests,
-`anthropic/claude-sonnet-4-6` implements), whatever the pod's default or any `docket setup model set`
-pin. Set `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` (environment or `secrets.json`) first. To check
-that the new tests really fail on the base, add the `anti-tautology` recipe's step.
+## What it adds
 
-## Apply it
+- `pipeline.yaml`, bound as the pod's pipeline:
+  - `write-tests`: the Implementer role on `openai/gpt-4.1-mini`, told to write failing tests from
+    the brief and no implementation code.
+  - `build`: the Implementer on `anthropic/claude-sonnet-4-6`, gated on its verify command, so the
+    tests must pass for the task to finish.
+- The `model:` on each step wins over the pod's default and over any `docket setup model set` pin.
+- No member, role or setting.
 
-For a new pod, or onto one that already has its `lead` and `implementer`:
+## How to use it
+
+Both providers must be reachable before a task runs. `--no-preset` registers a provider without
+changing the model of every role:
 
 ```bash
-docket init --recipe spec-writer          # a new pod for the current repository
-docket pod update spec-writer    # onto an existing pod
+docket setup provider add anthropic --no-preset
+docket setup provider add openai --no-preset
 ```
 
-`pod.yaml` carries a `description` only (the recipe adds no new members or settings);
-`apply` validates the pipeline before writing anything, and is safe to run again (a second
-run plans every item `skip`). `--dry-run` prints the plan without writing.
+`ANTHROPIC_API_KEY` and `OPENAI_API_KEY` in the environment also work.
 
-## Files
+```bash
+docket init --recipe spec-writer    # a new pod for the current repository
+docket pod update spec-writer       # onto an existing pod
+```
 
-- `pod.yaml` — what `apply` reads: `kind: pod`, `name: spec-writer`, `description`.
-- `pipeline.yaml` — `write-tests` (Implementer role, `model: openai/gpt-4.1-mini`, test-writing instructions) -> `build` (Implementer, `model: anthropic/claude-sonnet-4-6`, gated on its own verify command).
+`docket pod update` checks the pipeline before it writes anything and is safe to run again;
+`--dry-run` shows the plan without writing.
 
-## Undo
+To undo:
 
 ```bash
 docket pod unset pipeline
 ```
+
+## What it does not do
+
+- It does not check that the new tests fail before `build`; that is an instruction to the model.
+  To enforce it, copy the `check-tests-fail-on-base` step of the `anti-tautology` recipe into this
+  pipeline after `build`.
+- It has no planning step and no review.

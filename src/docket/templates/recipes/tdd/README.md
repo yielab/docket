@@ -1,40 +1,45 @@
 # tdd
 
-**Practice:** test-driven development (red -> green -> refactor).
+## What it is for
 
-**Source idea:** write a failing test first, then the smallest change that makes it pass (Kent
-Beck's red-green-refactor cycle).
+Test-driven development (Kent Beck's red, green, refactor): write a failing test first, then the
+smallest change that makes it pass. The recipe checks the "red" step by running the tests, so an
+Implementer cannot skip it.
 
-**What docket's gates make structural:** `check-red` is not advice — it is a `run` command step
-that actually executes the test suite and fails the whole task if the new test does not fail, so
-an Implementer cannot skip "red" and go straight to "green". `green`'s own verify command is a
-second, independent mechanical gate; nothing here counts as done on an agent's own say-so.
+## What it adds
 
-## Apply it
+- `pipeline.yaml`, bound as the pod's pipeline:
+  - `red`: the Implementer writes exactly one new failing test and changes nothing else.
+  - `check-red`: a command step that runs `python3 -m pytest -q`. If the tests pass, the task
+    fails; if they fail, as they should, the task goes on to `green`.
+  - `green`: the Implementer makes the test pass, gated on its verify command.
+- `skills/test-first/SKILL.md`: how to write the one failing test and make it pass without
+  widening scope. It is listed in the agents' prompt and read on demand with the `skill` tool.
+- No member: the pipeline uses the pod's `implementer`.
 
-For a new pod, or onto one that already has its `lead` and `implementer`:
+## How to use it
 
 ```bash
-docket init --recipe tdd          # a new pod for the current repository
-docket pod update tdd    # onto an existing pod
+docket init --recipe tdd    # a new pod for the current repository
+docket pod update tdd       # onto an existing pod
 ```
 
-`pod.yaml` adds no member (the pipeline needs only the pod's `lead` and `implementer`); `apply`
-validates the roster and `pipeline.yaml` before writing anything, and is safe to run again (a second run plans every item
-`skip`). `--dry-run` prints the plan without writing.
+`docket pod update` checks the roster, the skill and the pipeline before it writes anything and is
+safe to run again; `--dry-run` shows the plan without writing.
 
-## Files
+`check-red` runs `python3 -m pytest -q` as written: a command step's `run` takes no `${name}`
+variables. For another test runner, run `docket pod export <dir>`, change that line in
+`<dir>/pipeline.yaml`, then run `docket pod update <dir>`.
 
-- `pod.yaml` — what `apply` reads: `kind: pod`, `name: tdd`, no members.
-- `pipeline.yaml` — `red` (Implementer writes exactly one failing test) -> `check-red` (a `run`
-  command step, routed `on: {pass: fail, fail: green}` so the task fails outright if the new test
-  does not actually fail) -> `green` (Implementer, gated on its own verify command). `check-red`'s command is the literal `python3 -m pytest -q` — the
-  pipeline format's `run` field carries no `${var}`-style interpolation (only a step's
-  `instructions` does), so edit this line by hand if the project's test runner is something else.
-- `skills/test-first/SKILL.md` -- how to write the one failing test and make it pass without widening scope; listed in the prompt, read on demand with the `skill` tool.
-
-## Undo
+To undo:
 
 ```bash
 docket pod unset pipeline
+rm -r ~/.docket/config/pods/<project>/skills/test-first
 ```
+
+## What it does not do
+
+- `check-red` runs the whole suite, not only the new test: any failing test lets the task go on to
+  `green`.
+- It has no refactor step and no review.

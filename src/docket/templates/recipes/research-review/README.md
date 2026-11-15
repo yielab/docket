@@ -1,34 +1,45 @@
 # research-review
 
-Lead -> Researcher -> Analyst -> Writer -> Reviewer, gated on the Reviewer's APPROVE/REQUEST-CHANGES
-verdict with one bounded rework cycle back to the Writer. `researcher`, `analyst`, `writer`
-are starter archetypes and `reviewer` is a built-in one (`docket pod roles`) — no role YAML to add,
-just roster and pipeline.
+## What it is for
 
-It is close to the built-in `respond` pod blueprint's research, draft and review steps, without
-the Actor. Use this recipe when you want that review discipline on a pod that already exists.
+A written deliverable with a review gate: research, analysis and a draft, with a Reviewer who must
+approve the draft. It is close to the `respond` blueprint's research, draft and review steps,
+without the Actor, for a pod that already exists.
 
-## Apply it
+## What it adds
 
-For a new pod, or onto one that already exists:
+- `pipeline.yaml`, bound as the pod's pipeline: `lead` (scopes the question) -> `researcher`
+  (gathers sources) -> `analyst` (draws conclusions) -> `writer` (drafts the deliverable) ->
+  `reviewer`.
+- The Reviewer's verdict is the last gate: `APPROVE` ends the task, `REQUEST-CHANGES` sends it back
+  to the Writer once.
+- Four members, `researcher`, `analyst`, `writer` and `reviewer`, each added if the pod has none.
+  The first three are starter archetypes and `reviewer` is built in (`docket pod roles`), so the
+  recipe ships no role file.
+
+## How to use it
 
 ```bash
-docket init --recipe research-review          # a new pod for the current directory
-docket pod update research-review    # onto an existing pod
+docket init --recipe research-review    # a new pod for the current repository
+docket pod update research-review       # onto an existing pod
 ```
 
-`pod.yaml` names the four members this recipe adds; `apply` validates the
-resulting roster and `pipeline.yaml` before writing anything, and is safe to run again (a
-second run plans every item `skip`). `--dry-run` prints the plan without writing.
+`docket pod update` checks the roster and the pipeline before it writes anything and is safe to
+run again; `--dry-run` shows the plan without writing.
 
-## Files
-
-- `pod.yaml` — what `apply` reads: `members: [researcher, analyst, writer, reviewer]`.
-- `pipeline.yaml` — `lead -> researcher -> analyst -> writer -> reviewer (verdict gate,
-  rework -> writer, maxCycles 1)`.
-
-## Undo
+To undo (remove a member only if this recipe added it):
 
 ```bash
 docket pod unset pipeline
+docket pod remove <project>-researcher
+docket pod remove <project>-analyst
+docket pod remove <project>-writer
+docket pod remove <project>-reviewer
 ```
+
+## What it does not do
+
+- It sends nothing outside the machine; for that, see the `respond` blueprint and the `outward`
+  recipe.
+- It declares no web access: the Researcher reads the web only where the pod's `fetchDomains` and
+  isolation allow it. For a search service, see `web-research`.

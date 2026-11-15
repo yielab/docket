@@ -1,58 +1,54 @@
 # git-safety
 
-A policy pack: two guardrail policies, no roles, no pipeline, no members. Applying it to a pod
-adds nothing to the roster and changes no dispatch step -- it only narrows what `bash` may do
-inside that pod's own turns.
+## What it is for
 
-**Threat model, in three sentences.** An agent under time pressure (or one following an
-adversarial instruction smuggled into its context) can lose real work with a single unattended
-git command -- a force-push overwrites another operator's commits, `git reset --hard`/`git clean
--f` discard uncommitted work with no undo, and `git branch -D`/`git checkout -- .` destroy a
-branch or working-tree edits outright. None of docket's exec allowlist or role denials stop
-these: `git` itself is allowlisted (security-gates.spec.md), so the classifier never sees the
-difference between `git status` and `git push --force`. This pack closes exactly that gap with
-structured predicates over the call itself (`tool: bash`, `matches`, `branch`) rather than free
-text, so it fires on the command regardless of which role or pipeline step issued it.
+Stop an agent from losing work with one git command. `git` is on the command classifier's
+allowlist, so the classifier treats `git status` and `git push --force` alike. An agent under
+pressure, or one following an instruction smuggled into its context, can force-push over someone's
+commits, discard uncommitted work with `git reset --hard` or `git clean -f`, or destroy a branch
+with `git branch -D`. This policy pack closes that gap with predicates over the `bash` call itself,
+whichever role or step makes it.
 
-## Apply it
+## What it adds
 
-```bash
-docket init --recipe git-safety          # a new pod for the current directory
-docket pod update git-safety    # onto an existing pod
-```
+Two guardrail policies, for every role, and nothing else: no member, role or pipeline.
 
-`apply` validates both policy files and plans them (`policy` items only -- there is no
-`pod.yaml` member to add), and is safe to run again (a second run plans every item `skip`).
-`--dry-run` prints the plan without writing.
+- `policies/git-safety-block-destructive.yaml` blocks force-push, `reset --hard`, a forced `clean`,
+  `branch -D`, `checkout -- .` and `config --global`.
+- `policies/git-safety-ask-protected-branch-push.yaml` asks a person before a `git push` that names
+  `main`, `master`, `production` or `prod`, or that runs while the worktree is on one of those
+  branches (the `branch` predicate reads the worktree's current branch, so a bare `git push` from
+  `main` asks too).
 
-## See it fire
+## How to use it
 
 ```bash
-docket pod update git-safety
-docket pod check "git push --force origin main" --role implementer
+docket init --recipe git-safety    # a new pod for the current repository
+docket pod update git-safety       # onto an existing pod
 ```
 
-The result names `git-safety-block-destructive` and blocks. A plain `git push origin main`
-(destination or current branch is protected) asks instead:
+`docket pod update` checks both policy files before it writes anything and is safe to run again;
+`--dry-run` shows the plan without writing.
+
+See it fire:
 
 ```bash
-docket pod check "git push origin main" --role implementer
+docket pod check "git push --force origin main" --role implementer    # blocks
+docket pod check "git push origin main" --role implementer            # asks
 ```
 
-## Files
+Each result names the policy that decided.
 
-- `pod.yaml` -- `kind: pod`, `name: git-safety`, `description`; no `members`, since a policy
-  pack changes no roster.
-- `policies/git-safety-block-destructive.yaml` -- `tool: bash` + `matches`; blocks force-push,
-  `reset --hard`, forced `clean`, forced branch delete, forced checkout, and a global config
-  edit, for every role.
-- `policies/git-safety-ask-protected-branch-push.yaml` -- `tool: bash` + `matches: git push` AND
-  (a destination-name match OR the structured `branch` predicate against `main`/`master`/
-  `production`/`prod`); asks for every role.
-
-## Undo
+To undo:
 
 ```bash
 rm ~/.docket/config/pods/<project>/policies/git-safety-block-destructive.yaml
 rm ~/.docket/config/pods/<project>/policies/git-safety-ask-protected-branch-push.yaml
 ```
+
+## What it does not do
+
+- It matches the text of `bash` commands. A script or interpreter that runs git for the agent
+  (`python3 -c ...`, a `make` target) is not seen.
+- It covers the tool calls docket dispatches for agents. A pipeline's own `run:` command step is
+  judged by the command classifier, not by these policies.

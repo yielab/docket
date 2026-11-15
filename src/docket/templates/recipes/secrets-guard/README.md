@@ -1,49 +1,52 @@
 # secrets-guard
 
-A policy pack: two guardrail policies, no roles, no pipeline, no members.
+## What it is for
 
-**Threat model, in three sentences.** An agent debugging a failing build, or one following an
-instruction smuggled into its context, can read a real credential and either write it somewhere
-it should never live (committing a `.env` or an SSH private key) or carry it in a tool call's own
-text. Path-shaped predicates catch the first case regardless of the file's contents (an empty `.env`
-is just as sensitive a target as a populated one), and text-shaped predicates catch the second
-regardless of which file or tool carried the secret, because a credential can leak through a `bash`
-command's own arguments just as easily as through `write`/`edit`. This pack narrows both.
-Redacting a credential out of a hop's output is built in and always on
-(`docket.governance.secrets.redact`), so the pack carries no output rule.
+Keep credentials out of files and tool calls. An agent debugging a failing build, or one following
+an instruction smuggled into its context, can read a real credential and then write it where it
+should never live (a `.env` file or a private key in the repository) or carry it in the text of a
+tool call. This policy pack blocks both: path-shaped rules catch the first whatever the file holds
+(an empty `.env` is as sensitive a target as a full one), and text-shaped rules catch the second
+whichever tool carries it, `bash` included.
 
-## Apply it
+## What it adds
 
-```bash
-docket init --recipe secrets-guard          # a new pod for the current directory
-docket pod update secrets-guard    # onto an existing pod
-```
+Two guardrail policies, for every role, and nothing else: no member, role or pipeline. Each one
+blocks.
 
-`apply` validates both policy files and plans them (`policy` items only), and is safe to
-run again (a second run plans every item `skip`). `--dry-run` prints the plan without writing.
+- `policies/secrets-guard-block-paths.yaml`: a `write` or `edit` to `**/.env*`, `**/*.pem`,
+  `**/*.key`, `**/id_rsa*` or `**/*.p12`.
+- `policies/secrets-guard-block-credential-text.yaml`: any tool call whose rendered text carries a
+  private-key header, an AWS access-key id, or an `sk`-prefixed bearer token.
 
-## See it fire
+## How to use it
 
 ```bash
-docket pod update secrets-guard
-docket pod check "" --role implementer --tool write --arg path=config/.env
-docket pod check "" --role implementer --tool write --arg path=README.md
+docket init --recipe secrets-guard    # a new pod for the current repository
+docket pod update secrets-guard       # onto an existing pod
 ```
 
-The first names `secrets-guard-block-paths` and blocks; the second (an ordinary path) allows.
+`docket pod update` checks both policy files before it writes anything and is safe to run again;
+`--dry-run` shows the plan without writing.
 
-## Files
+See it fire:
 
-- `pod.yaml` -- `kind: pod`, `name: secrets-guard`, `description`; no `members`.
-- `policies/secrets-guard-block-paths.yaml` -- an `anyOf` of `{tool: write|edit, path: ...}`
-  pairs over `**/.env*`, `**/*.pem`, `**/*.key`, `**/id_rsa*`, `**/*.p12`; blocks.
-- `policies/secrets-guard-block-credential-text.yaml` -- a `matches` over the rendered call for
-  a private-key header, an AWS access-key id shape, or an `sk`-prefixed bearer-token shape, no
-  tool restriction; blocks.
+```bash
+docket pod check "" --role implementer --tool write --arg path=config/.env    # blocks
+docket pod check "" --role implementer --tool write --arg path=README.md      # allows
+```
 
-## Undo
+To undo:
 
 ```bash
 rm ~/.docket/config/pods/<project>/policies/secrets-guard-block-paths.yaml
 rm ~/.docket/config/pods/<project>/policies/secrets-guard-block-credential-text.yaml
 ```
+
+## What it does not do
+
+- It carries no output rule: docket already redacts credentials from a hop's output, with or
+  without this pack.
+- It matches shapes, not secrets: a credential in another format passes, and a test fixture that
+  looks like a key is blocked.
+- It covers the tool calls docket dispatches for agents, not the whole machine.

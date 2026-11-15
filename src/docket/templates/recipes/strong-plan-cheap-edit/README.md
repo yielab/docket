@@ -1,34 +1,41 @@
 # strong-plan-cheap-edit
 
-Lead -> Implementer. The Lead plans on the strong model class (`model: strong` on its step)
-and the Implementer edits on the cheap model class (`model: cheap` on its step). The edit is
-gated on the pod's verify command (`verify: true`). A failed gate sends the task back to the
-Implementer once (`on: {fail: {goto: build, max: 1}}`).
+## What it is for
 
-The pod's `verifyCmd` setting supplies the command the gate runs; this recipe does not set it.
+Spend the strong model class where judgement matters. The Lead plans on the strong class and the
+Implementer carries the plan out on the cheap class, with the verify command as the check.
 
-## Apply it
+## What it adds
 
-For a new pod, or onto one that already has its `lead`:
+- `pipeline.yaml`, bound as the pod's pipeline: `plan` (Lead, `model: strong`) -> `build`
+  (Implementer, `model: cheap`, gated on the pod's verify command). A failed gate sends the task
+  back to `build` once.
+- One member, `implementer`, added if the pod has none.
+- `shape: build`: it applies to a pod on the `build` blueprint only.
+
+## How to use it
 
 ```bash
-docket init --recipe strong-plan-cheap-edit    # a new pod for the current directory
+docket init --recipe strong-plan-cheap-edit    # a new pod for the current repository
 docket pod update strong-plan-cheap-edit       # onto an existing pod
 ```
 
-`pod.yaml` names the one member this recipe adds: `implementer`. `apply` validates the roster
-and `pipeline.yaml` before writing anything, and is safe to run again (a second run plans every
-item `skip`). `--dry-run` prints the plan without writing.
+The gate runs the pod's verify command; set it if the pod has none:
 
-## Files
+```bash
+docket pod set verify "<test command>" --member <project>-implementer
+```
 
-- `pod.yaml` - what `apply` reads: `members: [implementer]`.
-- `pipeline.yaml` - `plan` (Lead, `model: strong`) -> `build` (Implementer, `model: cheap`,
-  gated on its verify command, fail -> build, maxCycles 1).
+`docket pod update` checks the roster and the pipeline before it writes anything and is safe to
+run again; `--dry-run` shows the plan without writing.
 
-## Undo
+To undo:
 
 ```bash
 docket pod unset pipeline
-docket pod remove <project>-implementer
 ```
+
+## What it does not do
+
+- It does not set the verify command.
+- It has no review: the verify command is the only gate.

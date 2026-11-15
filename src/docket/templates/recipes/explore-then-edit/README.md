@@ -1,36 +1,38 @@
 # explore-then-edit
 
-Researcher -> Implementer -> Reviewer. The Researcher runs on the cheap model class
-(`model: cheap` on its step, overriding the `researcher` archetype's `strong`) and
-maps the code the task touches. The Implementer edits with that map as its handoff, and the
-Reviewer's APPROVE/REQUEST-CHANGES verdict is the last gate, with one rework cycle back to the
-Implementer.
+## What it is for
 
-## Apply it
+Map the code before changing it. A Researcher on the cheap model class finds the code the task
+touches, so the Implementer starts from a map instead of searching on its own turn.
 
-For a new pod, or onto one that already exists:
+## What it adds
+
+- `pipeline.yaml`, bound as the pod's pipeline: `explore` (Researcher, `model: cheap`, which
+  overrides the `researcher` archetype's `strong` for this step only) -> `build` (Implementer, with
+  the Researcher's findings as its handoff) -> `review` (Reviewer).
+- The Reviewer's verdict is the last gate: `APPROVE` ends the task, `REQUEST-CHANGES` sends it back
+  to `build` once.
+- Three members, `researcher`, `implementer` and `reviewer`, each added if the pod has none.
+
+## How to use it
 
 ```bash
-docket init --recipe explore-then-edit    # a new pod for the current directory
+docket init --recipe explore-then-edit    # a new pod for the current repository
 docket pod update explore-then-edit       # onto an existing pod
 ```
 
-`pod.yaml` names the three members this recipe adds: `researcher`, `implementer` and
-`reviewer`. `apply` validates the roster and `pipeline.yaml` before writing anything, and is
-safe to run again (a second run plans every item `skip`). `--dry-run` prints the plan without
-writing.
+`docket pod update` checks the roster and the pipeline before it writes anything and is safe to
+run again; `--dry-run` shows the plan without writing.
 
-## Files
-
-- `pod.yaml` - what `apply` reads: `members: [researcher, implementer, reviewer]`.
-- `pipeline.yaml` - `explore` (Researcher, `model: cheap`) -> `build` (Implementer) ->
-  `review` (Reviewer, APPROVE/REQUEST-CHANGES verdict, rework -> build, maxCycles 1).
-
-## Undo
+To undo (remove a member only if this recipe added it):
 
 ```bash
 docket pod unset pipeline
 docket pod remove <project>-researcher
-docket pod remove <project>-implementer
 docket pod remove <project>-reviewer
 ```
+
+## What it does not do
+
+- It has no planning step and no verify gate on `build`: the Reviewer's verdict is the only gate.
+- It does not split the mapping; for two Researchers working in parallel, see `parallel-explore`.

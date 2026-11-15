@@ -1,48 +1,50 @@
 # intake
 
-**Practice:** structured intake / requirements triage before implementation starts.
+## What it is for
 
-**Source idea:** an operator who assigns work and walks away benefits most when the Lead
-reasons about the task *before* handing it to the Implementer -- naming what "done" means,
-what it needs, and what it doesn't know yet -- rather than guessing silently or blocking on
-every risky action.
+Structured intake before implementation. The Lead reasons about the task before handing it on:
+what "done" means, what the task needs and what is still unknown. A task that cannot start is
+stopped or turned into a question before an Implementer turn is spent on it.
 
-**What docket's gates make structural:** the Lead's first hop ends in exactly one marker.
-`READY` only reaches the Implementer after `_check_brief_resources` confirms every
-`secret:`/`path:`/`verify` resource the brief named is actually present -- a missing one
-blocks the task (`blockedReason: resources`, `AUTH_REQUIRED` in the A2A view) instead of
-letting the Implementer discover it mid-turn. `NEEDS-INPUT` turns the brief's own
-`questions` into a real operator question (one property per question, not a single
-free-text box) and returns to the Lead once they're answered. `REJECT` fails the task
-immediately (`failureKind: rejected`, `REJECTED` in the A2A view) instead of consuming an
-Implementer turn on a task the Lead has already decided not to attempt. The brief is
-optional: a reply with no parseable brief but a `READY` marker still advances exactly as
-before this recipe existed.
+## What it adds
 
-## Apply it
+- `pipeline.yaml`, bound as the pod's pipeline:
+  - `lead`: the Lead writes a typed brief (objective, acceptance, resources, open questions) as a
+    JSON block and ends with exactly one marker.
+    - `READY` goes to `build`, after docket checks that every `secret:`, `path:` and `verify`
+      resource the brief names is present. A missing one blocks the task (`blockedReason:
+      resources`, `AUTH_REQUIRED` in the A2A view) instead of letting the Implementer find out
+      mid-turn.
+    - `NEEDS-INPUT` goes to `ask`.
+    - `REJECT` fails the task at once (`failureKind: rejected`, `REJECTED` in the A2A view).
+  - `ask`: turns the brief's `questions` into an operator question, one field per question. The
+    answer, or a decline, goes back to `lead`, at most three times.
+  - `build`: the Implementer, gated on its verify command.
+  - `review`: the Reviewer's verdict is the last gate; `REQUEST-CHANGES` sends the task back to
+    `build` once.
+- One member, `reviewer`, added if the pod has none.
 
-For a new pod, or onto one that already has its `lead` and `implementer`:
+## How to use it
 
 ```bash
-docket init --recipe intake          # a new pod for the current repository
-docket pod update intake    # onto an existing pod
+docket init --recipe intake    # a new pod for the current repository
+docket pod update intake       # onto an existing pod
 ```
 
-`pod.yaml` names the one member this recipe adds beyond the lean pod (`reviewer`); `apply`
-validates the roster and `pipeline.yaml` before writing anything, and is safe to run again
-(a second run plans every item `skip`). `--dry-run` prints the plan without writing.
+`docket pod update` checks the roster and the pipeline before it writes anything and is safe to
+run again; `--dry-run` shows the plan without writing.
 
-## Files
+A question from `ask` appears in `docket inbox`; answer it with `docket task answer <ref>`.
 
-- `pod.yaml` -- what `apply` reads: `kind: pod`, `name: intake`, `members: [reviewer]`.
-- `pipeline.yaml` -- `lead` (writes a typed brief, `READY`/`NEEDS-INPUT`/`REJECT`) ->
-  `ask` (an operator-input step, only reached on `NEEDS-INPUT`, loops back to `lead` once
-  answered, capped) -> `build` (Implementer, gated on its own verify command) -> `review`
-  (Reviewer, APPROVE/REQUEST-CHANGES verdict, rework -> build, maxCycles 1).
-
-## Undo
+To undo (remove the Reviewer only if this recipe added it):
 
 ```bash
 docket pod unset pipeline
 docket pod remove <project>-reviewer
 ```
+
+## What it does not do
+
+- The brief is optional: a reply with no brief that ends in `READY` goes to `build` with no
+  resource check.
+- The resource check confirms that a named resource exists, not that it works.

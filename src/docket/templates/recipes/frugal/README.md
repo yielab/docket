@@ -1,40 +1,37 @@
 # frugal
 
-**Practice:** token-bounded dispatch — a token cap plus cheap-tier planning and review.
+## What it is for
 
-**Source idea:** most planning and review turns don't need the strongest, most expensive model —
-reserve spend for the step that actually needs it (the Implementer) and cap the rest, the
-right-size-the-model-to-the-role practice model-routing setups use.
+Keep an ordinary build within a token cap. Planning and review run on the cheap model class, the
+strong class is kept for the Implementer, and the pod stops at a fixed number of tokens.
 
-**What docket's gates make structural:** `budgetTokens: 1000000` is enforced by dispatch's own budget
-gate — once the pod has counted that many tokens, the next task blocks and the pod pauses rather than silently running past the cap. The pipeline's own
-`on: {REQUEST-CHANGES: {goto: build, max: 1}}` bounds the Reviewer's rework edge. `model: cheap` on `plan` and `review` resolves
-against the live rank anchors for that hop only; it is never persisted to the Lead's or
-Reviewer's own model, so removing this pipeline restores their ordinary resolution.
+## What it adds
 
-## Apply it
+- Two pod settings:
+  - `budgetTokens: 1000000`. Before each hop docket compares the tokens the pod has counted with
+    the cap, and a hop runs under what is left. At the cap the task is blocked and the pod pauses:
+    no further task is claimed until `docket run --resume` or a new `budgetTokens`.
+  - `turnTimeoutS: 600`, the time limit of each agent turn.
+- `pipeline.yaml`, bound as the pod's pipeline: `plan` (Lead, `model: cheap`) -> `build`
+  (Implementer, gated on its verify command) -> `review` (Reviewer, `model: cheap`).
+  `model: cheap` applies to that step only; the Lead's and the Reviewer's own model are not
+  changed.
+- The Reviewer's verdict is the last gate: `APPROVE` ends the task, `REQUEST-CHANGES` sends it back
+  to `build` once.
+- One member, `reviewer`, added if the pod has none.
 
-For a new pod, or onto one that already has its `lead` and `implementer`:
+## How to use it
 
 ```bash
-docket init --recipe frugal          # a new pod for the current repository
-docket pod update frugal    # onto an existing pod
+docket init --recipe frugal    # a new pod for the current repository
+docket pod update frugal       # onto an existing pod
 ```
 
-`pod.yaml` names the one member this recipe adds (`reviewer`) and the two settings it writes
-(`budgetTokens`, `turnTimeoutS`); `apply` validates the roster, the settings and
-`pipeline.yaml` before writing anything, and is safe to run again (a second run plans every item
-`skip`). `--dry-run` prints the plan without writing.
+`docket pod update` checks the roster, the settings and the pipeline before it writes anything and
+is safe to run again; `--dry-run` shows the plan without writing. `docket status` shows the tokens
+counted and `docket pod plan` shows the cap.
 
-## Files
-
-- `pod.yaml` — what `apply` reads: `kind: pod`, `name: frugal`, `members: [reviewer]`,
-  `settings: {budgetTokens: 1000000, turnTimeoutS: 600}`.
-- `pipeline.yaml` — `plan` (Lead, `model: cheap`) -> `build` (Implementer, gated on its own
-  verify command) -> `review` (Reviewer, `model: cheap`, APPROVE/REQUEST-CHANGES verdict, rework
-  -> build, maxCycles 1).
-
-## Undo
+To undo (remove the Reviewer only if this recipe added it):
 
 ```bash
 docket pod unset pipeline
@@ -42,3 +39,10 @@ docket pod unset budgetTokens
 docket pod unset turnTimeoutS
 docket pod remove <project>-reviewer
 ```
+
+## What it does not do
+
+- It counts tokens, not money: docket reports no price or cost.
+- The cap is for the whole pod, not one task; `docket task add --max-tokens` caps a single task.
+- It does not choose which model is cheap or strong; the pod's model policy does
+  (`docket setup model`).

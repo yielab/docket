@@ -1,40 +1,49 @@
 # cross-family-review
 
-**Practice:** a reviewer from another provider family.
+## What it is for
 
-**Source idea:** a reviewer from the same model family tends to share the implementer's blind
-spots. Here the Implementer runs on Anthropic and the Reviewer on OpenAI.
+A reviewer from the same model family tends to share the implementer's blind spots. This recipe
+has the Implementer build on an Anthropic model and the Reviewer judge on an OpenAI model.
 
-**What docket's gates make structural:** `model: anthropic/claude-sonnet-4-6` on `build` and
-`model: openai/gpt-4.1-mini` on `review` pin the two families, whatever the pod's default or any
-`docket setup model set` pin.
-The Reviewer's APPROVE/REQUEST-CHANGES verdict is a bounded rework edge: a REQUEST-CHANGES
-sends the task back to the Implementer (limited to one cycle) before the task is done.
+## What it adds
 
-## Apply it
+- `pipeline.yaml`, bound as the pod's pipeline: `build` (Implementer on
+  `anthropic/claude-sonnet-4-6`, gated on its verify command) -> `review` (Reviewer on
+  `openai/gpt-4.1-mini`). The `model:` on each step wins over the pod's default and over any
+  `docket setup model set` pin.
+- The Reviewer's verdict is the last gate: `APPROVE` ends the task, `REQUEST-CHANGES` sends it back
+  to `build` once.
+- One member, `reviewer`, added if the pod has none.
 
-For a new pod, or onto one that already has its `lead` and `implementer`:
+## How to use it
+
+Both providers must be reachable before a task runs. `--no-preset` registers a provider without
+changing the model of every role:
 
 ```bash
-docket init --recipe cross-family-review          # a new pod for the current repository
-docket pod update cross-family-review    # onto an existing pod
+docket setup provider add anthropic --no-preset
+docket setup provider add openai --no-preset
 ```
 
-Set both providers' credentials first: `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`, as
-environment variables or in `secrets.json`.
+`ANTHROPIC_API_KEY` and `OPENAI_API_KEY` in the environment also work.
 
-`pod.yaml` names the one member this recipe adds (`reviewer`); `apply` validates the roster
-and pipeline before writing anything, and is safe to run again (a second run plans every item
-`skip`). `--dry-run` prints the plan without writing.
+```bash
+docket init --recipe cross-family-review    # a new pod for the current repository
+docket pod update cross-family-review       # onto an existing pod
+```
 
-## Files
+`docket pod update` checks the roster and the pipeline before it writes anything and is safe to
+run again; `--dry-run` shows the plan without writing.
 
-- `pod.yaml` — what `apply` reads: `kind: pod`, `name: cross-family-review`, `members: [reviewer]`, `description`.
-- `pipeline.yaml` — `build` (Implementer, `model: anthropic/claude-sonnet-4-6`, gated on its own verify command) -> `review` (Reviewer, `model: openai/gpt-4.1-mini`, APPROVE/REQUEST-CHANGES verdict, rework -> build, maxCycles 1).
-
-## Undo
+To undo (remove the Reviewer only if this recipe added it):
 
 ```bash
 docket pod unset pipeline
 docket pod remove <project>-reviewer
 ```
+
+## What it does not do
+
+- It does not choose the models for you: change the two `model:` lines in `pipeline.yaml` to use
+  other families.
+- It has no planning step: the task goes straight to the Implementer.

@@ -1,44 +1,56 @@
 # code-intel
 
-Two pod-scoped MCP servers that let an agent search code by syntax tree and ask a language
-server about symbols. No roles, no pipeline, no members; `docket pod update code-intel`
-installs the two server declarations for that pod only (the `mcp-server` items), and nothing
-runs until a turn loads them. Applying never installs the binaries below.
+## What it is for
+
+Lets an agent search code by syntax tree and ask a language server about symbols, through two
+read-only MCP servers declared for one pod.
+
+## What it adds
+
+Two pod-scoped MCP server documents under `mcp-servers/`, and nothing else: no member, role,
+pipeline or policy.
 
 | Server | Gives the agent | Declared | Needs on PATH |
 | --- | --- | --- | --- |
-| `ast-grep` | `find_code`, `find_code_by_rule`, `dump_syntax_tree`, `test_match_code_rule` | `access: read`; the server exposes exactly these four search tools and no write or rewrite tool | `uvx` and `ast-grep` |
-| `language-intel` | `definition`, `references`, `diagnostics`, `hover` | `access: read` with `tools:` restricted to those four, because the same server also offers `edit_file` and `rename_symbol`, which are never registered | `mcp-language-server` and `pyright-langserver` |
+| `ast-grep` | `find_code`, `find_code_by_rule`, `dump_syntax_tree`, `test_match_code_rule` | `access: read`; the server has these four search tools and no write or rewrite tool | `uvx` and `ast-grep` |
+| `language-intel` | `definition`, `references`, `diagnostics`, `hover` | `access: read` with `tools:` limited to those four; the server's `edit_file` and `rename_symbol` are never registered | `mcp-language-server` and `pyright-langserver` |
 
-## Verified on 2026-10-04
+- `ast-grep` is the ast-grep project's own server
+  ([ast-grep-mcp](https://github.com/ast-grep/ast-grep-mcp)), run with `uvx` from its git
+  repository and pinned to one commit in `mcp-servers/ast-grep.yaml`. Moving the pin is an edit to
+  that file, never a floating ref. The `ast-grep` binary it calls comes from npm
+  `@ast-grep/cli`.
+- `language-intel` is [mcp-language-server](https://github.com/isaacphi/mcp-language-server)
+  (`go install github.com/isaacphi/mcp-language-server@latest`) driving `pyright-langserver`, which
+  npm `pyright` installs.
 
-- `ast-grep`: the ast-grep project's own server, https://github.com/ast-grep/ast-grep-mcp
-  (README: `uvx --from git+https://github.com/ast-grep/ast-grep-mcp ast-grep-server`; its
-  `main.py` registers exactly four `@mcp.tool()` functions, none writing). The `ast-grep`
-  binary it shells out to is npm `@ast-grep/cli` 0.45.3 (`npm view` checked). The server is not
-  on PyPI under that name, so it runs from the git URL, pinned to commit
-  `149e20d47bb7125fb0c1451feea2f48a98742034` (the `HEAD` of 2026-10-12, which still registers the
-  four read tools and the `ast-grep-server` script). Moving the pin is a reviewed edit to
-  `mcp-servers/ast-grep.yaml`, never a floating ref.
-- `language-intel`: https://github.com/isaacphi/mcp-language-server (Go; install with
-  `go install github.com/isaacphi/mcp-language-server@latest`; tool names read from its
-  `tools.go`: `edit_file`, `definition`, `references`, `diagnostics`, `hover`,
-  `rename_symbol`). The language server it drives is npm `pyright` 1.1.414, which ships the
-  `pyright-langserver` binary (`npm view pyright bin` checked).
+## How to use it
 
-Neither server was executed here; the checks are package metadata and source reads.
+Install the binaries first; applying the recipe installs none of them.
 
-## Isolation
+```bash
+docket init --recipe code-intel    # a new pod for the current repository
+docket pod update code-intel       # onto an existing pod
+```
 
-With isolation on, a turn starts stdio servers in the same jail as `bash`, and no server can opt out. If a server
-cannot start there (for example `uvx` needing a writable cache), the turn reports it; fix the
-server's launch command or cache location rather than leaving the jail.
+`docket pod update` stores both servers in `~/.docket/config/pods/<project>/mcp-servers.json`, for
+that pod only. It checks every document before it writes anything and is safe to run again;
+`--dry-run` shows the plan without writing. Nothing runs until a turn loads the servers. They are
+selected like any other server, through the pod's `mcpServers` setting.
 
-## Make it yours
+With isolation on, a turn starts stdio servers in the same jail as `bash`, and no server can opt
+out. If a server cannot start there (for example `uvx` needing a writable cache), the turn reports
+it; change the server's launch command or cache location rather than turning the jail off.
 
-`language-intel` is wired for Python. For another language change `--lsp` and its arguments
-(the server's README lists gopls, rust-analyzer, typescript-language-server and clangd).
-`--workspace .` resolves against the server process's working directory; set an absolute path if
-the turn does not start in the codebase. Servers are stored pod-scoped in `config/pods/<project>/mcp-servers.json`
-and are selected like any other through the pod's `mcpServers` setting (global servers and this
-pod's own).
+`language-intel` is set up for Python. For another language, change `--lsp` and its arguments in
+`mcp-servers/language-intel.yaml` (the server's README lists gopls, rust-analyzer,
+typescript-language-server and clangd). `--workspace .` resolves against the server process's
+working directory; set an absolute path if the turn does not start in the codebase.
+
+To undo, delete the two entries from `~/.docket/config/pods/<project>/mcp-servers.json`.
+
+## What it does not do
+
+- It does not install `uvx`, `ast-grep`, `mcp-language-server` or `pyright`.
+- docket does not read what a server's tool does: `access: read` is the recipe's declaration,
+  backed by the tool lists in the servers' source, not by a check docket makes.
