@@ -420,11 +420,6 @@ def _plan_spec(pipeline: str, project: str) -> _pipeline.PipelineSpec:
 # -- check ------------------------------------------------------------------------------------
 
 
-def _unreachable_handler(_args: dict[str, Any], _ctx: _tools.ToolContext) -> NoReturn:
-    """The dry-run Tool exists only to carry ``kind="exec"`` through the evaluator."""
-    raise AssertionError("pod check must never execute a tool")
-
-
 def _pod_allow_commands(project: str) -> tuple[str, ...]:
     """The pod's ``allowCommands`` as the live gate sees it: empty when the setting is unreadable."""
     try:
@@ -436,33 +431,23 @@ def _pod_allow_commands(project: str) -> tuple[str, ...]:
 def _check_verdict(
     hook: str, role: str, text: str, tool: str, call_args: dict[str, str], project: str
 ) -> tuple[str, str, str, str]:
-    """``(action, reason, policy_id, policy_action)`` the live gate would reach."""
+    """``(action, reason, policy_id, policy_action)`` the live gate would reach: every tool's
+    real ``Tool`` goes through ``evaluate_tool_call``, the function ``dispatch_tool`` calls."""
     registry = _builtin_tools.builtin_registry(project)
     builtin = {n: t for n in registry.names() if (t := registry.get(n)) is not None}
     if hook != "pre_tool_call":
         return _policy.policy_test(hook, role, text, project=project), "", "", ""
     if tool not in builtin:
         _fail(f"Unknown tool '{tool}'", f"Valid: {' '.join(sorted(builtin))}", 2)
-    if builtin[tool].kind == "exec":
-        verdict = _gate.evaluate_tool_call(
-            _tools.Tool(
-                name=tool,
-                description="",
-                parameters={"required": ["command"]},
-                handler=_unreachable_handler,
-                kind="exec",
-            ),
-            {"command": text, **call_args},
-            _tools.ToolContext(
-                role=role, project=project, allow_commands=_pod_allow_commands(project)
-            ),
-        )
-        return verdict.decision, verdict.reason, verdict.policy_id, verdict.policy_action
-    call = _policy.ToolCallFacts(tool=tool, args=call_args, branch_of=lambda: "")
-    hit = _policy.policy_eval_detail(role, hook, text, project=project, call=call)
-    action = {"block": "deny", "require_approval": "ask"}.get(hit.action, "allow")
-    reason = f"command classifier skipped: '{tool}' is kind={builtin[tool].kind}"
-    return action, reason, hit.policy_id, hit.action
+    found = builtin[tool]
+    first = found.required_args[0] if found.required_args else None
+    args: dict[str, Any] = {first: text} if first else {}
+    verdict = _gate.evaluate_tool_call(
+        found,
+        {**args, **call_args},
+        _tools.ToolContext(role=role, project=project, allow_commands=_pod_allow_commands(project)),
+    )
+    return verdict.decision, verdict.reason, verdict.policy_id, verdict.policy_action
 
 
 def _call_args(pairs: list[str] | None) -> dict[str, str]:
@@ -490,9 +475,11 @@ def cmd_check(
 ) -> None:
     """Would the pod's rules allow this? A dry run; no traces are written.
 
-    An exec tool is judged by the command classifier plus the policy hook, as the
-    live gate does; any other tool by the policy hook alone. With --posture, no text
-    or role: it prints the three powers the pod holds and warns when it holds all three.
+    The tool goes through the same gate function a live call does: the command classifier
+    for an exec tool, the high-risk classes for any other tool that acts, an ask for a tool
+    that acts outside the machine, and the policy hook for all. TEXT is the tool's first
+    required argument. With --posture, no text or role: it prints the three powers the pod
+    holds and warns when it holds all three.
 
     Example: docket pod check "git push origin production" --role implementer"""
     if posture:
