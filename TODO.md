@@ -107,7 +107,7 @@
 
 ### P74-2 — An identity prompt override reaches the agent the manifest says it reached
 
-**Status:** IN-PROGRESS (@sonnet-b) · **Model:** Sonnet · **Size:** M
+**Status:** DONE 2026-11-15 · **Model:** Sonnet · **Size:** M
 - **Trigger (reproduced 2026-11-15 by the audit):** with `~/.docket/config/prompts/identity/implementer.md` (a
   `kind: prompt` document), a hop's prompt manifest names the identity layer with scope `operator`
   (`hops/application/manifest.py:33`, `identity_layer` → `prompts.resolve_prompt`), but the member's `SOUL.md`
@@ -133,7 +133,7 @@
 
 ### P74-3 — The policy schema accepts `notTool`, and every shipped document passes its schema
 
-**Status:** IN-PROGRESS (@sonnet-c) · **Model:** Sonnet · **Size:** S
+**Status:** DONE 2026-11-15 · **Model:** Sonnet · **Size:** S
 - **Trigger (deterministic):** `docs/contracts/config-v1/policy.schema.json` rejects the shipped
   `src/docket/templates/policies/block-destructive.yaml:31` (`notTool: [write, edit]`) in an editor:
   `PolicyWhen` (`teams/config_models.py:74`) lacks `notTool`, which the real loader accepts
@@ -204,6 +204,10 @@
   that `.docket/`, `pod update .docket`: the implementer's `verifyCmd` is `true` and the audit log has the
   `pod.set-verify` line; (c) `pod validate` refuses a `verify` that `validate_verify_cmd` refuses; (d) export, then
   apply back unchanged, reads as not drifted (the P71 drift test still passes).
+- **Also (found by P74-2):** `docket pod update <dir>` copies a directory's prompts into the pod overlay but does
+  not re-render the members (`interfaces/cli/commands/pod_config.py` `_apply_directory`, after `_write.apply`), so an
+  edited `.docket/prompts/identity/<role>.md` reaches `SOUL.md` only after a second, bare `docket pod update`. Re-render
+  the members in the same apply; acceptance (e): edit that prompt, one `pod update .docket`, `SOUL.md` has the text.
 - **Spec:** amend `specs/functional/pod-blueprints.spec.md` "Pod manifests: apply" (MINOR). **Docs:** the `pod.yaml`
   table in `docs/CONFIGURATION.md`.
 - **Gate:** per-commit checks; the touched unit files and the new integration test by path.
