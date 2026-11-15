@@ -63,35 +63,30 @@ def _slug(heading: str) -> str:
 
 
 def _usage_line(name: str, cmd) -> str:
-    import click
-
+    # Typer vendors its own click, so the parameter classes are not click's: test the kind by name.
     parts = [f"docket {name}"]
     for param in cmd.params:
-        if isinstance(param, click.Argument):
+        if param.param_type_name == "argument" and not getattr(param, "hidden", False):
             token = param.name.replace("_", "-") if param.name else ""
             parts.append(f"[{token}]" if not param.required else f"<{token}>")
-        elif isinstance(param, click.Option):
-            flag = param.opts[-1] if param.opts else f"--{param.name}"
-            parts.append(flag if param.is_flag else f"{flag} <value>")
     return " ".join(parts)
 
 
 def _param_lines(cmd) -> list[str]:
-    import click
-
     lines: list[str] = []
     for param in cmd.params:
         if param.name == "help":
             continue
-        if isinstance(param, click.Argument):
+        if param.param_type_name == "argument" and not getattr(param, "hidden", False):
             token = f"<{param.name}>" if param.required else f"[{param.name}]"
-            lines.append(f"- `{token}`")
-        elif isinstance(param, click.Option):
+            arg_help = getattr(param, "help", None)
+            lines.append(f"- `{token}`" + (f" — {arg_help}" if arg_help else ""))
+        elif param.param_type_name == "option":
             flags = "`, `".join(param.opts)
             help_text = f" — {param.help}" if param.help else ""
             default = (
                 ""
-                if param.is_flag or param.default in (None, False, "")
+                if param.is_flag or param.default in (None, False, "", [], ())
                 else (f" (default: `{param.default}`)")
             )
             lines.append(f"- `{flags}`{help_text}{default}")
@@ -464,8 +459,8 @@ _ENV_VAR_ROWS: list[tuple[tuple[str, ...], str, str]] = [
     ),
     (
         ("CONTEXT_TOKEN_BUDGET",),
-        "Soft cap on the static per-turn context (SOUL+AGENTS+TOOLS+HEARTBEAT+MEMORY.md); prompt composition truncates past it",
-        "`6000`",
+        "Fixed cap, in tokens, on the static part of each turn's prompt (SOUL.md and the workspace instructions); composition truncates past it",
+        "unset: a share of the model's context window, never below `6000`",
     ),
     (
         ("DISTILL_TIMEOUT_S",),
@@ -601,11 +596,6 @@ _ENV_VAR_ROWS: list[tuple[tuple[str, ...], str, str]] = [
     ),
     (("DOCKET_NO_HINTS",), "Set to `1` to silence the closing `Next:` line", "unset"),
     (
-        ("DOCKET_POD",),
-        "Pod that commands taking `--pod` act on when the flag is omitted",
-        "unset",
-    ),
-    (
         ("DOCKET_NO_EXPORT",),
         "Set to `1` to disable every export queue/flush action",
         "unset (export on)",
@@ -729,8 +719,7 @@ Use bash loops for batch operations:
 # Reset every member of a pod (rebuilds each member's files)
 for id in $(docket pod show --json | jq -r '.members[].id'); do docket pod reset "$id" --yes; done
 
-# Cheaper models fleet-wide: change the policy once — every
-# agent updates automatically
+# Switch every role to another provider's models at once
 docket setup model preset openrouter-free
 ```
 
@@ -750,12 +739,11 @@ Regular backups:
 ```bash
 # Backup script
 #!/bin/bash
-tar -czf ~/backups/docket-$(date +%s).tar.gz \\
-  ~/.docket/fleet.json \\
-  ~/.docket/workspaces/
+# Everything docket owns: config/ (what you author) and state/ (what it writes)
+tar -czf ~/backups/docket-$(date +%s).tar.gz -C ~ .docket
 
-# Or a single-file fleet snapshot
-docket status --all --json > ~/backups/fleet-$(date +%s).json
+# Or a one-file snapshot of every pod's status
+docket status --all --json > ~/backups/status-$(date +%s).json
 ```
 """
 
