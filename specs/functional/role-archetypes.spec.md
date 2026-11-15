@@ -257,7 +257,7 @@ This specification does NOT cover:
    archetypes this step removes nothing from a builtins-only registry; it removes an MCP tool of
    a denied kind.
 7. **A pod also narrows every role's tools by its own `deniedTools` setting** (`PodSettings`;
-   `pod-dispatch.spec.md` "Pod dispatch settings" item 8). `registry_for_role(base, role,
+   `pod-dispatch.spec.md` "Pod dispatch settings" item 7). `registry_for_role(base, role,
    project)` **MUST**, when *project* names a pod, take the union of that pod's `denied_tools`
    and *role*'s own before requirement 2's name-based removal and requirement 6's kind-based
    removal run. A pod-level denial is therefore as strong as an archetype-declared one: a

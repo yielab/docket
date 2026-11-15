@@ -1,9 +1,9 @@
 # Agent Metadata (.docket-meta.json) Specification
 
-**Version**: 5.10.0
+**Version**: 6.0.0
 **Status**: Complete. Every field below is written by a live path and read by one; the Lead's file
 also carries the pod's settings (see "Pod settings on the Lead"), which Phase 46 moves out.
-**Last Updated**: 2026-11-03
+**Last Updated**: 2026-11-15
 
 ## Purpose
 
@@ -107,7 +107,6 @@ listed. Each write is audited (`pod.config`).
 | `inputExpiryHours` | integer | `72` | At least 1. How long an unanswered `input` question stays live |
 | `allowCommands` | comma-joined string | none | Exact binary basenames the pod adds to the unattended allowlist. Refused: a path segment, a shell metacharacter, an opaque name (`eval`, `exec`, `source`, `.`, `export`), a high-risk-class binary. A name already on the built-in safe list is accepted and dropped |
 | `pipeline` | string | none | sha256 hex digest of the bound pipeline copy docket keeps in the Lead's workspace (`PIPELINE.yaml`), never the operator's file path. Written only by `docket pod set pipeline <file>` after the file validates against the pod's roster; dispatch refuses a copy that no longer hashes to it |
-| `schedule` | string | none | An `@every`, `HH:MM` or cron spec. `docket pod set schedule` also writes the pod's entry in `docket-schedules.json`, which is what the scheduler reads; this key mirrors it for display |
 | `projectInstructions` | comma-joined string | none | Relative paths inside the pod's codebase composed into each turn's system prompt. Refused: absolute, `~`-relative, or containing `..` |
 | `mcpServers` | comma-joined string | none (every configured server) | The exhaustive set of MCP servers this pod's turns load; each name must be in the global catalog or be this pod's own server |
 | `deniedTools` | comma-joined string | none | Built-in tool names every role of the pod additionally denies; unknown names are refused |

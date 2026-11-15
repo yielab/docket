@@ -1,10 +1,10 @@
 # Pod Dispatch Pipeline Specification
 
-**Version**: 12.14.1
+**Version**: 13.0.0
 **Status**: Implemented and live. `docket run` and the `docket start` sweep claim a pod's
 queued tasks and drive each through its pipeline, one real agent turn per hop, with locked claims,
 crash resume, gates, parked approvals and questions, task worktrees and per-hop evidence.
-**Last Updated**: 2026-11-11
+**Last Updated**: 2026-11-15
 
 ## Purpose
 
@@ -160,7 +160,7 @@ log naming the project, the task and the channel. `source` stays the origin clas
    happen inside one lock acquisition, two concurrent `dispatch_pod` calls against the same pod
    (different threads, or different processes) **MUST NOT** be able to claim the same task: the
    second caller's read already observes the first caller's claim and either picks a different
-   eligible task or finds none left. This is what makes the HTTP webhook, the schedule, the sweep,
+   eligible task or finds none left. This is what makes the HTTP webhook, the sweep,
    the MCP dispatch tool and a manual `docket run` all safe to run concurrently against one pod.
 3. Eligible-for-claim rules: a `pending` task is always eligible. A `failed` task whose
    `failureKind` is one of `RESUMABLE_FAILURE_KINDS` -- `"stale_claim"` (see "Crash recovery"
@@ -380,7 +380,7 @@ wired agent's conversation current with the task it is working.
 
 1. A dispatch run **MUST** drive steps in the order declared by its `PipelineSpec` --
    `dispatch_pod`'s and `dispatch_task`'s `spec` parameter. `None` (every caller that names no
-   pipeline: `docket run` without `--pipeline`, the `docket start` sweep, schedule and webhook, and
+   pipeline: `docket run` without `--pipeline`, the `docket start` sweep and webhook, and
    the MCP dispatch tool) resolves `effective_pipeline(project, None)`. The resolution order is: a
    caller-supplied `spec` always wins outright (returned unpatched); otherwise this pod's **bound
    pipeline** (`PodSettings.pipeline`, see "Pod dispatch settings" below) wins next, also
@@ -625,7 +625,7 @@ wired agent's conversation current with the task it is working.
    or the MCP dispatch tool's `timeout` (each overrides **both** the turn and verify timeout for that
    run); (b) the pod Lead's own `turnTimeoutS`/`verifyTimeoutS`; (c) `AGENT_LOOP_WALL_CLOCK_TIMEOUT_S`
    (300 seconds unless set) as the machine default, the fallback of last resort. A run `docket start`
-   triggers (webhook, due schedule, or the sweep) passes no override, so it resolves to (b) then (c):
+   triggers (the webhook or the sweep) passes no override, so it resolves to (b) then (c):
    no process-wide environment variable beats a pod's own setting.
 3. A hop's time is declared where the work is declared, with the owner that supplied it
    (`source`: `step | pod | default`): the step's `timeout`, then the pod's `turnTimeoutS` (or the
@@ -645,7 +645,7 @@ wired agent's conversation current with the task it is working.
 
 1. Every pod setting (`PodSettings.KEYS`: `budgetTokens`, `maxReworkCycles`, `turnTimeoutS`,
    `verifyTimeoutS`, `approvalMode`, `approvalExpiryHours`, `inputExpiryHours`, `allowCommands`,
-   `pipeline`, `schedule`, `projectInstructions`, `mcpServers`, `deniedTools`, `requireVerify`,
+   `pipeline`, `projectInstructions`, `mcpServers`, `deniedTools`, `requireVerify`,
    `maxConsultationsPerTask`, `consultMode`, `network`, `profile`, `readOnly`, `prepare`, `protects`,
    `fetchDomains`, `budgetWindow`) **MUST** be
    read through one typed, validated model (`PodSettings.load_for`), not independent ad hoc
@@ -699,16 +699,7 @@ wired agent's conversation current with the task it is working.
    plans it, writes the docket-owned copy, and only then persists its digest through `meta_set`.
    See "Pipeline order and participation" requirement 6 for the full validate-plan-store-verify
    contract.
-5. `PodSettings` also carries `schedule` (`str | None`): an `@every`/`HH:MM`/cron spec (see
-   "Schedule configuration and doctor visibility" below), validated through the same `coerce` path
-   every scalar key uses -- an unrecognized spec raises `PodSettingsError` naming the key and the
-   reason `describe_spec_error` gives, refusing the write rather than storing or silently ignoring
-   it. `set schedule <spec>` is a dedicated CLI path that, after validating, persists *spec* into
-   `docket-schedules.json`'s `schedules[project]` through `set_schedule` (the schedule's real
-   source of truth for the server's sweep) and mirrors the same string into the Lead's settings so
-   `docket pod show` can display it through the same `value_and_source` path every other setting
-   uses. `unset schedule` clears both.
-6. `PodSettings` also carries `projectInstructions` (`tuple[str, ...]`, comma-joined in storage like
+5. `PodSettings` also carries `projectInstructions` (`tuple[str, ...]`, comma-joined in storage like
    `allowCommands`): relative paths inside this pod's codebase root that the opt-in
    project-instructions section composes into a live turn's system prompt right after
    `INSTRUCTIONS.md` (see `agent-loop.spec.md`) -- the AGENTS.md/CLAUDE.md convention, never
@@ -718,7 +709,7 @@ wired agent's conversation current with the task it is working.
    path, because those are the only shapes that could resolve outside the codebase root once joined
    against it; the check is purely syntactic (no filesystem access), so it fires at `set` even
    before this pod has a resolved codebase root.
-7. `PodSettings` also carries `mcpServers` (`tuple[str, ...] | None`, `None` by default): this pod's
+6. `PodSettings` also carries `mcpServers` (`tuple[str, ...] | None`, `None` by default): this pod's
    selection from the MCP server catalog. `None` means "every configured server". Written through
    the generic `coerce`-then-`meta_set` path. Unlike `allowCommands`/`projectInstructions`, its
    validator is **not** purely syntactic -- it checks every comma-separated name against the *live*
@@ -729,7 +720,7 @@ wired agent's conversation current with the task it is working.
    time this pod's settings are read -- see `mcp-client.spec.md`'s "Pod-scoped server selection"
    for how the driver turns that `PodSettingsError` into a `DispatchError` naming the stale
    selection, refusing the dispatch rather than loading a subset or none of the servers.
-8. `PodSettings` also carries `deniedTools` (`tuple[str, ...]`, comma-joined in storage, empty by
+7. `PodSettings` also carries `deniedTools` (`tuple[str, ...]`, comma-joined in storage, empty by
    default): built-in tool names (the `BUILTIN_TOOL_KINDS` universe) this pod's *every* role
    additionally denies, on top of each role's own archetype-declared `denied_tools`. Written
    through the generic `coerce`-then-`meta_set` path; its validator refuses a name outside that
@@ -739,54 +730,30 @@ wired agent's conversation current with the task it is working.
    settings degrade here to "no additional pod-level denial" rather than raising, because
    `BUILTIN_TOOL_KINDS` is a fixed set and `registry_for_role` runs on every turn's live path, which
    must never crash over a hand-edited meta file.
-9. `PodSettings` also carries `network` (`none`|`open`, default `open`; any other value is refused
+8. `PodSettings` also carries `network` (`none`|`open`, default `open`; any other value is refused
    at `set`). `none` cuts the network of this pod's jailed tool calls; it only narrows the global
    `docket setup sandbox network` mode (a pod `open` under a global `none` stays `none`), via
    `effective_network`, which `DocketDriver` reads each turn; unreadable pod settings fail closed to
    `none`. The `settings.network` row of the pod report (and so of `docket pod show`) carries that
    effective mode, never the stored value, and keeps `set`/`default` as its source, so it never
    contradicts the report's top-level `network`. See `security-gates.spec.md` "Network egress".
-10. `PodSettings` also carries `prepare` (`str`, `""` by default, at most 1,000 characters, no NUL
-    or newline): the install command a pod's tasks run in a fresh worktree, or `none` to turn
-    preparation off (see "Task preparation"). Written by `pod.yaml`'s top-level `prepare:` (never
-    inside `settings`, like `pipeline`; a blank value means `none`) or by `docket pod set prepare`
-    through the generic `coerce`-then-`meta_set` path. `""` is unset: the lockfile decides.
-11. `PodSettings` also carries `protects` (a comma-joined list of glob patterns in storage, `()` by
-    default): the paths a task may not change without a person ("A change that edits its own
-    check"). It adds to the defaults and never removes one. Written by `pod.yaml`'s top-level
-    `protects:` list (never inside `settings`) or by `docket pod set protects`. A pattern is a
-    non-empty repository-relative glob of at most 200 characters with no comma, NUL, newline,
-    leading `/` or `..` segment; at most 50.
-
-### Schedule configuration and doctor visibility
-
-1. Reading schedules is tolerant by design: `load_schedules`/`load_last_run` return `{}` on any read
-   or parse error, `is_schedule_due` treats an unrecognized spec as never due, and the model-policy
-   and archetype registries (see `model-profiles.spec.md`, `role-archetypes.spec.md`) skip a
-   malformed entry. None of these crashes the sweep or a live fleet; requirements 2-4 make each case
-   visible to an operator instead of silent.
-2. `docket pod set schedule "<spec>"` **MUST** validate *spec* (rejecting an unrecognized
-   `@every`/`HH:MM`/cron string with exit 1 and the settings untouched, same as every other
-   setting) and, on success, persist it into `docket-schedules.json` via `set_schedule`.
-   `unset schedule` **MUST** remove the project's entry via `unset_schedule`, leaving `lastRun`
-   as-is. Both go through a locked read-modify-write, never a direct file write.
-3. `docket setup` **MUST** run a read-only check over `docket-schedules.json`
-   (`find_schedule_problems`) and report every entry that `is_schedule_due` would silently treat as
-   never-due, or an unreadable or malformed file itself -- naming the file, the project key, and the
-   reason. It never edits the file.
-4. The `docket start` sweep **MUST** print one line naming the project and reason
-   (`[serve] sweep: schedule '<project>' skipped — <reason>`) for each schedule entry
-   `describe_spec_error` rejects, once per sweep pass, instead of falling through to
-   `is_schedule_due`'s silent skip. This is diagnostic output only -- the schedule is not fired, and
-   no failure kind, trace event, or task status is involved.
-5. The schedule spec vocabulary is `@every`, `HH:MM` and 5-field cron; validation only makes an
-   unrecognized spec loud, it adds no format.
+9. `PodSettings` also carries `prepare` (`str`, `""` by default, at most 1,000 characters, no NUL
+   or newline): the install command a pod's tasks run in a fresh worktree, or `none` to turn
+   preparation off (see "Task preparation"). Written by `pod.yaml`'s top-level `prepare:` (never
+   inside `settings`, like `pipeline`; a blank value means `none`) or by `docket pod set prepare`
+   through the generic `coerce`-then-`meta_set` path. `""` is unset: the lockfile decides.
+10. `PodSettings` also carries `protects` (a comma-joined list of glob patterns in storage, `()` by
+   default): the paths a task may not change without a person ("A change that edits its own
+   check"). It adds to the defaults and never removes one. Written by `pod.yaml`'s top-level
+   `protects:` list (never inside `settings`) or by `docket pod set protects`. A pattern is a
+   non-empty repository-relative glob of at most 200 characters with no comma, NUL, newline,
+   leading `/` or `..` segment; at most 50.
 
 ### Routines (ADR 0036)
 
 A routine is a pod's own standing order: on a schedule the service enqueues a task, so a pod
-works with nobody adding one. It is separate from `docket pod set schedule`, which only
-dispatches the queue that already exists and is unchanged.
+works with nobody adding one. A pod has no schedule setting of its own: every service sweeps every
+pod's queue on each pass, and a routine is the only thing that runs work on a clock.
 
 1. A routine **MUST** be a `kind: routine` document (config-format.spec.md "The `routine` kind")
    resolved by name from `Home.scopes("routines", pod)`: the pod's overlay `routines/` directory,
@@ -827,7 +794,7 @@ dispatches the queue that already exists and is unchanged.
    it again as the same key, hence once. A slot older than the saved one is never fired.
 7. `fire_due(now=None)` in `tasks/application/routines.py` **MUST** do the above for every
    dispatchable pod and return the task ids it created. The `docket start` sweep calls
-   it once per pass, in `check_schedules`, before it checks schedules; a failure is reported on
+   it once per pass, in `fire_routines`; a failure is reported on
    the sweep's own line and never stops the sweep. `docket run` **MUST NOT** fire routines:
    firing needs the service, and precision is the sweep interval.
 8. `is_due(pod, routine, moment)` in `tasks/application/routines.py` **MUST** say whether a slot
@@ -872,7 +839,7 @@ dispatches the queue that already exists and is unchanged.
 2. **Caller-scoped default.** An *unset* pod `approvalMode` (no key at all in the Lead's stored
    settings -- `pod_approval_mode_is_set`) resolves through the caller's own `caller_default`: the
    sweep passes `"park"`; `docket run` passes `"wait"` when standard input is a real TTY, else
-   `"park"`; every other caller (the webhook, a due schedule, the MCP dispatch tool) passes nothing,
+   `"park"`; every other caller (the webhook, the MCP dispatch tool) passes nothing,
    so `dispatch_pod`'s default `"wait"` applies. An explicit stored `approvalMode` (including an
    explicit `"wait"`) always wins over the caller's default.
 3. **The park itself.** Under a resolved `"park"`, dispatch sets `DOCKET_APPROVAL_MODE=park` in the
@@ -2430,7 +2397,7 @@ hop records. It scores nothing and carries no dollar figure.
    record, source `"sweep"`, then `dispatch_pod` with `resume=True`) and return without waiting for
    the turns, so a pod blocked in a hop never delays another pod's task. At most
    `DISPATCH_SWEEP_WORKERS` (env-overridable, default 4; 1 is serial) sweeps run at once. The same
-   sweep also expires approvals and questions, prunes the registries, and checks due schedules.
+   sweep also expires approvals and questions, prunes the registries, and fires due routines.
    A pod with nothing a resuming dispatch could claim (no claimable task and no `running` one)
    **MUST** be skipped before its run record is created (`tasks.application.queue.
    has_claimable_work`): an idle tick writes nothing. Measured 2026-10-24: one record per pod per
@@ -2828,8 +2795,7 @@ The dispatch state machine, by module (public names first, then private ones for
   `add_hop_pid`, `remove_hop_pid`, `prune_terminal`
 - `src/docket/governance/approval.py`: `approval_create`, `approval_grant`, `approval_deny`,
   `expire_approval`, `prune_unconsumed_pregrants`, `create_pregrant`, `prune_resolved`
-- `src/docket/pipeline/application/schedule.py`: `set_schedule`, `unset_schedule`, `find_schedule_problems`,
-  `describe_spec_error`, `load_schedules`, `load_last_run`, `is_schedule_due`
+- `src/docket/pipeline/application/schedule.py`: `parse_interval`, `parse_cron` (the routine spec vocabulary)
 - `src/docket/agent/loop.py`: `run_agent_turn` (`trace_task_id`),
   `approval_unavailable_error`, `approval_parked_error`, the cooperative cancellation checks
 - `src/docket/agent/ports.py`: `RuntimeDriver`, `TurnResult`
@@ -2854,15 +2820,15 @@ The dispatch state machine, by module (public names first, then private ones for
   `verify_evidence_tail_chars`, `prepare_timeout_s`, `trace_retention_s`, `pod_cache_dir`
 - `src/docket/interfaces/http/server.py`: the periodic sweep (`_run_sweeps`, `_sweep_one_pod`,
   `_abandon_sweeps`)
-- `src/docket/interfaces/http/sweeps.py`: `check_schedules`, `SWEEP_ABANDON_WAIT_S`
+- `src/docket/interfaces/http/sweeps.py`: `fire_routines`, `SWEEP_ABANDON_WAIT_S`
 - `src/docket/interfaces/http/routes/dispatch.py`: `POST /dispatch/<project>`
 - `src/docket/interfaces/http/routes/escalations.py`: `POST /escalations/<id>`
 - `src/docket/interfaces/http/routes/tasks.py`: `GET /tasks/<pod>/<id>/evidence`
 - `src/docket/interfaces/cli/commands/run.py`: `docket run`
 - `src/docket/interfaces/cli/commands/task.py`: `docket task add|retry|cancel|answer|pregrant|prune|show`
-- `src/docket/interfaces/cli/commands/pod.py`: `docket pod set|unset` (pipeline and schedule paths, budget re-queue)
+- `src/docket/interfaces/cli/commands/pod.py`: `docket pod set|unset` (the pipeline path, budget re-queue)
 - `src/docket/interfaces/cli/commands/pod_config.py`: `docket pod plan|validate`
 - `src/docket/interfaces/cli/render/progress.py`: the `docket run` progress view's in-place approval prompt
-- `src/docket/interfaces/cli/commands/setup_check.py`: the ledger and schedule checks of `docket setup`
+- `src/docket/interfaces/cli/commands/setup_check.py`: the ledger check of `docket setup`
 - `src/docket/interfaces/cli/commands/mcp.py`: the MCP `dispatch`, `delegate`, `queue` and `approvals_*` tools
 - `scripts/gen_evidence_schema.py`: the evidence schema generator (`--check` in CI)

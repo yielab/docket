@@ -1,8 +1,8 @@
 # Configuration Document Format Specification
 
-**Version**: 2.12.1
+**Version**: 2.13.0
 **Status**: Implemented
-**Last Updated**: 2026-11-05
+**Last Updated**: 2026-11-15
 
 ## Purpose
 
@@ -213,7 +213,8 @@ This specification does NOT cover:
    one `PathResult(path, document, error)` per file, invalid first, and is the only function
    `docket pod validate` and `docket pod plan --pipeline` call. A pipeline whose step `model`
    names a provider absent from the catalog **MUST** be invalid there, naming the step, exactly
-   as a pipeline structure error is. `kind` is the fallback for a document with no `kind:` key
+   as a pipeline structure error is, and a `pod` manifest whose `settings` names a key that is
+   not in `PodSettings.KEYS` **MUST** be invalid there, naming the key. `kind` is the fallback for a document with no `kind:` key
    and no location that names one (`pod plan --pipeline` passes `pipeline`).
 5. Given a directory it **MUST** also check its references and its inputs: every role named
    in `pod.yaml`'s `members` with a major (`implementer@3`) **MUST** resolve to a role of that major

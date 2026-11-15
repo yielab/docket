@@ -1,9 +1,9 @@
 # CLI Interface Contract Specification
 
-**Version**: 5.20.0
+**Version**: 5.21.0
 **Status**: Complete. Every command, verb and flag below is in the live command tree (`docket
 --help`, generated `docs/commands.md`).
-**Last Updated**: 2026-11-11
+**Last Updated**: 2026-11-15
 
 ## Purpose
 
@@ -563,7 +563,8 @@ kind (`validate_path`)
   when it exists, else the current directory), or a single file to validate alone
 **Output**: One line per file — `ok <file> (<kind> <name>)` on stdout, or its error on stderr —
 invalid files first, plus a warning per file loaded without a `kind:` key. A pipeline whose step
-`model` names a provider absent from the catalog is invalid. A directory target also prints,
+`model` names a provider absent from the catalog is invalid, and so is a pod manifest whose
+`settings` names a key that is not a pod setting. A directory target also prints,
 after the per-file lines, `summarize_recipe`'s derived summary line (pod-blueprints.spec.md)
 and the directory's own `description` when its `pod.yaml` sets
 one; a file target prints neither
@@ -940,7 +941,7 @@ daemonize and does not supervise
 
 **What a service runs.** Every HTTP service dispatches: on each refresh it runs every pod's
 pending tasks through its pipeline (real, costed LLM turns; budget-gated and traced), fires due
-routines and schedules, and refreshes the providers' published limits once a day. There is no flag
+routines, and refreshes the providers' published limits once a day. There is no flag
 to turn that off, and `--dispatch` does not exist: an old invocation exits 2 as an unknown option.
 `--mcp` is the one mode that runs nothing. `GET /health` reports `dispatch.on` as `true`.
 
@@ -1219,7 +1220,7 @@ opposite decision already won, one that ended, and one with no record.
 - `--no-prompt` disables the in-place prompt even when stdin is a TTY; rendering is unaffected.
 
 Neither flag applies to a non-interactive dispatch caller (the `start`
-service, a due schedule, the MCP `dispatch` tool) — this section governs only the foreground
+service, the MCP `dispatch` tool) — this section governs only the foreground
 `docket run`.
 
 ## Error Message Standards

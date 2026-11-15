@@ -1,8 +1,8 @@
 # serve read API — contract spec
 
-**Version**: 6.9.1
+**Version**: 6.10.0
 **Status**: Stable
-**Last Updated**: 2026-11-11
+**Last Updated**: 2026-11-15
 
 ## Purpose
 
@@ -38,7 +38,7 @@ The addressable-task fields of `POST /tasks/<project>`, the `GET /tasks/<project
 
 The server binds to `127.0.0.1` by default; `docket start --bind <addr>` sets the listen
 address and the startup banner warns when it is not loopback. Every request thread, and every
-thread the server starts (sweeps, scheduled and webhook dispatches, the Telegram poll), serves the
+thread the server starts (sweeps, webhook dispatches, the Telegram poll), serves the
 `DOCKET_HOME` the server was started with. `/status.json`, `/metrics` and
 `/health` require no auth. Every other route requires `Authorization: Bearer <token>`, compared in
 constant time; the token is `DOCKET_SERVE_TOKEN` when set, otherwise a random one printed at
@@ -202,7 +202,7 @@ that pod is in flight.
 ### GET /runs
 
 Requires `Authorization: Bearer <token>`. Returns every persisted dispatch-run record (one per
-invocation of the pod pipeline: the CLI, the webhook, a due schedule, the sweep loop, or the MCP
+invocation of the pod pipeline: the CLI, the webhook, the sweep loop, or the MCP
 `dispatch` tool), newest first by `created`. An optional `?project=<name>` query parameter
 filters to one pod.
 
@@ -211,7 +211,7 @@ filters to one pod.
   "runs": [
     {
       "id":         "run-3f2a1c9e-...",
-      "source":     "cli | webhook | schedule | sweep | mcp",
+      "source":     "cli | webhook | sweep | mcp",
       "project":    "myapp",
       "state":      "queued | running | waiting_input | waiting_approval | succeeded | failed | cancelled",
       "taskIds":    ["task-91a2..."],
@@ -660,7 +660,7 @@ Success response (`201`) — the created pod roster:
   previous response — including when several events share one `ts` (see the cursor semantics
   paragraph above).
 - A run record's `state` MUST be one of `queued | running | waiting_input | waiting_approval | succeeded | failed | cancelled`;
-  `source` MUST be one of `cli | webhook | schedule | sweep | mcp` (`mcp` is `docket start --mcp`'s
+  `source` MUST be one of `cli | webhook | sweep | mcp` (`mcp` is `docket start --mcp`'s
   `dispatch` tool).
 - A cancellation request and a competing terminal transition MUST choose one winner in one
   conditional registry read-modify-write. A queued winner is immediately `cancelled`; a running

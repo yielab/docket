@@ -1,8 +1,8 @@
 # Pod Blueprints Specification
 
-**Version**: 4.14.4
+**Version**: 4.15.0
 **Status**: Implemented
-**Last Updated**: 2026-11-08
+**Last Updated**: 2026-11-15
 
 ## Purpose
 
@@ -227,8 +227,8 @@ This specification does NOT cover:
 
 1. `docket pod set <key> <value>` and `docket pod unset <key>` **MUST** be the one writer for every
    settable pod setting (Interface Contracts, "Pod settings keys"), validated before anything is
-   written and audited as `pod.config`. `pipeline` and `schedule` keep their dedicated writers (a
-   validated bound pipeline copy; the `docket-schedules.json` entry); the recorded keys
+   written and audited as `pod.config`. `pipeline` keeps its dedicated writer (a
+   validated bound pipeline copy); the recorded keys
    (`configSource`, `configDigest`, `exporters`, `needs`) are refused, naming `docket pod update` as
    their writer; an unknown key exits 1 listing the valid ones.
 2. `budgetTokens` is a setting like the rest: setting a cap, or `unset`, clears
@@ -747,7 +747,7 @@ directory.
 
 The settable keys of `docket pod set` / `unset` are: `budgetTokens`, `maxReworkCycles`,
 `turnTimeoutS`, `verifyTimeoutS`, `approvalMode`, `approvalExpiryHours`, `inputExpiryHours`,
-`allowCommands`, `pipeline`, `schedule`, `projectInstructions`, `mcpServers`, `deniedTools`,
+`allowCommands`, `pipeline`, `projectInstructions`, `mcpServers`, `deniedTools`,
 `requireVerify`, `maxConsultationsPerTask`, `consultMode`, `network`, `profile`, `readOnly`, `prepare`,
 `protects`. The recorded keys, written only by `docket pod update`, are `configSource`,
 `configDigest` and `exporters`.
@@ -765,7 +765,7 @@ The settable keys of `docket pod set` / `unset` are: `budgetTokens`, `maxReworkC
 pipeline) that a lean `build` pod, the one `docket init` provisions, never reaches at dispatch time;
 which roles a pod actually has is a runtime/executor concern (see `pipeline-format.spec.md`). A pod
 that widens its roster (`--pod full`) reaches it. The `records` recipe adds `routine`'s set, its
-`capture` pipeline and its schedule.
+`capture` pipeline and its routine.
 
 ### `.docket-meta.json` fields blueprints add (schema authority: `docket-meta.spec.md`)
 

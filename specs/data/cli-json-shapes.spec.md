@@ -1,8 +1,8 @@
 # CLI JSON Output Shapes
 
-**Version**: 5.8.1
+**Version**: 6.0.0
 **Status**: Complete. The shapes were checked against the commands run with `--json` in a throwaway `DOCKET_HOME` and against their code; shapes that need a live run or a hand-built state (run records, pending approvals) were checked against the code alone.
-**Last Updated**: 2026-11-08
+**Last Updated**: 2026-11-15
 
 ## Purpose
 
@@ -100,7 +100,6 @@ JSON.
     },
     "templateDrift": "array of { id, agentVersion: number | null, currentVersion, ok } (advisory; pod members are not listed)",
     "modelRegistry":     "{ ok, problems: array of { key, reason } } (malformed docket-models.json entries)",
-    "schedules":         "{ ok, problems: array of { key, reason } } (entries that would never fire)",
     "exporters":         "{ ok, enabled: array of { name, failed, sharesContentWith: string | null } } (advisory: a failing exporter sets ok false and never adds to `issues`)",
     "guardrailPolicies": "{ ok, problems: array of { file, reason } } (policy files that fail closed)",
     "podConfigOverlays": "{ ok, problems: array of { pod, kind: 'role' | 'policy', name, reason } }",
@@ -114,7 +113,7 @@ JSON.
 `issues`; each pod whose ledger disagrees with its running tasks; each budget at or over 100% and
 each runaway agent; each entry of `keyHygiene.missingForAgents`; each `providerCatalog` problem;
 one for `notifications` when it is not ok; one for `sandboxUsable: false` with at least one
-project agent; and the problem count of each of `modelRegistry`, `schedules`,
+project agent; and the problem count of each of `modelRegistry`,
 `guardrailPolicies`, `podConfigOverlays` and `podSync`. `templateDrift`, `exporters` and
 `runtimeContract` never add to it. `keyHygiene.missingForAgents` uses the agent's resolved model
 (the default when the metadata names none), the same reader the text report uses.
@@ -265,7 +264,7 @@ Each run record carries the run registry fields (the same record `GET /runs` ret
 ```json
 {
   "id":         "string (run-<uuid4>)",
-  "source":     "cli | webhook | schedule | sweep | mcp",
+  "source":     "cli | webhook | sweep | mcp",
   "project":    "string",
   "state":      "queued | running | waiting_input | waiting_approval | succeeded | failed | cancelled",
   "taskIds":    "array of strings",
@@ -375,7 +374,7 @@ report does not fail.
 
 `settings` has one entry per pod setting: `budgetTokens`, `maxReworkCycles`, `turnTimeoutS`,
 `verifyTimeoutS`, `approvalMode`, `approvalExpiryHours`, `inputExpiryHours`, `allowCommands`,
-`pipeline`, `schedule`, `projectInstructions`, `mcpServers`, `deniedTools`, `requireVerify`,
+`pipeline`, `projectInstructions`, `mcpServers`, `deniedTools`, `requireVerify`,
 `maxConsultationsPerTask`, `consultMode`, `network`, `profile`, `readOnly`, `prepare` and `protects`.
 
 An unset `approvalMode` resolves per caller: `wait` on a terminal, `park` without one. A stored

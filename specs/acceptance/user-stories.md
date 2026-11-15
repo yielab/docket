@@ -307,7 +307,7 @@ report (model endpoint, notifications, sandbox, shell completion, background ser
 
 **Acceptance Criteria:**
 - [ ] `docket setup --fix` checks python3, the fleet registry, each registered
-      member's workspace files, the model registry, the role overlay, schedules, the dispatch
+      member's workspace files, the model registry, the role overlay, the dispatch
       task ledger against HEARTBEAT.md, per-member budget and runaway-session limits, provider
       key coverage, the provider catalog, exporters, notification channels, security gates,
       guardrail policies, pod config overlays, template versions and the runtime startup contract
