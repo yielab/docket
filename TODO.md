@@ -16,7 +16,7 @@
 > Parallel lanes are allowed only when they share no file, spec, persisted state or live environment;
 > finishing a card well matters more than running two at once.
 >
-> ## ▶ ACTIVE BOARD — Phase 74 (five cards, the documentation audit's code defects) open 2026-11-15; Phase 73 (D-92, three cards) closed 2026-11-11; Phase 72 (D-76 amended, two cards) closed 2026-11-09; Phase 71 (triage, 15 of 16 cards) closed 2026-11-08; Phases 69 (D-90) and 70 (D-91) closed 2026-11-07; Phases 67 (D-88) and 68 (D-89) closed 2026-11-06, Phase 66 (D-87) closed 2026-11-05
+> ## ▶ ACTIVE BOARD — Phase 74 (six cards, the documentation audit's code defects) open 2026-11-15; Phase 73 (D-92, three cards) closed 2026-11-11; Phase 72 (D-76 amended, two cards) closed 2026-11-09; Phase 71 (triage, 15 of 16 cards) closed 2026-11-08; Phases 69 (D-90) and 70 (D-91) closed 2026-11-07; Phases 67 (D-88) and 68 (D-89) closed 2026-11-06, Phase 66 (D-87) closed 2026-11-05
 >
 > **Phases 69 and 70 closed 2026-11-07** (D-90, D-91; not pushed), workers on Sonnet and Haiku only: docket has an agent
 > eval lane (`evals/`, five suites, 109 tasks with hidden checks, pass@k and pass^k, a base per commit) and the 4,200-line
@@ -50,7 +50,7 @@
 > closed 2026-10-30; Phases 52 to 54 closed 2026-10-29. The integration branch is `develop`. A new phase starts from
 > a measured trigger or a maintainer request.
 
-## ▶ Phase 74 ACTIVE — what the documentation audit found (five cards, opened 2026-11-15)
+## ▶ Phase 74 ACTIVE — what the documentation audit found (six cards, opened 2026-11-15)
 
 > **Trigger:** the maintainer's request of 2026-11-15 ("aplica los fixes ... crea las cards"), after the
 > documentation audit (`c8f76c1b`, `f52a1493`) found five code defects while checking the guides against the code.
@@ -212,6 +212,26 @@
   table in `docs/CONFIGURATION.md`.
 - **Gate:** per-commit checks; the touched unit files and the new integration test by path.
 
+### P74-6 — `pod check` reaches the verdict the live gate reaches, for every tool kind
+
+**Status:** TODO (after P74-5, same file) · **Model:** Sonnet · **Size:** S
+- **Trigger (deterministic, found 2026-11-15 by a course check against `develop`):** `_check_verdict`
+  (`interfaces/cli/commands/pod_config.py`, `rg -n "def _check_verdict"`) sends only an `exec` tool through
+  `governance/gate.py` `evaluate_tool_call`; any other tool gets the policy hook alone. The live gate also reads the
+  high-risk classes over every tool that acts (`gate.py:80-81`, `_high_risk_of_call`) and asks for every tool that acts
+  outside the machine (`_SEND_REASON`, `gate.py:47,117`). So the dry run can print `allow` where the live call asks,
+  while its docstring says it returns "the live gate would reach" and its help says "by the policy hook alone".
+- **Goal:** every built-in tool kind goes through `evaluate_tool_call` with its real `Tool` (kind, parameters) and a
+  `ToolContext` like the live one; the "command classifier skipped" branch goes. Help text says what it does.
+- **Files:** `interfaces/cli/commands/pod_config.py` (`_check_verdict`, the `pod check` docstring);
+  `docs/commands.md` regenerated; `specs/api/cli-interface.spec.md` `pod check` rule (PATCH) only if it states the
+  old split.
+- **Acceptance (RED first, `tests/integration/interfaces/`):** for a tool of kind `send` (or the first built-in kind
+  that acts outside the machine) and for a non-exec tool whose argument matches a high-risk class, `docket pod check`
+  prints the same decision and reason `evaluate_tool_call` returns for that call (oracle: call the gate directly in
+  the test); an exec tool's output is unchanged; a `read` tool still allows.
+- **Gate:** per-commit checks; the new test and the `pod check` unit file by path.
+
 ## How to use this board (read before claiming a card)
 
 1. **One card is one worker run.** Its steps are ordered; each step ends green and committed. A run
@@ -292,6 +312,13 @@ from `main`.
 - *The sweep's dispatch has no timeout-override test* (P74-1 deleted `TestAServerDispatchPassesNoTimeoutOverride`,
   which covered the schedule path): `_submit_pod_sweep` (`interfaces/http/server.py`) is not pinned to pass no
   `turn_timeout`/`verify_timeout`. Trigger: the next change to how the sweep calls dispatch.
+- *The pod `network` setting's default is the literal `open`, which means "follow the machine"*
+  (`teams/pod_settings.py`, `network: str = Field("open")`; `effective_network` only narrows), while the machine's
+  unset mode reads as `none` (`teams/fleet.py` `get_network_mode`). A reader of `pod show` sees `network: open` on a
+  pod whose jail has no network. Trigger: a rename of the value (`inherit`) is a settings-value change Tack reads in
+  `pod-reach`; take it with the next operator-v2 change.
+- *Release artifacts lag develop:* the Homebrew formula on `develop` names a `v0.3.0-beta.1` release URL that does not
+  exist until the maintainer tags it, and Tack's `develop` requires 0.3.0-beta.1. Trigger: the release cut.
 - *A repository-scope identity prompt reaches a hop only through the pod overlay* (P74-2): `manifest.identity_layer`
   passes no repo view. Trigger: a manifest that names a different scope than the text in `SOUL.md`.
 
