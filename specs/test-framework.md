@@ -1,8 +1,8 @@
 # Test Framework
 
-**Version**: 5.6.2
+**Version**: 5.6.3
 **Status**: Active
-**Last Updated**: 2026-11-11
+**Last Updated**: 2026-11-15
 
 ## Overview
 
@@ -621,6 +621,8 @@ uv run python scripts/gen_cli_docs.py --check
 uv run python scripts/gen_evidence_schema.py --check
 uv run python scripts/gen_recipe_docs.py --check
 uv run python scripts/gen_operator_schemas.py --check
+uv run pytest tests/e2e -n 4
+uv run pytest evals/tests -n 4
 uv run pytest tests/agent
 uv run pytest tests/integration/sandbox/test_escape_matrix.py
 uv run python scripts/release_journey.py
@@ -629,7 +631,8 @@ uv run python scripts/maint/comment_lint.py --check
 ```
 
 `uv run python scripts/maint/comment_lint.py --check` is run on touched files before handoff. The
-no-sandbox run and the comment lint are local gates; the other commands are CI jobs.
+comment lint and the agent lane are local gates; the other commands are CI jobs (the no-sandbox run
+is the `no-sandbox` job).
 Environment-dependent skips are acceptable only when the owning contract labels them optional and
 the skip reason names the missing capability.
 

@@ -27,7 +27,7 @@ over a shipped recipe of the same name. Composition: apply as many recipes as yo
 | [`code-intel`](#code-intel) | 2 MCP servers | Structural search (ast-grep) and read-only language intelligence (pyright) as pod-scoped MCP servers. |
 | [`cross-family-review`](#cross-family-review) | 1 member, pipeline `cross-family-review` | Cross-provider review as a pipeline: the Implementer builds on Anthropic and the Reviewer judges on OpenAI. Needs both providers' credentials (ANTHROPIC_API_KEY and OPENAI_API_KEY). |
 | [`explore-then-edit`](#explore-then-edit) | 3 members, pipeline `explore-then-edit` | Researcher, Implementer and Reviewer as a pipeline, with the Researcher on a cheap model and one bounded rework cycle back to the Implementer. |
-| [`frugal`](#frugal) | 1 member, 2 settings, pipeline `frugal` | A token cap and cheap-tier planning/review as a pipeline: an ordinary build stays within a token cap by policy, not by hoping. |
+| [`frugal`](#frugal) | 1 member, 2 settings, pipeline `frugal` | A token cap and cheap-tier planning and review: an ordinary build that stops at the pod's budgetTokens instead of running on. |
 | [`git-safety`](#git-safety) | 2 policies | Block unattended-unsafe git commands and ask before a push that touches a protected branch. |
 | [`hacker-news`](#hacker-news) | 1 named pipeline, 1 record set, 1 routine | A service for the public Hacker News search API, a set of the most commented stories with a summary and the discussion of each, a digest pipeline and a weekly report routine, for a routine pod. |
 | [`intake`](#intake) | 1 member, pipeline `intake` | The Lead reasons about a task before any code changes: a typed brief, a deterministic resource check, and an operator question when something only a human can answer. |
@@ -292,7 +292,7 @@ docket pod remove <project>-reviewer
 
 ## frugal
 
-A token cap and cheap-tier planning/review as a pipeline: an ordinary build stays within a token cap by policy, not by hoping.
+A token cap and cheap-tier planning and review: an ordinary build that stops at the pod's budgetTokens instead of running on.
 
 **Brings:** 1 member, 2 settings, pipeline `frugal`. **Summary line:** `roles 0 · policies 0 · members 1 · pipeline frugal · plugins 0 · skills 0 · settings 2`
 

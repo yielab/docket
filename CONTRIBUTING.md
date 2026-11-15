@@ -264,7 +264,7 @@ The pod set verb now slugifies a name that contains uppercase letters or
 underscores before looking the pod up, so --pod My_App finds my-app.
 ```
 
-- The subject is `Type: description`: `Add`, `Feat`, `Fix`, `Refactor`, `Test`, `Spec`, `Docs`,
+- The subject is `Type: description`: `Add`, `Feature`, `Fix`, `Refactor`, `Test`, `Spec`, `Docs`,
   `Remove`, `Chore` or `Release`.
 - The body says what changed and why, and names any README sentence or spec it rewrote.
 - ASCII only. No AI or `Co-Authored-By` trailer, whatever your tooling adds by default.
