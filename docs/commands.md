@@ -537,7 +537,7 @@ Example: docket pod unset verify --member demo-implementer
 
 Install configuration onto the pod, or re-sync its instructions.
 
-A recipe name or a directory is planned and written whole. A single role or policy file installs that document. With no argument, members whose SOUL, AGENTS or TOOLS are stale are re-rendered from the current archetypes.
+A recipe name or a directory is planned and written whole, then every member's SOUL, AGENTS and TOOLS are re-rendered. A single role or policy file installs that document. With no argument, members whose files are stale are re-rendered.
 
 Example: docket pod update .docket --dry-run
 
@@ -1771,7 +1771,7 @@ Example: printf '%s' "$BRAVE_KEY" | docket setup search brave --stdin --pod rese
 
 Turn the background service on: the local HTTP API, sweeps, and what you turn on.
 
-Returns once the service answers; the system's service manager (systemd or launchd) keeps it running after you close the terminal, after a crash and after a reboot. Binds 127.0.0.1 unless --bind says otherwise. Runs every pod's queue (spends budget), due routines and schedules, and serves /status.json /metrics /health. Before it starts it names what it will run. The options you give are saved and a later bare `docket start` reuses them; an option given replaces its saved value. --telegram polls the Telegram bot, --foreground runs it here and blocks (no manager, no unit, nothing saved), --mcp serves docket's tools over stdio and runs nothing else (--mcp --read-only offers only the read tools). Turn it off with `docket stop`.
+Returns once the service answers; the system's service manager (systemd or launchd) keeps it running after you close the terminal, after a crash and after a reboot. Binds 127.0.0.1 unless --bind says otherwise. Runs every pod's queue (spends budget) and its due routines, and serves /status.json /metrics /health. Before it starts it names what it will run. The options you give are saved and a later bare `docket start` reuses them; an option given replaces its saved value. --telegram polls the Telegram bot, --foreground runs it here and blocks (no manager, no unit, nothing saved), --mcp serves docket's tools over stdio and runs nothing else (--mcp --read-only offers only the read tools). Turn it off with `docket stop`.
 
 Example: docket start --port 7400
 

@@ -89,9 +89,9 @@ def cmd_update(
 ) -> None:
     """Install configuration onto the pod, or re-sync its instructions.
 
-    A recipe name or a directory is planned and written whole. A single role or
-    policy file installs that document. With no argument, members whose SOUL,
-    AGENTS or TOOLS are stale are re-rendered from the current archetypes.
+    A recipe name or a directory is planned and written whole, then every member's
+    SOUL, AGENTS and TOOLS are re-rendered. A single role or policy file installs that
+    document. With no argument, members whose files are stale are re-rendered.
 
     Example: docket pod update .docket --dry-run"""
     project = _contract.require_pod(pod)

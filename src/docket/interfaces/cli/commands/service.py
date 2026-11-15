@@ -323,8 +323,8 @@ def cmd_start(
 
     Returns once the service answers; the system's service manager (systemd or launchd) keeps it
     running after you close the terminal, after a crash and after a reboot. Binds 127.0.0.1
-    unless --bind says otherwise. Runs every pod's queue (spends budget), due routines and
-    schedules, and serves /status.json /metrics /health. Before it starts it names what it will
+    unless --bind says otherwise. Runs every pod's queue (spends budget) and its due routines,
+    and serves /status.json /metrics /health. Before it starts it names what it will
     run. The options you give are saved and a later bare `docket start` reuses them; an option
     given replaces its saved value. --telegram polls the Telegram bot, --foreground runs it
     here and blocks (no manager, no unit, nothing saved), --mcp serves docket's tools over stdio
