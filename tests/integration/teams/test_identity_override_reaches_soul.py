@@ -74,7 +74,6 @@ def test_the_pod_overlay_text_wins_over_the_operator_text(fresh_pod: Path) -> No
     _write_identity(repository_config, _REPOSITORY_MARKER)
 
     _cli("pod", "update", str(repository_config), "--pod", _PROJECT, "--accept", "all")
-    _cli("pod", "update", "--pod", _PROJECT)
 
     soul = _soul()
     assert f"{_REPOSITORY_MARKER} for {_PROJECT}" in soul

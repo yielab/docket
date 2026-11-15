@@ -6,7 +6,7 @@ against stale or someone-else's code; and ``set-verify``/``--verify``
 accepting an unvalidated, unaudited value that is later run with ``shell=True``.
 
 TestResolveMemberCwd covers ``teams/pod.py``'s shared ``resolve_member_cwd``, used by both the
-verify gate and ``_regenerate_member_tools`` so the two can't diverge; TestDispatchVerifyCwd
+verify gate and ``regenerate_member_tools`` so the two can't diverge; TestDispatchVerifyCwd
 proves the verify gate's real subprocess runs in the resolved directory; TestSetVerifyValidation
 covers NUL/newline rejection, the length cap, and the ``pod.set-verify`` audit entry.
 """
