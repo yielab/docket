@@ -1,6 +1,6 @@
 # CLI Interface Contract Specification
 
-**Version**: 5.21.0
+**Version**: 5.22.0
 **Status**: Complete. Every command, verb and flag below is in the live command tree (`docket
 --help`, generated `docs/commands.md`).
 **Last Updated**: 2026-11-15
@@ -1046,6 +1046,12 @@ the live command tree only, the top-level commands the word resembles and every 
 verb of that name (a top-level `add x` names `docket task add` and `docket pod add`; a top-level
 `answer` names `docket task answer`). A word that resembles nothing and is no verb gets no suggestion.
 
+Help text is reflowed once, by the root group, over every command and group in the tree: inside a
+help paragraph a single newline is a space, so a docstring wraps at the terminal's width and a
+paragraph never breaks into short lines. A blank line still separates paragraphs, and a paragraph
+that begins `Example:` keeps its own line breaks, so each example stays on its own line. A default
+is shown once, by the `[default: N]` Typer prints; an option's help does not repeat it.
+
 ## Output Formats
 
 ### The console voice
@@ -1061,7 +1067,9 @@ One console module (`ui`) owns the symbols, colours and layout.
   (without `do`, `✗ Error: <what>`); `hint(command)` renders `→ Next: <command>` on stderr.
 - **Plain mode**: when stdout is not a TTY or `NO_COLOR` is set, output carries no colour, no
   boxes and only the ASCII symbols `ok`, `x`, `!`, `->`, `-`.
-- **Tagline**: `ui.TAGLINE` is "docket runs teams of coding agents and governs what they may do".
+- **Tagline**: `ui.TAGLINE` is "docket staffs, governs and records teams of AI agents", the same sentence as the
+  project description in `pyproject.toml` and the package docstring; the A2A agent card describes the
+  same teams ("Teams of AI agents, governed and recorded. Each skill is a pod.").
 - **Copy rule**: a command that changes state ends with exactly one `→ Next:` line (on stderr,
   silent under `DOCKET_NO_HINTS=1`); a read command ends with none; an error is one line that says
   what happened and what to do.
