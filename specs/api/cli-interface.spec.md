@@ -1,6 +1,6 @@
 # CLI Interface Contract Specification
 
-**Version**: 5.22.0
+**Version**: 5.22.1
 **Status**: Complete. Every command, verb and flag below is in the live command tree (`docket
 --help`, generated `docs/commands.md`).
 **Last Updated**: 2026-11-15
@@ -593,9 +593,11 @@ NAME] [--arg key=value]... [--pod <p>]`, or `docket pod check --posture [--pod <
 **Options**: `--posture` takes no `TEXT` and no `--role`: it prints the pod's untrusted input,
 private data and outward action, each with what grants it, and one warning line when it holds all
 three (pod-blueprints.spec.md "CLI surface" item 6); `--hook` defaults to `pre_tool_call`; `--tool` (default `bash`) names the built-in
-tool simulated — an `exec`-kind tool is judged by the command classifier plus the policy hook,
-exactly like the live gate, any other kind by the policy hook alone; `--arg` (repeatable) supplies
-the call arguments a rule's `when:` can test
+tool simulated, and every built-in tool kind goes through the one function the live gate calls
+(`evaluate_tool_call`): an `exec` tool is judged by the command classifier, any other tool that
+acts by the high-risk classes, a tool that acts outside the machine asks, and the policy hook
+applies to all; `TEXT` is the tool's first required argument (the command of `bash`); `--arg`
+(repeatable) supplies further call arguments, which a rule's `when:` can test
 **Output**: Hook, role, text, `Result:` (`allow`, `ask`, `deny`, `warn`, `redact`, ...), the
 classifier's reason when it decided, and the deciding policy id
 **Return**: `0` with a verdict; `2` on an unknown hook or tool or a missing `--role`
