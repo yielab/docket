@@ -345,7 +345,7 @@ member it gates.
 
 | Setting | Key and file | How to set it | Effect |
 |---|---|---|---|
-| Verify gate | `verifyCmd` in the Implementer's meta | `docket pod set verify "pytest -q" --member <p>-implementer`, or `--verify` on `docket init`/`pod add` | Runs after every Implementer hop in its worktree. A non-zero exit **fails** the task (`verification_failed`). |
+| Verify gate | `verifyCmd` in the Implementer's meta, or top-level `verify:` in `pod.yaml` (every implementer) | `docket pod set verify "pytest -q" --member <p>-implementer`, or `--verify` on `docket init`/`pod add` | Runs after every Implementer hop in its worktree. A non-zero exit **fails** the task (`verification_failed`). |
 | Prepare | `prepare` in the Lead's meta, or top-level `prepare:` in `pod.yaml` | `docket pod set prepare "npm ci"` (`none` = off) | Runs once in each new task worktree before the first hop; unset, the lockfile at the worktree root picks the command (`npm ci`, `uv sync --frozen`, ...). A task's own `prepare` wins. `node_modules` is cached per codebase and lockfile. A failure fails the task (`prepare`) with no hop. A `respond`, `operate` or `routine` pod has no task worktree: it derives no command, refuses one in `pod.yaml` or `pod set`, and fails a task that asks for one. |
 | Budget cap (counted tokens) | `budgetTokens` in the Lead's meta | `docket pod set budgetTokens 500000` (`pod unset budgetTokens` removes it); `docket pod set budgetWindow day\|week` counts only the tokens spent since 00:00 UTC today or on the latest Monday (`none`, the default, counts them all) | Checked before each hop against the pod's counted tokens (input minus cache reads, plus output). Over the cap, the task is blocked and the Lead paused until `docket run --resume`. Absent means no pod cap, and no blueprint sets one. `budgetUsd` is refused naming `budgetTokens`. |
 | Rework cycles | `maxReworkCycles` in the Lead's meta | `docket pod set maxReworkCycles 2` | How many times a Reviewer `REQUEST-CHANGES` sends work back (default `1`, `0` = none). Refused (exit 2) while a pipeline is bound, in a `pod.yaml` that binds one, and a pipeline cannot be bound while it is set (`pod unset maxReworkCycles` first): the pipeline carries its own bound, `on: {REQUEST-CHANGES: {goto: build, max: 2}}`. `docket pod show` then reports it with source `pipeline`. |
@@ -913,7 +913,7 @@ export` writes and every shipped recipe ships:
 
 ```text
 .docket/
-  pod.yaml            kind: pod       members (roles to add), settings, optional pipeline filename
+  pod.yaml            kind: pod       members (roles to add), settings, optional pipeline filename, verify, prepare
   roles/<name>.yaml   kind: role      short form: model, cannot, verdict|verify|approval, instructions
   roles/<name>.md                     the role's instructions, plain Markdown
   pipeline.yaml       kind: pipeline  short form: `- <id>: <role>` steps with verify/verdict/approval/on
@@ -988,7 +988,7 @@ These commands read it; the service never does:
 | Moment | Command | What happens |
 |---|---|---|
 | Creating the pod | `docket init` (with `.docket/` present) or `docket init --recipe <name\|dir>` | every document is validated **before** the pod is provisioned (an error exits 1 naming file, line and field, and provisions nothing); after provisioning, the directory is applied exactly as `pod update` would, with one `pod.apply` audit entry. `--no-apply` provisions only. `--recipe` and a present `.docket/` together are refused: one source of record. |
-| Re-applying after a change | `docket run` picks it up before dispatching, or `docket pod update .docket` | additive and idempotent: a second run plans every item `skip`; `--dry-run` shows the plan; a changed command the repository runs on this machine waits for your OK. With no argument, `pod update` re-renders stale member instructions instead |
+| Re-applying after a change | `docket run` picks it up before dispatching, or `docket pod update .docket` | additive and idempotent: a second run plans every item `skip`; `--dry-run` shows the plan; a changed command the repository runs on this machine waits for your OK. With a directory it also re-renders the members, so an edited role or identity prompt reaches `SOUL.md` in the same update; with no argument, `pod update` re-renders stale member instructions instead |
 | Writing it back | `docket pod export` (defaults to `<codebase>/.docket/`; refuses a non-empty one without `--force`) | the pod's own scope in the short form, ready to commit |
 
 Rules worth knowing:

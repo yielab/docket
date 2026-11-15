@@ -247,9 +247,11 @@ def cmd_export(
     if target.exists() and any(target.iterdir()) and not force:
         _fail(f"'{target}' is not empty", "Pass --force to overwrite")
     try:
-        _write.export_pod(project, target)
+        note = _write.export_pod(project, target)
     except _model.PodApplyError as ex:
         _fail(str(ex))
+    if note:
+        ui.error(note, "Give them one with docket pod set verify --member <id>, then export again")
     audit_log("pod.export", f"project={project} dir={target}")
     ui.success(f"Exported pod '{project}' to {target}")
     if _records.records_files(target):

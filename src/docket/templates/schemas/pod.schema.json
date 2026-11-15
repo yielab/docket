@@ -93,6 +93,18 @@
       "default": null,
       "title": "Prepare"
     },
+    "verify": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Verify"
+    },
     "protects": {
       "anyOf": [
         {

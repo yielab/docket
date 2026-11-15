@@ -151,6 +151,14 @@ class _SettingWrite:
 
 
 @dataclass(frozen=True)
+class _VerifyWrite:
+    """The manifest's ``verify:`` command, set on every implementer of the pod once its members
+    exist (``pod_provisioning.set_member_verify``)."""
+
+    command: str
+
+
+@dataclass(frozen=True)
 class ApplyPlan:
     """The full set of planned items plus the data ``apply`` needs to write them --
     opaque to a caller beyond ``items`` and ``has_changes``."""
@@ -172,6 +180,7 @@ class ApplyPlan:
     _member_writes: tuple[_MemberWrite, ...] = field(default=())
     _pipeline_write: _PipelineWrite | None = field(default=None)
     _setting_writes: tuple[_SettingWrite, ...] = field(default=())
+    _verify_write: _VerifyWrite | None = field(default=None)
 
     def has_changes(self) -> bool:
         return any(item.action != "skip" for item in self.items)

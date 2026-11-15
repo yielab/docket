@@ -62,6 +62,7 @@ from docket.teams.apply.model import (
     _RoleWrite,
     _SettingWrite,
     _SkillWrite,
+    _VerifyWrite,
 )
 from docket.teams.apply.recipes import (
     _config_glob,
@@ -463,6 +464,33 @@ def _protects_list(raw: Any) -> list[str]:
         raise PodApplyError(f"pod.yaml: 'protects' entry is invalid ({exc})") from exc
 
 
+def _plan_verify(
+    project: str, manifest: dict[str, Any], member_writes: list[_MemberWrite]
+) -> tuple[ApplyItem | None, _VerifyWrite | None]:
+    """The manifest's top-level ``verify:``: a ``setting`` item (``add`` when no implementer has a
+    verify command, ``replace`` when one differs, ``skip`` when every one already runs it) and the
+    write that sets it on every implementer, those this apply adds included."""
+    raw = manifest.get("verify")
+    if raw is None:
+        return None, None
+    if not isinstance(raw, str) or not raw.strip():
+        raise PodApplyError("pod.yaml: 'verify' must be a non-blank string")
+    try:
+        command = _pp.validate_verify_cmd(raw)
+    except _pp.VerifyCmdError as exc:
+        raise PodApplyError(f"pod.yaml: verify: {exc}") from exc
+    current = [_fleet.meta_get(m, "verifyCmd", "") for m in _pp.implementer_ids(project)]
+    current += ["" for w in member_writes if w.member.role == "implementer"]
+    if not current:
+        raise PodApplyError(
+            f"pod.yaml: 'verify' needs an implementer, and pod {project!r} has none"
+        )
+    if all(c == command for c in current):
+        return ApplyItem(kind="setting", name="verify", action="skip"), None
+    action: ApplyAction = "replace" if any(current) else "add"
+    return ApplyItem(kind="setting", name="verify", action=action), _VerifyWrite(command)
+
+
 def _plan_exporters(manifest: dict[str, Any]) -> tuple[str, ...]:
     """Validate `pod.yaml`'s optional `exporters` list against the live exporter catalog
     (ADR 0014 rule 7): a recipe may *name* a destination, never carry one. A malformed or
@@ -570,6 +598,8 @@ def plan_apply(project: str, directory: Path) -> ApplyPlan:
     service_items, service_writes = plan_services(directory, project)
     records_items, records_writes = plan_records(directory, project)
 
+    verify_item, verify_write = _plan_verify(project, manifest, member_writes)
+
     all_settings = _settings_with_top_level(raw_settings, manifest)
     if "maxReworkCycles" in all_settings and (
         pipeline_item is not None or _pipeline_bound(project)
@@ -595,6 +625,8 @@ def plan_apply(project: str, directory: Path) -> ApplyPlan:
     items.extend(named_items)
     items.extend(routine_items)
     items.extend(setting_items)
+    if verify_item is not None:
+        items.append(verify_item)
 
     return ApplyPlan(
         project=project,
@@ -614,6 +646,7 @@ def plan_apply(project: str, directory: Path) -> ApplyPlan:
         _member_writes=tuple(member_writes),
         _pipeline_write=pipeline_write,
         _setting_writes=tuple(setting_writes),
+        _verify_write=verify_write,
     )
 
 

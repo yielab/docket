@@ -171,7 +171,18 @@ def _export_pipeline(project: str, directory: Path) -> None:
     (directory / "pipeline.yaml").write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
 
 
-def _export_manifest(project: str, directory: Path) -> None:
+def _exported_verify(project: str) -> tuple[str, str]:
+    """``(command, "")`` when every implementer runs the same verify command, ``("", note)`` when
+    they differ (a manifest holds one command for all), ``("", "")`` when none has one."""
+    commands = [_fleet.meta_get(m, "verifyCmd", "") for m in _pp.implementer_ids(project)]
+    if not any(commands):
+        return "", ""
+    if len(set(commands)) == 1:
+        return commands[0], ""
+    return "", "The implementers have different verify commands, so pod.yaml has no 'verify'"
+
+
+def _export_manifest(project: str, directory: Path) -> str:
     """Write ``pod.yaml`` with ``members``, ``settings`` (every non-default ``PodSettings``
     key), and ``exporters`` (this pod's recorded destinations, ADR 0014 rule 7, when set) --
     never a ``pipeline`` key (see ``_export_pipeline``'s docstring)."""
@@ -199,8 +210,12 @@ def _export_manifest(project: str, directory: Path) -> None:
         manifest["prepare"] = settings_doc.prepare
     if settings_doc.protects:
         manifest["protects"] = list(settings_doc.protects)
+    verify, verify_note = _exported_verify(project)
+    if verify:
+        manifest["verify"] = verify
     pod_path = directory / "pod.yaml"
     _dump_yaml_file(pod_path, manifest, schema_header=_schema_header(directory, pod_path, "pod"))
+    return verify_note
 
 
 def _export_schemas(directory: Path) -> None:
@@ -216,9 +231,9 @@ def _export_schemas(directory: Path) -> None:
             (dest_dir / src.name).write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
 
 
-def export_pod(project: str, directory: Path) -> None:
-    """Write *project*'s own scope into *directory*, the same shape ``apply`` reads back.
-    Global scope is never written; the non-empty-*directory* refusal is the CLI's job."""
+def export_pod(project: str, directory: Path) -> str:
+    """Write *project*'s own scope into *directory*, the shape ``apply`` reads back (never the
+    global scope). Returns a note for what the manifest could not carry, else ``""``."""
     if not _pp.pod_member_ids(project):
         raise PodApplyError(f"no pod found for '{project}'")
     directory.mkdir(parents=True, exist_ok=True)
@@ -233,8 +248,9 @@ def export_pod(project: str, directory: Path) -> None:
     export_services(project, directory)
     export_records(project, directory)
     _export_pipeline(project, directory)
-    _export_manifest(project, directory)
+    note = _export_manifest(project, directory)
     _export_schemas(directory)
+    return note
 
 
 def apply(plan: ApplyPlan, channel: str = "") -> ApplyResult:
@@ -322,6 +338,16 @@ def apply(plan: ApplyPlan, channel: str = "") -> ApplyResult:
 
     for setting_write in plan._setting_writes:
         _fleet.meta_set(lead_id, setting_write.key, setting_write.value)
+
+    if plan._verify_write is not None:
+        for member_id in _pp.implementer_ids(plan.project):
+            if _fleet.meta_get(member_id, "verifyCmd", "") != plan._verify_write.command:
+                _pp.set_member_verify(plan.project, member_id, plan._verify_write.command)
+
+    # An overlay edit (a role, an identity prompt) reaches a member's SOUL/AGENTS/TOOLS only by
+    # a re-render; the same apply does it, so a second bare `pod update` is never needed.
+    for member_id in _pp.pod_member_ids(plan.project):
+        _member_workspace.resync_member(member_id)
 
     if plan.has_changes():
         summary = ";".join(f"{item.kind}:{item.name}:{item.action}" for item in plan.items)

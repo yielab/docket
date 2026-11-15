@@ -125,6 +125,34 @@ def member_tools(
     return "\n".join(lines) + "\n"
 
 
+def regenerate_member_tools(member_id: str, project: str) -> None:
+    """Rewrite TOOLS.md for an existing Implementer after a meta change (e.g. a verify change).
+    No-op for non-implementers, and for members with no allocated resources and no verify
+    command (nothing to render)."""
+    role = _fleet.meta_get(member_id, "role", "")
+    if role != "implementer":
+        return
+    port_start_s = _fleet.meta_get(member_id, "portRangeStart", "")
+    port_count_s = _fleet.meta_get(member_id, "portRangeCount", "")
+    scratch = _fleet.meta_get(member_id, "scratchDir", "")
+    verify_cmd = _fleet.meta_get(member_id, "verifyCmd", "")
+    if not ((port_start_s and scratch) or verify_cmd):
+        return
+    raw_codebase = _fleet.meta_get(member_id, "codebase", "")
+    codebase = pod.resolve_member_cwd(member_id, "", raw_codebase)
+    content = member_tools(
+        project,
+        role,
+        codebase,
+        int(port_start_s) if port_start_s else 0,
+        int(port_count_s) if port_count_s else 0,
+        scratch,
+        verify_cmd,
+    )
+    ws = current_home().projects_dir / member_id
+    (ws / "TOOLS.md").write_text(content, encoding="utf-8")
+
+
 def _member_agents(member: pod.PodMember, project: str, *, work_dir: str = "") -> str:
     """Render a pod member's AGENTS.md from its archetype's `agentsTemplate`; a *work_dir* pod
     gets the working-directory `## Method` block. Byte-identical otherwise (role-archetypes.spec.md)."""

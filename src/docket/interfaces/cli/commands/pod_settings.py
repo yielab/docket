@@ -25,45 +25,14 @@ from docket.teams import roles as _arch
 from docket.teams.apply import recipes as _recipes
 
 
-def _regenerate_member_tools(member_id: str, project: str) -> None:
-    """Rewrite TOOLS.md for an existing Implementer after a meta change (e.g.
-    a verify change). No-op for non-implementers, and for members with no allocated
-    resources and no verify command (nothing to render)."""
-    role = _fleet.meta_get(member_id, "role", "")
-    if role != "implementer":
-        return
-    port_start_s = _fleet.meta_get(member_id, "portRangeStart", "")
-    port_count_s = _fleet.meta_get(member_id, "portRangeCount", "")
-    scratch = _fleet.meta_get(member_id, "scratchDir", "")
-    verify_cmd = _fleet.meta_get(member_id, "verifyCmd", "")
-    if not ((port_start_s and scratch) or verify_cmd):
-        return
-    raw_codebase = _fleet.meta_get(member_id, "codebase", "")
-    codebase = pod.resolve_member_cwd(member_id, "", raw_codebase)
-    content = _member_workspace.member_tools(
-        project,
-        role,
-        codebase,
-        int(port_start_s) if port_start_s else 0,
-        int(port_count_s) if port_count_s else 0,
-        scratch,
-        verify_cmd,
-    )
-    ws = current_home().projects_dir / member_id
-    (ws / "TOOLS.md").write_text(content, encoding="utf-8")
-
-
 def _set_member_verify(project: str, member_id: str, command: str) -> None:
     """Set an implementer's verify command (validated, audited) and re-render its TOOLS.md."""
     _implementer_member(project, member_id)
     try:
-        command = _pp.validate_verify_cmd(command)
+        command = _pp.set_member_verify(project, member_id, command)
     except _pp.VerifyCmdError as ex:
         ui.error(str(ex))
         raise typer.Exit(1) from ex
-    _fleet.meta_set(member_id, "verifyCmd", command)
-    _regenerate_member_tools(member_id, project)
-    audit_log("pod.set-verify", f"member={member_id} cmd={command!r}")
     ui.success(f"Set verify command for {member_id}: {command!r}")
 
 
@@ -72,7 +41,7 @@ def _unset_member_verify(project: str, member_id: str) -> None:
     raw = read_json(current_home().meta_path(member_id))
     raw.pop("verifyCmd", None)
     write_json(current_home().meta_path(member_id), raw)
-    _regenerate_member_tools(member_id, project)
+    _member_workspace.regenerate_member_tools(member_id, project)
     audit_log("pod.unset-verify", f"member={member_id}")
     ui.success(f"Cleared the verify command for {member_id}")
 

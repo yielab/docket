@@ -22,6 +22,7 @@ from docket.pipeline.domain import spec as _pipeline
 from docket.teams import autonomy as _autonomy
 from docket.teams import mcp_servers as _mcp_servers
 from docket.teams import model_selection as _models_policy
+from docket.teams import pod_provisioning as _pp
 from docket.teams import pod_settings as _pod_settings
 from docket.teams import prompts as _prompts
 from docket.teams import records as _records
@@ -515,7 +516,14 @@ def _step_model_error(document: Document) -> ConfigDocError | None:
 
 
 def _setting_key_error(document: Document) -> ConfigDocError | None:
-    """A pod manifest whose ``settings`` names a key that is not a pod setting."""
+    """A pod manifest whose ``settings`` names a key that is not a pod setting, or whose
+    ``verify`` is a command ``docket pod set verify`` would refuse."""
+    verify = document.doc.get("verify")
+    if verify is not None:
+        try:
+            _pp.validate_verify_cmd(verify)
+        except _pp.VerifyCmdError as exc:
+            return ConfigDocError(document.path, f"verify: {exc}", field="verify")
     settings = document.doc.get("settings") or {}
     for key in settings:
         if key not in _pod_settings.PodSettings.KEYS and key != _pod_settings.NETWORK_GRANT_KEY:
@@ -564,6 +572,7 @@ _MANIFEST_KEYS = frozenset(
         "description",
         "exporters",
         "prepare",
+        "verify",
         "protects",
         "needs",
         "shape",

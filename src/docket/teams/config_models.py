@@ -132,6 +132,7 @@ class PodDocument(BaseModel):
     pipeline: str | None = None
     exporters: list[str] | None = None
     prepare: str | None = None
+    verify: str | None = None
     protects: list[str] | None = None
     needs: list[str] | None = None
     shape: Literal["build", "respond", "operate", "routine"] | None = None

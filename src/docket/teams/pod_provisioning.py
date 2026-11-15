@@ -32,7 +32,7 @@ from docket.teams import pod_settings as _pod_settings
 from docket.teams import provisioning as _prov
 from docket.teams import resources as _res
 from docket.teams.apply import needs as _needs
-from docket.teams.member_workspace import provision_member
+from docket.teams.member_workspace import provision_member, regenerate_member_tools
 from docket.teams.task_worktrees import (
     TASK_WORKTREES_DIRNAME,
     _teardown_worktree_branch,
@@ -105,6 +105,21 @@ def validate_verify_cmd(cmd: str) -> str:
             f"verify command too long ({len(cmd)} chars, limit {_MAX_VERIFY_CMD_LEN})"
         )
     return cmd
+
+
+def set_member_verify(project: str, member_id: str, command: str) -> str:
+    """Validate and store an implementer's verify command, re-render its TOOLS.md and audit
+    ``pod.set-verify``: the one writer for ``pod set verify`` and a manifest's ``verify:``."""
+    command = validate_verify_cmd(command)
+    _fleet.meta_set(member_id, "verifyCmd", command)
+    regenerate_member_tools(member_id, project)
+    audit_log("pod.set-verify", f"member={member_id} cmd={command!r}")
+    return command
+
+
+def implementer_ids(project: str) -> list[str]:
+    """The ids of *project*'s implementers, in registry order."""
+    return [m for m in pod_member_ids(project) if _fleet.meta_get(m, "role", "") == "implementer"]
 
 
 def parse_budget_tokens(raw: object) -> int | None:

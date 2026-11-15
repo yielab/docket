@@ -192,6 +192,8 @@ def classify_directory(directory: Path, *, workdir: bool = False) -> PlanReview:
     if hosts := _listed(settings.get("fetchDomains", [])):
         runs.append(RunItem("fetch-domains", "fetchDomains", ", ".join(hosts)))
     runs.extend(_prepare_runs(directory, manifest, workdir))
+    if isinstance(manifest.get("verify"), str) and manifest["verify"].strip():
+        runs.append(RunItem("verify", "verify", manifest["verify"].strip()))
     runs.extend(_loosened_denials(directory))
     for sub, kind in (("roles", "role"), ("policies", "policy")):
         sub_dir = directory / sub
@@ -203,6 +205,8 @@ def classify_directory(directory: Path, *, workdir: bool = False) -> PlanReview:
     adds.extend(("setting", k) for k in sorted(settings) if k not in _NOT_ADDED_SETTINGS)
     if "prepare" in manifest:
         adds.append(("setting", "prepare"))
+    if "verify" in manifest:
+        adds.append(("setting", "verify"))
     if "protects" in manifest:
         adds.append(("setting", "protects"))
     refused = tuple(n for n in names if n in REPO_REFUSED_COMMANDS)
