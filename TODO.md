@@ -151,7 +151,7 @@
 
 ### P74-4 — The CLI's help reads well at 80 columns and says what docket is
 
-**Status:** IN-PROGRESS (@sonnet-d) · **Model:** Sonnet · **Size:** L
+**Status:** DONE 2026-11-15 · **Model:** Sonnet · **Size:** L
 - **Trigger (deterministic):** `COLUMNS=80 uv run docket start --help` breaks paragraphs into orphan short lines:
   Typer re-flows only the first paragraph and keeps the docstring's own line breaks after it (21 commands; worst
   `start` `commands/service.py:326`, `setup` `commands/setup.py:347`, `task cancel` `commands/task.py:540`, whose
@@ -186,7 +186,7 @@
 
 ### P74-5 — `pod export` keeps the verify command, so the exported team is the same team
 
-**Status:** IN-PROGRESS (@sonnet-e) · **Model:** Sonnet · **Size:** M
+**Status:** DONE 2026-11-15 · **Model:** Sonnet · **Size:** M
 - **Trigger (reproduced 2026-11-15 by the audit):** after `docket pod set verify "<cmd>" --member <implementer>`,
   `docket pod export` writes a `pod.yaml` with members only; applying it on a fresh home builds a team with no
   verify gate. README "Make the team yours" says a plain `docket init` builds the same team on any machine. The
@@ -214,7 +214,7 @@
 
 ### P74-6 — `pod check` reaches the verdict the live gate reaches, for every tool kind
 
-**Status:** TODO (after P74-5, same file) · **Model:** Sonnet · **Size:** S
+**Status:** IN-PROGRESS (@sonnet-f) · **Model:** Sonnet · **Size:** S
 - **Trigger (deterministic, found 2026-11-15 by a course check against `develop`):** `_check_verdict`
   (`interfaces/cli/commands/pod_config.py`, `rg -n "def _check_verdict"`) sends only an `exec` tool through
   `governance/gate.py` `evaluate_tool_call`; any other tool gets the policy hook alone. The live gate also reads the
