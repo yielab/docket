@@ -10,6 +10,7 @@ from docket.platform import read_json, write_json
 from docket.teams import agent_memory as _mem
 from docket.teams import fleet as _fleet
 from docket.teams import pod
+from docket.teams import prompts as _prompts
 from docket.teams import role_schema as _role_schema
 from docket.teams import roles as _arch
 from docket.teams.builtin_roles import method_for_workspace
@@ -62,14 +63,18 @@ def _member_soul(
     *,
     work_dir: str = "",
 ) -> str:
-    """Render a pod member's SOUL.md from its archetype's `soulTemplate`.
-
-    No role-specific branching (role-archetypes.spec.md)."""
-    arch = _arch.load_registry(project).get(member.role)
+    """A pod member's SOUL.md: the resolved identity prompt of a built-in or starter role, else the
+    role's own `soulTemplate` (role-archetypes.spec.md)."""
+    registry = _arch.load_registry(project)
+    arch = registry.get(member.role)
     if arch is None:
         raise pod.PodError(f"no archetype registered for role {member.role!r}")
+    template = arch.soul_template
+    if registry.source_of(member.role) in ("built-in", "starter"):
+        identity = _prompts.resolve_prompt("identity", member.role, project=project)
+        template = identity.text + "\n"
     variables = _render_context(member, project, codebase, stack, description, work_dir=work_dir)
-    return _role_schema.render(arch.soul_template, variables)
+    return _role_schema.render(template, variables)
 
 
 def member_tools(
