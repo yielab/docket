@@ -1,6 +1,6 @@
 # Configuration Document Format Specification
 
-**Version**: 2.13.0
+**Version**: 2.14.0
 **Status**: Implemented
 **Last Updated**: 2026-11-15
 
@@ -439,7 +439,7 @@ docket pod validate [dir|file]
 ### The pod manifest key set
 
 `pod.yaml` accepts exactly these top-level keys; any other is an unknown-key error. Their
-meaning is owned by pod-blueprints.spec.md; the schema (`PodDocument`) lists the same eleven.
+meaning is owned by pod-blueprints.spec.md; the schema (`PodDocument`) lists the same twelve.
 
 | Key | Meaning |
 | --- | --- |
@@ -451,6 +451,7 @@ meaning is owned by pod-blueprints.spec.md; the schema (`PodDocument`) lists the
 | `description` | optional prose for a listing; read-only, never applied to the pod |
 | `exporters` | a list of exporter catalog names this pod's recipe declares; reported by apply and `docket pod recipes`, never applied (never activates an exporter) |
 | `prepare` | the install command of a task's worktree |
+| `verify` | the command every implementer's verify gate runs |
 | `protects` | path globs a task may not change without a person |
 | `needs` | what the recipe's work still needs once applied |
 | `shape` | the blueprint the recipe is for: `build`, `respond`, `operate` or `routine`; a pod of another blueprint refuses it |

@@ -1,6 +1,6 @@
 # Pod Blueprints Specification
 
-**Version**: 4.15.0
+**Version**: 4.16.0
 **Status**: Implemented
 **Last Updated**: 2026-11-15
 
@@ -271,13 +271,14 @@ overlay, policies, members, pipeline binding, settings) into one command.
    - `routines/*.yaml|yml`: routine documents, applied into this pod's own `routines/`;
    - `pipelines/<name>.yaml|yml`: named pipelines (see "Pod-local pipelines");
    - `pipeline.yaml`, or the file `pod.yaml`'s `pipeline` key names: the pod's bound pipeline;
-   - `pod.yaml`: a manifest of eleven top-level keys. `kind: pod` and `name` are the envelope
+   - `pod.yaml`: a manifest of twelve top-level keys. `kind: pod` and `name` are the envelope
      (`config-format.spec.md`); `members` (a list of role names to add if absent), `settings` (a
      mapping of any settable `docket pod set <key> <value>` key), `pipeline` (a filename inside
      *dir*, default `pipeline.yaml` when that file exists), `description` (a string, read only for
      display, requirement 9, never applied to the pod), `exporters` (a list of
      observability-destination names, requirement 11, reported and recorded, never activated),
-     `prepare` (a string, the install command of a task's worktree, requirement 13), and
+     `prepare` (a string, the install command of a task's worktree, requirement 13),
+     `verify` (a string, the command every implementer's verify gate runs, requirement 17),
      `protects` (a list of path globs a task may not change without a person, requirement 14),
      `needs` (a list of what the recipe's work still needs once applied, requirement 16), and
      `shape` (one of `build`, `respond`, `operate` or `routine`: the blueprint the recipe is for).
@@ -528,7 +529,11 @@ overlay, policies, members, pipeline binding, settings) into one command.
     **MUST** re-render the SOUL/AGENTS/TOOLS of every member whose stored template version is
     stale from the current archetype and metadata (`--dry-run` shows the diffs without writing; an
     in-sync pod is a no-op), never touching the operator-owned `INSTRUCTIONS.md`, and writes one
-    `pod.sync` audit entry per re-rendered member; `--json` with no argument exits 1.
+    `pod.sync` audit entry per re-rendered member; `--json` with no argument exits 1. Applying a
+    directory **MUST** do that re-render itself, after every other item is written, so a role or an
+    identity prompt the directory changed reaches each member's SOUL/AGENTS/TOOLS in the same
+    `docket pod update <dir>`, never only after a second bare one; a member whose files already
+    match is not rewritten.
 
 16. **A recipe says what its work still needs (ADR 0036 decision 17).** `pod.yaml`'s optional
     `needs:` is a list drawn from exactly three names: `fetch-hosts` (the pod's `fetch` reaches the
@@ -613,6 +618,21 @@ overlay, policies, members, pipeline binding, settings) into one command.
     SearXNG one. A plan of record switches provider by applying a directory whose
     `services/search.yaml` is the chosen one; the key is never in a directory and never over HTTP.
 
+17. **A team keeps its verify gate (`docket pod set verify`).** `pod.yaml`'s optional top-level
+    `verify:` is one non-blank command, validated by the function `docket pod set verify` uses
+    (no NUL or newline, at most 2000 characters); an invalid one **MUST** be rejected, naming
+    `verify`, by `docket pod validate` and by planning, before anything is written, and a manifest
+    that names one while the pod has no implementer (none in the roster, none in `members`)
+    **MUST** be refused. It belongs at the top level (`settings.verify` is an unknown setting). It
+    is listed as a `setting` item named `verify`: `add` when no implementer has a verify command,
+    `replace` when one differs, `skip` when every one already runs it. Applying it sets the
+    command on every implementer of the pod, those the same apply adds included, through the one
+    writer `docket pod set verify --member` uses (validation, `verifyCmd`, the TOOLS.md re-render
+    and the `pod.set-verify` audit entry, once per implementer changed). Like `prepare`, it is a
+    command the verify gate runs on this machine, so classification lists it as a
+    run-on-this-machine item of kind `verify` (requirement 12): a repository's `.docket/` needs
+    the operator's OK, a shipped recipe does not.
+
 ### Pod manifests: export
 
 `docket pod update` composes a directory *onto* a pod; `docket pod export` writes one back out in
@@ -647,7 +667,10 @@ reproduced on a second machine.
      entry `*`, which is the machine's recorded grant (`fetchGrant`) and never part of a document,
      and is left out when nothing else remains; `configSource`/`configDigest`, outside the
      settable set, are never written, requirement 6), `exporters` (the recorded list, requirement
-     11, only when non-empty), `prepare` and `protects` (top-level, only when set).
+     11, only when non-empty), `prepare` and `protects` (top-level, only when set) and `verify`
+     (top-level, only when every implementer of the pod runs the same command; when they differ
+     `pod.yaml` has no `verify` and the command says so on stderr, since a manifest holds one
+     command for all).
 
    `export` **MUST NOT** write a `pipeline` key inside `pod.yaml`: the default `pipeline.yaml`
    filename `docket pod update` resolves makes one redundant. A recipe's `description`

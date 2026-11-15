@@ -99,12 +99,12 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 | Agent Loop | 4.25.3 | Implemented and live |
 | API Keys | 2.3.0 | Complete |
 | Audit | 3.5.1 | Implemented |
-| Config Format | 2.13.0 | Implemented |
+| Config Format | 2.14.0 | Implemented |
 | Cost Tracking | 2.2.0 | Implemented, recorded dollars unavailable |
 | Model Profiles | 7.6.0 | Complete |
 | Observability Export | 3.3.0 | Implemented and live |
 | Pipeline Format | 4.8.0 | Implemented |
-| Pod Blueprints | 4.15.0 | Implemented |
+| Pod Blueprints | 4.16.0 | Implemented |
 | Pod Dispatch | 13.0.0 | Implemented |
 | Role Archetypes | 5.13.1 | Implemented |
 | Security Gates | 3.25.1 | Implemented (gate always on; init turns isolation on where a backend is detected) |
