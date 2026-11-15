@@ -12,7 +12,6 @@ from docket.interfaces.cli.commands.pod_members import _implementer_member
 from docket.interfaces.cli.render import ui
 from docket.kernel.errors import DispatchError
 from docket.kernel.home import current_home
-from docket.pipeline.application import schedule as _sched
 from docket.pipeline.domain import plan as _orch
 from docket.pipeline.domain import spec as _pipeline
 from docket.platform import read_json, write_json
@@ -146,32 +145,6 @@ def _pod_config_set_pipeline(project: str, lead_id: str, path_str: str) -> None:
     ui.success(f"Bound pipeline '{path_str}' (hash {digest[:12]}...) to pod '{project}'.")
 
 
-# Two writers for one logical value, same as `pipeline` above: `docket-schedules.json`
-# (`Home.schedule_file`) is this schedule's real source of truth -- it is the file
-# `interfaces/http/server.py::check_schedules` actually reads to fire a dispatch -- while the Lead's meta
-# copy exists only so `config get`/`list` can report it through the same generic
-# `PodSettings.value_and_source` every other setting uses, instead of a bespoke display path.
-def _pod_config_set_schedule(project: str, lead_id: str, spec: str) -> None:
-    """``docket pod set schedule <spec>``: validate *spec*, persist it as
-    this pod's writer into ``docket-schedules.json``, and mirror it into the Lead's meta
-    for display."""
-    try:
-        coerced = _pod_settings.PodSettings.coerce("schedule", spec)
-    except _pod_settings.PodSettingsError as ex:
-        ui.error(str(ex))
-        raise typer.Exit(1) from ex
-
-    try:
-        _sched.set_schedule(current_home().schedule_file, project, str(coerced))
-    except _sched.ScheduleError as ex:
-        ui.error(str(ex))
-        raise typer.Exit(1) from ex
-
-    _fleet.meta_set(lead_id, "schedule", coerced)
-    audit_log("pod.config", f"project={project} action=set key=schedule value={coerced!r}")
-    ui.success(f"Set schedule={coerced} for pod '{project}'.")
-
-
 def set_setting(project: str, key: str, value: str, *, member: str | None = None) -> None:
     """Set one pod setting, or with ``member`` an implementer's verify command."""
     if key == "verify" or member is not None:
@@ -188,9 +161,6 @@ def set_setting(project: str, key: str, value: str, *, member: str | None = None
     lead_id = _lead_for_settings(project)
     if key == "pipeline":
         _pod_config_set_pipeline(project, lead_id, value)
-        return
-    if key == "schedule":
-        _pod_config_set_schedule(project, lead_id, value)
         return
     if key == _pod_settings.NETWORK_GRANT_KEY:
         ui.error(
@@ -333,9 +303,6 @@ def unset_setting(project: str, key: str, *, member: str | None = None) -> None:
     if key == "pipeline":
         with contextlib.suppress(OSError):
             pod.bound_pipeline_path(project).unlink()
-    if key == "schedule":
-        # docket-schedules.json, not the meta key cleared above, is what the serve sweep reads.
-        _sched.unset_schedule(current_home().schedule_file, project)
     audit_log("pod.config", f"project={project} action=unset key={key}")
     ui.success(f"Unset {key} for pod '{project}'; it falls back to its default")
     if key in _BUDGET_KEYS:

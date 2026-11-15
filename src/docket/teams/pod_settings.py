@@ -15,7 +15,6 @@ from docket.kernel import protected_paths as _protected
 from docket.kernel import text as _text
 from docket.kernel.errors import InvalidInput
 from docket.kernel.home import current_home
-from docket.pipeline.application import schedule as _schedule
 from docket.platform import read_json, write_json
 from docket.teams import fleet as _fleet
 from docket.teams import mcp_servers as _mcp_servers
@@ -107,7 +106,6 @@ _SETTING_FIELD_BY_ALIAS: dict[str, str] = {
     "inputExpiryHours": "input_expiry_hours",
     "allowCommands": "allow_commands",
     "pipeline": "pipeline",
-    "schedule": "schedule",
     "projectInstructions": "project_instructions",
     "mcpServers": "mcp_servers",
     "deniedTools": "denied_tools",
@@ -188,11 +186,6 @@ class PodSettings(BaseModel):
     # writes the copy before this ever gets written (see hops/application/steps.py's
     # ``_blueprint_pipeline``, which verifies the copy still hashes to this value).
     pipeline: str | None = Field(None, alias="pipeline", pattern=r"^[0-9a-f]{64}$")
-    # An `@every`/`HH:MM`/cron spec (pipeline/application/schedule.py). Mirrors the value the dedicated
-    # `set schedule <spec>` CLI path (`interfaces/cli/commands/pod_settings.py::_pod_config_set_schedule`) persists as
-    # this pod's actual source of truth in `docket-schedules.json` -- see that function's
-    # docstring for why this field exists alongside a second, non-meta store.
-    schedule: str | None = Field(None, alias="schedule")
     # Relative paths (comma-joined in storage, like allowCommands) inside this pod's
     # codebase root, composed into a turn's system prompt right after INSTRUCTIONS.md
     # (teams/identity.py's opt-in section) -- the AGENTS.md/CLAUDE.md convention, but
@@ -202,7 +195,7 @@ class PodSettings(BaseModel):
     # refused at `set`, before this pod even has a resolved codebase root to check it
     # against; a plain `coerce` is enough because that check needs no filesystem
     # access, unlike `pipeline`'s dedicated CLI path (which must read and plan an
-    # operator file) or `schedule`'s (which writes a second store).
+    # operator file).
     project_instructions: tuple[str, ...] = Field((), alias="projectInstructions")
 
     # This pod's own selection from the shared MCP server catalog
@@ -305,7 +298,6 @@ class PodSettings(BaseModel):
         "inputExpiryHours",
         "allowCommands",
         "pipeline",
-        "schedule",
         "projectInstructions",
         "mcpServers",
         "deniedTools",
@@ -360,20 +352,6 @@ class PodSettings(BaseModel):
                 continue  # already unattended-safe -- redundant, silently dropped
             kept.setdefault(name, None)
         return tuple(kept.keys())
-
-    @field_validator("schedule", mode="before")
-    @classmethod
-    def _parse_schedule(cls, value: Any) -> str | None:
-        """A recognized ``@every``/``HH:MM``/cron spec, or None. Rejects (naming the
-        reason) exactly the specs ``pipeline.application.schedule.is_schedule_due`` would otherwise treat
-        as silently never-due."""
-        if value in (None, ""):
-            return None
-        text = str(value)
-        reason = _schedule.describe_spec_error(text)
-        if reason:
-            raise InvalidInput(reason)
-        return text
 
     # Rejects the only shapes that could ever resolve outside the codebase root this
     # pod's agents already have containment-checked access to (agent/tools/registry.py's

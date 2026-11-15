@@ -1,8 +1,7 @@
-"""A running service starts the team from a webhook and from a schedule, with no one adding a task.
+"""A running service starts the team from a webhook.
 
-``docket start`` is driven over HTTP: a webhook carries its variables into the
-pipeline, and a pod's schedule fires on the first sweep. The product runs for real; only the
-model is faked, one scripted reply per turn.
+``docket start`` is driven over HTTP: a webhook carries its variables into the pipeline. The
+product runs for real; only the model is faked, one scripted reply per turn.
 """
 
 from __future__ import annotations
@@ -24,12 +23,6 @@ steps:
   - implement: implementer
   - review: reviewer
     verdict: [APPROVE, REQUEST-CHANGES]
-"""
-
-NIGHTLY = """name: nightly-sweep
-steps:
-  - plan: lead
-  - implement: implementer
 """
 
 TEAM = {
@@ -83,28 +76,4 @@ def test_a_webhook_runs_the_pipeline_with_its_variables(
     assert w.task(task_id)["task"]["status"] == "done"
     oracles.assert_checkout_untouched(w, head_before)
     oracles.assert_audit_covers_tool_calls(w, w.pod, task_id)
-    oracles.assert_log_verifies(w)
-
-
-def test_a_schedule_fires_on_the_first_sweep(
-    world: Callable[..., World], fake_model: Callable[..., FakeModel]
-) -> None:
-    model = fake_model(script={})
-    w = world(model)
-    _provision_the_pod(w, NIGHTLY)
-    w.docket("pod", "set", "schedule", "@every 1h")
-
-    with w.service(interval=1) as svc:
-
-        def scheduled() -> list[dict[str, Any]]:
-            _, listed = svc.get(f"/runs?project={w.pod}")
-            return [r for r in listed["runs"] if r["source"] == "schedule"]
-
-        w.wait_for(lambda: scheduled() and scheduled()[0]["state"] != "running", 30, "the schedule")
-        runs = scheduled()
-
-    assert [(r["project"], r["state"], r["error"], r["taskIds"]) for r in runs] == [
-        (w.pod, "succeeded", "", [])
-    ]
-    assert model.requests == []
     oracles.assert_log_verifies(w)

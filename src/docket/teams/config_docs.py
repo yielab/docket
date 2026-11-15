@@ -22,6 +22,7 @@ from docket.pipeline.domain import spec as _pipeline
 from docket.teams import autonomy as _autonomy
 from docket.teams import mcp_servers as _mcp_servers
 from docket.teams import model_selection as _models_policy
+from docket.teams import pod_settings as _pod_settings
 from docket.teams import prompts as _prompts
 from docket.teams import records as _records
 from docket.teams import role_schema as _role_schema
@@ -513,6 +514,19 @@ def _step_model_error(document: Document) -> ConfigDocError | None:
     return None
 
 
+def _setting_key_error(document: Document) -> ConfigDocError | None:
+    """A pod manifest whose ``settings`` names a key that is not a pod setting."""
+    settings = document.doc.get("settings") or {}
+    for key in settings:
+        if key not in _pod_settings.PodSettings.KEYS and key != _pod_settings.NETWORK_GRANT_KEY:
+            return ConfigDocError(
+                document.path,
+                f"unknown pod setting {key!r}; valid keys: {', '.join(_pod_settings.PodSettings.KEYS)}",
+                field="settings",
+            )
+    return None
+
+
 def _validate_one(path: Path, kind: str | None) -> PathResult:
     try:
         document = load_document(path, kind=kind)
@@ -520,8 +534,12 @@ def _validate_one(path: Path, kind: str | None) -> PathResult:
         return PathResult(path, None, exc)
     if document.kind == "pipeline":
         error = _step_model_error(document)
-        if error is not None:
-            return PathResult(path, None, error)
+    elif document.kind == "pod":
+        error = _setting_key_error(document)
+    else:
+        error = None
+    if error is not None:
+        return PathResult(path, None, error)
     return PathResult(path, document, None)
 
 

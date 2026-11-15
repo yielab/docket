@@ -42,7 +42,6 @@ _STATE_NAMES = (
     "corrections",
     "consult-parked",
     "escalations",
-    "docket-schedules.json",
     "docket-routines.json",
     "docket-runs.json",
     "port-allocations.json",

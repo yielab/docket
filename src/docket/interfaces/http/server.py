@@ -40,7 +40,7 @@ from docket.interfaces.http.sweeps import (
     SWEEP_ABANDON_WAIT_S,
     _drain_sweeps,
     _StopController,
-    check_schedules,
+    fire_routines,
     serve_log,
 )
 from docket.interfaces.telegram.poll import telegram_poll_loop
@@ -195,8 +195,8 @@ def _run_sweeps() -> None:
 
     It also refreshes the limits each registered provider's ``/models`` publishes (once a day per
     provider; ``models.catalog.refresh_observed_models_due``), drains every dispatchable pod's
-    queue (real budget-gated agent turns, one run record per pod, source ``"sweep"``) and checks
-    due schedules. Each pod is swept on a pool worker (at most ``DISPATCH_SWEEP_WORKERS`` at once)
+    queue (real budget-gated agent turns, one run record per pod, source ``"sweep"``) and fires
+    due routines. Each pod is swept on a pool worker (at most ``DISPATCH_SWEEP_WORKERS`` at once)
     and a pod whose previous sweep is still running is skipped, so this returns without waiting
     for the turns; ``_drain_sweeps`` waits."""
 
@@ -223,10 +223,7 @@ def _run_sweeps() -> None:
         pods_to_dispatch = []
     for project in pods_to_dispatch:
         _submit_pod_sweep(project, rerun=True)
-    try:
-        check_schedules(_clock.epoch())
-    except Exception as exc:
-        serve_log(f"[serve] sweep: schedule check failed: {exc}")
+    fire_routines(_clock.epoch())
 
     # Chosen before the flush so the flush still delivers a finished task's closing event.
     finished: list[str] = []

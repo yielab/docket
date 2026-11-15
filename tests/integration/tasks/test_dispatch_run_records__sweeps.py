@@ -210,7 +210,7 @@ class TestSweepWorkers:
                 return []
 
             monkeypatch.setattr("docket.hops.application.sweep.dispatch_pod", _fake)
-            monkeypatch.setattr(_sweeps, "check_schedules", lambda _now: None)
+            monkeypatch.setattr(_server, "fire_routines", lambda _now: None)
             stop = threading.Event()
             loop = new_thread(target=_server._sweep_loop, args=(0.01, stop), daemon=True)
             loop.start()

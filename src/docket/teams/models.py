@@ -102,7 +102,6 @@ class AgentMeta(BaseModel):
     input_expiry_hours: Any = Field(None, alias="inputExpiryHours")
     allow_commands: Any = Field(None, alias="allowCommands")
     pipeline: Any = None
-    schedule: Any = None
     project_instructions: Any = Field(None, alias="projectInstructions")
     mcp_servers: Any = Field(None, alias="mcpServers")
     denied_tools: Any = Field(None, alias="deniedTools")

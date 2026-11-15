@@ -58,7 +58,6 @@ from docket.interfaces.cli.render import ui
 from docket.kernel.home import current_home
 from docket.kernel.ports import jail as _jail
 from docket.operator import load_catalog
-from docket.pipeline.application import schedule as _sched
 from docket.platform import read_json
 from docket.tasks.application import queue as _queue
 from docket.tasks.application.repository import TaskRepository
@@ -143,22 +142,6 @@ def _check_model_registry_entries() -> int:
         ui.success("  All registry entries are well-formed")
         return 0
     ui.console.print("[red]✗[/red]   Found malformed docket-models.json entries:")
-    for key, reason in problems:
-        ui.console.print(f"    {key}: {reason}")
-    return len(problems)
-
-
-def _check_schedule_config() -> int:
-    """Flag every ``docket-schedules.json`` entry ``is_schedule_due`` would silently treat
-    as never-due -- naming the file, project key, and reason. Read-only:
-    never edits the schedules file (use ``docket pod set|unset schedule``)."""
-
-    ui.section("Schedules (docket-schedules.json):")
-    problems = _sched.find_schedule_problems(current_home().schedule_file)
-    if not problems:
-        ui.success("  All schedules are well-formed")
-        return 0
-    ui.console.print("[red]✗[/red]   Found schedule(s) that will never fire:")
     for key, reason in problems:
         ui.console.print(f"    {key}: {reason}")
     return len(problems)
@@ -333,11 +316,10 @@ def _check_json_template_drift(ids: list[str]) -> list[dict[str, Any]]:
 
 
 def _check_json_config_files(ids: list[str]) -> tuple[int, dict[str, Any]]:
-    """Registry, schedule, policy and pod-overlay problems: JSON shape of the text
+    """Registry, policy and pod-overlay problems: JSON shape of the text
     checks of the same names. Returns the issue count and the keys to merge under `checks`."""
 
     registry = _mp.find_registry_problems()
-    schedules = _sched.find_schedule_problems(current_home().schedule_file)
     _files, policies = _policy_problems()
     pod_overlays = _pod_overlay_problems()
     stale = [
@@ -355,10 +337,6 @@ def _check_json_config_files(ids: list[str]) -> tuple[int, dict[str, Any]]:
         "modelRegistry": {
             "ok": not registry,
             "problems": [{"key": k, "reason": r} for k, r in registry],
-        },
-        "schedules": {
-            "ok": not schedules,
-            "problems": [{"key": k, "reason": r} for k, r in schedules],
         },
         "exporters": {
             "ok": all(row["failed"] == 0 for row in exporters),
@@ -380,7 +358,7 @@ def _check_json_config_files(ids: list[str]) -> tuple[int, dict[str, Any]]:
         "podSync": {"ok": not stale, "stale": stale},
         "runtimeContract": {"ok": not contract, "missing": contract},
     }
-    issues = len(registry) + len(schedules) + len(policies)
+    issues = len(registry) + len(policies)
     issues += len(pod_overlays) + len(stale)
     return issues, checks
 
@@ -469,7 +447,6 @@ def run_check(json_out: bool = False, do_fix: bool = False) -> int:
     _check_dependencies()
     _check_project_agents(ids)
     _check_model_registry_entries()
-    _check_schedule_config()
     _check_dispatch_ledger(do_fix)
     _check_budget(ids, _batch_tokens(ids))
     _check_runaway(ids, turns_by_agent)

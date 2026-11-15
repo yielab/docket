@@ -259,7 +259,7 @@ class TestSweepRefreshesObservedModels:
             _provider_lifecycle, "refresh_observed_models_due", lambda: calls.append(1) or []
         )
         monkeypatch.setattr(_queue, "dispatchable_pods", lambda: [])
-        monkeypatch.setattr(_server, "check_schedules", lambda now: None)
+        monkeypatch.setattr(_server, "fire_routines", lambda now: None)
         return calls
 
     def test_every_sweep_refreshes_the_providers_limits(
@@ -281,6 +281,6 @@ class TestSweepRefreshesObservedModels:
         seen: list[int] = []
         monkeypatch.setattr(_provider_lifecycle, "refresh_observed_models_due", boom)
         monkeypatch.setattr(_queue, "dispatchable_pods", lambda: seen.append(1) or [])
-        monkeypatch.setattr(_server, "check_schedules", lambda now: None)
+        monkeypatch.setattr(_server, "fire_routines", lambda now: None)
         _server._run_sweeps()
         assert seen == [1]

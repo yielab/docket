@@ -340,11 +340,6 @@ _ENV_VAR_ROWS: list[tuple[tuple[str, ...], str, str]] = [
         "`$DOCKET_HOME/state/corrections`",
     ),
     (
-        ("SCHEDULE_FILE",),
-        "The persisted pod schedules (`docket pod set schedule`)",
-        "`$DOCKET_HOME/state/docket-schedules.json`",
-    ),
-    (
         ("RUNS_FILE",),
         "The persisted dispatch-run registry — one record per `dispatch_pod` invocation",
         "`$DOCKET_HOME/state/docket-runs.json`",

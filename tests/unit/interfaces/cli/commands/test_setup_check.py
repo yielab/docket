@@ -112,41 +112,6 @@ class TestFullRun:
             assert rc == 0
 
 
-class TestScheduleConfig:
-    """A bad spec is silently never due -- `_check_schedule_config` names the file,
-    project key, and reason instead."""
-
-    def test_no_file_is_healthy(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-        with _point_config_at(tmp_path / ".docket"):
-            assert _setup_check._check_schedule_config() == 0
-
-    def test_bad_spec_is_flagged_by_project_and_reason(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        home = tmp_path / ".docket"
-        with _point_config_at(home):
-            current_home().schedule_file.parent.mkdir(parents=True, exist_ok=True)
-            current_home().schedule_file.write_text(
-                json.dumps({"schedules": {"shop": "@every 3x"}})
-            )
-            issues = _setup_check._check_schedule_config()
-            out = capsys.readouterr().out
-            assert issues == 1
-            assert "shop" in out
-            assert "3x" in out
-
-    def test_valid_schedule_is_healthy(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        home = tmp_path / ".docket"
-        with _point_config_at(home):
-            current_home().schedule_file.parent.mkdir(parents=True, exist_ok=True)
-            current_home().schedule_file.write_text(
-                json.dumps({"schedules": {"shop": "@every 30m"}})
-            )
-            assert _setup_check._check_schedule_config() == 0
-
-
 class TestSummaryCountsOnlyCrosses:
     """The summary's critical count is the number of cross-marked lines, never warnings."""
 
@@ -230,15 +195,12 @@ class TestJsonCoversEveryTextCheck:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
         with _seed(tmp_path, monkeypatch, secrets={"ANTHROPIC_API_KEY": "test-key"}):
-            current_home().schedule_file.write_text(
-                json.dumps({"schedules": {"shop": "@every 3x"}})
-            )
             current_home().model_registry_file.write_text(json.dumps({"default": "not-a-model-id"}))
             data = self._json(capsys)
             checks = data["checks"]
             assert data["healthy"] is False
             assert checks["modelRegistry"]["problems"][0]["key"]
-            assert checks["schedules"]["problems"][0]["key"] == "shop"
+            assert "schedules" not in checks
 
     def test_a_clean_home_reports_every_new_check_ok(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
@@ -247,7 +209,6 @@ class TestJsonCoversEveryTextCheck:
             checks = self._json(capsys)["checks"]
             for key in (
                 "modelRegistry",
-                "schedules",
                 "exporters",
                 "guardrailPolicies",
                 "podConfigOverlays",
@@ -325,22 +286,4 @@ class TestModelRegistryEntries:
             out = capsys.readouterr().out
             assert issues == 1
             assert "default" in out
-            assert "not-a-model-id" in out
-
-
-class TestDoctorSilentOnTwoFixtures:
-    """`run_check()` flags both fixtures below: a bad schedule and a bad models entry."""
-
-    def test_full_run_flags_both(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        with _seed(tmp_path, monkeypatch, secrets={"ANTHROPIC_API_KEY": "sk-ant-x"}):
-            current_home().schedule_file.write_text(
-                json.dumps({"schedules": {"shop": "@every 3x"}})
-            )
-            current_home().model_registry_file.write_text(json.dumps({"default": "not-a-model-id"}))
-            rc = _setup_check.run_check(json_out=False)
-            out = capsys.readouterr().out
-            assert rc == 1
-            assert "shop" in out and "3x" in out
             assert "not-a-model-id" in out

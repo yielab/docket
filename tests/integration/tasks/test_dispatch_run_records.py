@@ -1,12 +1,11 @@
 """Every dispatch path yields a queryable run record.
 
-Covers the four ways a pod dispatch can be triggered -- CLI, the serve webhook (`POST
-/dispatch/<project>`), a due schedule (`serve.check_schedules`), and the sweep loop
-(`serve._run_sweeps()`) -- and proves each one creates a run record in
+Covers the three ways a pod dispatch can be triggered -- CLI, the serve webhook (`POST
+/dispatch/<project>`), and the sweep loop (`serve._run_sweeps()`) -- and proves each one creates a run record in
 ``tasks.application.runs`` (queryable via ``get_run``/``list_runs``), records a success outcome when
 dispatch succeeds, and records a failure outcome (with the exception text) when dispatch
 raises, without the exception propagating out and killing the caller (CLI exits 1 like any
-other command failure; webhook/schedule/sweep never crash their thread/loop). ``dispatch_pod``
+other command failure; webhook/sweep never crash their thread/loop). ``dispatch_pod``
 is monkeypatched at each call site to stay hermetic -- pipeline internals are covered by
 ``test_dispatch.py``; this file only checks the invocation got recorded.
 """
@@ -27,7 +26,6 @@ import typer
 from tests.support.pods import seed_pod as _seed_pod
 
 from docket.interfaces.cli.commands import run as _run
-from docket.interfaces.http import sweeps as _sweeps
 from docket.interfaces.http.server import _DocketHandler
 from docket.kernel.home import Home, current_home, use_home
 from docket.kernel.threads import ContextHTTPServer
@@ -542,63 +540,3 @@ class TestRunsReadEndpoints:
             body = json.loads(resp.read())
         assert all(r["project"] == "alpha" for r in body["runs"])
         assert len(body["runs"]) == 1
-
-
-# ── schedule-triggered dispatch path ──────────────────────────────────────────
-
-
-class TestScheduleDispatchPath:
-    def test_due_schedule_creates_a_run_record(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        with use_home(Home(tmp_path / ".docket")):
-            current_home().schedule_file.parent.mkdir(parents=True, exist_ok=True)
-            current_home().schedule_file.write_text(
-                json.dumps({"schedules": {"projA": "@every 1s"}})
-            )
-
-            def _fake_dispatch_pod(proj: str, **kw: object) -> list[_task.TaskResult]:
-                return [_task.TaskResult(task_id="task-sched", status="done")]
-
-            monkeypatch.setattr("docket.hops.application.sweep.dispatch_pod", _fake_dispatch_pod)
-
-            _sweeps.check_schedules(time.time())
-
-            deadline = time.time() + 2
-            records: list[dict[str, Any]] = []
-            while time.time() < deadline:
-                records = _runs.list_runs("projA")
-                if records and records[0]["state"] in ("succeeded", "failed"):
-                    break
-                time.sleep(0.02)
-
-            assert len(records) == 1
-            assert records[0]["source"] == "schedule"
-            assert records[0]["state"] == "succeeded"
-
-    def test_exception_in_scheduled_dispatch_is_recorded(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        with use_home(Home(tmp_path / ".docket")):
-            current_home().schedule_file.parent.mkdir(parents=True, exist_ok=True)
-            current_home().schedule_file.write_text(
-                json.dumps({"schedules": {"projB": "@every 1s"}})
-            )
-
-            def _boom(proj: str, **kw: object) -> list[_task.TaskResult]:
-                raise RuntimeError("schedule dispatch exploded")
-
-            monkeypatch.setattr("docket.hops.application.sweep.dispatch_pod", _boom)
-
-            _sweeps.check_schedules(time.time())
-
-            deadline = time.time() + 2
-            records: list[dict[str, Any]] = []
-            while time.time() < deadline:
-                records = _runs.list_runs("projB")
-                if records and records[0]["state"] == "failed":
-                    break
-                time.sleep(0.02)
-
-            assert len(records) == 1
-            assert "schedule dispatch exploded" in records[0]["error"]

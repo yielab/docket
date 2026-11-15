@@ -9,7 +9,6 @@ import docket.kernel.templates as _templates
 from docket.governance import policy as _policy
 from docket.governance.audit import audit_log
 from docket.kernel.home import current_home
-from docket.pipeline.application import schedule as _sched
 from docket.platform import mkdir_private
 from docket.teams import config_docs as _config_docs
 from docket.teams import fleet as _fleet
@@ -322,10 +321,6 @@ def apply(plan: ApplyPlan, channel: str = "") -> ApplyResult:
         _fleet.meta_set(lead_id, "pipeline", plan._pipeline_write.digest)
 
     for setting_write in plan._setting_writes:
-        if setting_write.key == "schedule":
-            _sched.set_schedule(
-                current_home().schedule_file, plan.project, str(setting_write.value)
-            )
         _fleet.meta_set(lead_id, setting_write.key, setting_write.value)
 
     if plan.has_changes():

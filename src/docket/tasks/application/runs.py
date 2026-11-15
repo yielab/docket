@@ -6,14 +6,14 @@ daemon thread wrapped in ``contextlib.suppress(Exception)``, leaves an operator 
 no run id, no status query, and no way to tell "done" from "failed" from "never ran".
 
 This module closes that gap: every time something asks a pod to dispatch (the CLI,
-the serve webhook, a due schedule, the periodic sweep loop, or an MCP tool
+the serve webhook, the periodic sweep loop, or an MCP tool
 call — ``start --mcp``'s ``dispatch`` tool) a run record is
 created *before* the work starts and folded to a terminal state when it
 finishes — successfully or not. Records persist to ``Home.runs_file`` (a single
 docket-owned JSON document, one list of records) through
 ``platform/store.py``'s locked read-modify-write, the same pattern used for
-the pod task queue, since multiple threads (webhook handler, schedule thread,
-sweep loop) and the CLI can all be appending/updating concurrently.
+the pod task queue, since multiple threads (webhook handler, sweep loop) and the CLI can all
+be appending/updating concurrently.
 
 This module never imports ``hops/application/sweep.py`` — ``execute()`` takes an
 arbitrary zero-arg callable and duck-types a ``task_id`` attribute off
@@ -66,10 +66,10 @@ from docket.tasks.application.run_cancellation import (
     _set_cancellation_lifecycle,
 )
 
-RunSource = Literal["cli", "webhook", "schedule", "sweep", "mcp"]
+RunSource = Literal["cli", "webhook", "sweep", "mcp"]
 RunTerminalState = Literal["succeeded", "failed", "cancelled", "waiting_input", "waiting_approval"]
 
-_SOURCES: frozenset[str] = frozenset({"cli", "webhook", "schedule", "sweep", "mcp"})
+_SOURCES: frozenset[str] = frozenset({"cli", "webhook", "sweep", "mcp"})
 _TERMINAL_STATES: frozenset[str] = frozenset(
     {"succeeded", "failed", "cancelled", "waiting_input", "waiting_approval"}
 )
@@ -152,7 +152,7 @@ def create_run(
 ) -> dict[str, Any]:
     """Persist a new run record in ``queued`` state and return it.
 
-    *source* is ``cli|webhook|schedule|sweep|mcp``; *project* is the pod
+    *source* is ``cli|webhook|sweep|mcp``; *project* is the pod
     dispatched. Called before dispatch starts, so a caller (e.g. the serve
     webhook) can hand back the run id before the outcome is known.
 

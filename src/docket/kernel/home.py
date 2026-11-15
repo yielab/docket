@@ -65,7 +65,6 @@ class Home:
     skills_dir_override: Path | None = None
     approvals_dir_override: Path | None = None
     corrections_dir_override: Path | None = None
-    schedule_file_override: Path | None = None
     runs_file_override: Path | None = None
     # A trace idle longer than this with no session_end is closed by the sweep
     # (observability/trace.py::sweep_all).
@@ -220,7 +219,6 @@ class Home:
             skills_dir_override=_optional_path(env, "SKILLS_DIR"),
             approvals_dir_override=_optional_path(env, "APPROVALS_DIR"),
             corrections_dir_override=_optional_path(env, "CORRECTIONS_DIR"),
-            schedule_file_override=_optional_path(env, "SCHEDULE_FILE"),
             runs_file_override=_optional_path(env, "RUNS_FILE"),
             session_timeout=_int(env, "SESSION_TIMEOUT", 3600),
             approval_timeout=_int(env, "APPROVAL_TIMEOUT", 900),
@@ -408,12 +406,6 @@ class Home:
     @property
     def escalations_dir(self) -> Path:
         return self.state_dir / "escalations"
-
-    @property
-    def schedule_file(self) -> Path:
-        if self.schedule_file_override is not None:
-            return self.schedule_file_override
-        return self.state_dir / "docket-schedules.json"
 
     # The last slot each pod's routines fired, so a restart does not fire one twice.
     @property

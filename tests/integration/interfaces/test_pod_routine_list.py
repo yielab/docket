@@ -62,7 +62,7 @@ def test_the_list_names_every_routine_with_its_zone_and_whether_it_is_enabled(po
 
 
 def test_the_last_fired_slot_shows_after_the_sweep_fires_it(pod: str) -> None:
-    _sweeps.check_schedules(1_793_000_000.0)
+    _sweeps.fire_routines(1_793_000_000.0)
 
     (task,) = TaskRepository.for_pod(pod).list()
     assert task.channel == "routine"

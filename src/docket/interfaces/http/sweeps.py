@@ -6,13 +6,9 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
-from docket.hops.application import sweep as _sweep
 from docket.kernel import clock as _clock
 from docket.kernel import threads as _threads
-from docket.kernel.home import current_home
-from docket.pipeline.application import schedule as _sched
 from docket.tasks.application import routines as _routines
-from docket.tasks.application import runs as _runs
 
 _SWEEP_LOCK = threading.Lock()
 sweep_inflight: dict[str, concurrent.futures.Future[None]] = {}
@@ -32,43 +28,15 @@ def serve_log(message: str) -> None:
     print(f"{_clock.stamp()} {message}", flush=True)
 
 
-def check_schedules(now_ts: float) -> None:
-    """Trigger dispatch for pods whose schedule spec is due (also recognizes a standard 5-field
-    cron expression, not just ``@every``/``HH:MM`` -- see ``pipeline/application/schedule.py``). The last-run
-    timestamp is read from, and written back into, ``Home.schedule_file`` itself rather than an
-    in-memory dict, so a restart does not re-fire every schedule on its first sweep. Each due
-    project's run record is created before its daemon-thread dispatch starts, so the sweep loop
-    is never blocked and no outcome is silently discarded. Routines (pod-dispatch.spec.md
-    "Routines") fire first, on the same tick: they only enqueue, and the next sweep drains them."""
+def fire_routines(now_ts: float) -> None:
+    """Fire every due routine (pod-dispatch.spec.md "Routines"). A routine only enqueues a task;
+    the same pass's pod sweeps, or the next one, drain it. A failure is reported on the sweep's own
+    line and never stops the sweep."""
 
     try:
         _routines.fire_due(now_ts)
     except Exception as exc:
         serve_log(f"[serve] sweep: routines failed: {exc}")
-    schedules = _sched.load_schedules(current_home().schedule_file)
-    last_run_map = _sched.load_last_run(current_home().schedule_file)
-    for project, spec in schedules.items():
-        reason = _sched.describe_spec_error(spec)
-        if reason:
-            # `is_schedule_due` would otherwise treat this as silently never-due, forever
-            # -- print once per sweep so an operator running `docket start` sees the drop
-            # instead of a schedule that quietly never fires (see `docket setup --fix` for the
-            # equivalent standing report).
-            serve_log(f"[serve] sweep: schedule '{project}' skipped — {reason}")
-            continue
-        last_run = last_run_map.get(project, 0.0)
-        if not _sched.is_schedule_due(spec, last_run, now_ts):
-            continue
-        _sched.record_last_run(current_home().schedule_file, project, now_ts)
-
-        record = _runs.create_run("schedule", project)
-
-        def _run(proj: str = project, run_id: str = record["id"]) -> None:
-            # Run inside the run record, so a scheduled dispatch is observable
-            # rather than fire-and-forget.
-            _runs.execute(run_id, lambda: _sweep.dispatch_pod(proj))
-
-        _threads.start_thread(_run)
 
 
 def _drain_sweeps(timeout: float | None = None) -> bool:
