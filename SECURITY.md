@@ -112,7 +112,9 @@ add/list/remove` (`agent/tools/mcp_tools.py`, `agent/tools/mcp_client.py`), whic
 external server's tools into ordinary registry entries so they are gated exactly like a built-in,
 namespaced `mcp__<server>__<tool>` so a remote server cannot shadow `bash`. A remote tool's
 name/description is screened through the `pre_input` policy hook before it is ever registered,
-since it is untrusted input arriving as tool metadata rather than task text. See
+since it is untrusted input arriving as tool metadata rather than task text, and every result a
+remote tool returns is screened the same way before the model sees it (a block refuses it, a redact
+strips secrets, each hit is audited). See
 [`specs/functional/mcp-client.spec.md`](specs/functional/mcp-client.spec.md). These tools reach a
 live turn; a read-only role is offered them only from a server declared `--kind read`, and each
 stdio server is started again for every turn.

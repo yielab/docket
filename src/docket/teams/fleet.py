@@ -247,7 +247,8 @@ def channel_names(cfg: FleetConfig | None = None) -> list[str]:
 
 
 def get_isolation_enabled(cfg: FleetConfig | None = None) -> bool:
-    """True only once the operator recorded `gates isolate on`; isolation is opt-in."""
+    """True once isolation is recorded on (`docket init` records it where a backend is detected,
+    `docket setup sandbox on` by hand); an unrecorded choice or `off` is False."""
     mode = (cfg or load_fleet()).security.isolation_mode
     return mode not in ("unset", "off")
 

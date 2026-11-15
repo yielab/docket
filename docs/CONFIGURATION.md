@@ -351,7 +351,7 @@ member it gates.
 | Rework cycles | `maxReworkCycles` in the Lead's meta | `docket pod set maxReworkCycles 2` | How many times a Reviewer `REQUEST-CHANGES` sends work back (default `1`, `0` = none). Refused (exit 2) while a pipeline is bound, in a `pod.yaml` that binds one, and a pipeline cannot be bound while it is set (`pod unset maxReworkCycles` first): the pipeline carries its own bound, `on: {REQUEST-CHANGES: {goto: build, max: 2}}`. `docket pod show` then reports it with source `pipeline`. |
 | Hop timeout | `turnTimeoutS` in the Lead's meta | `docket pod set turnTimeoutS 900` | The pod-wide wall clock of one hop (default: `AGENT_LOOP_WALL_CLOCK_TIMEOUT_S`, 300 s). A step's `timeout` wins over it; `--timeout` on `docket run` takes its place for one run. `docket start` has no override of its own. |
 | Verify timeout | `verifyTimeoutS` in the Lead's meta | `docket pod set verifyTimeoutS 300` | The clock of `verify:` gates and the `verifyCmd`, with the same fallback. |
-| Retries | environment only | `DISPATCH_RETRIES_DEFAULT`, `DISPATCH_RETRIES_<ROLE>`, `DISPATCH_RETRY_BACKOFF_S` | Timeouts and transport errors only. A failed verify or a bad verdict is never retried. |
+| Retries | environment only | `DISPATCH_RETRIES_DEFAULT`, `DISPATCH_RETRIES_<ROLE>`, `DISPATCH_RETRY_BACKOFF_S` | Timeouts, transport errors and HTTP 408, 409, 425, 429, 500, 502, 503, 504 and 529 only; any other 4xx is a real rejection. A failed verify or a bad verdict is never retried. |
 | Pod roster | members' workspaces | `docket pod add <role> [--count N]` / `docket pod remove <id>` | Dispatch only runs the roles the pod has. |
 
 #### Budgets

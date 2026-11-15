@@ -30,15 +30,15 @@ class TestSinglePathToExecution:
     # grep_files/run_bash); dispatch_tool remains the only thing that ever
     # invokes a Tool's handler. Confirmed by the unit file's own
     # `test_the_gate_is_consulted_by_dispatch_itself`-style reasoning, and by
-    # `tests/integration/test_mcp_client.py`'s `TestGatedExactlyLikeABuiltin`,
+    # `tests/integration/agent/test_mcp_client.py`'s `TestGatedExactlyLikeABuiltin`,
     # which dispatches an MCP-adapted tool through the real, unmodified
     # `dispatch_tool` and proves a `pre_tool_call` policy gates it.
     #
     # platform/fetch.py: same shape again --
     # it imports `ToolOutcome` only, to construct the return value its own
-    # `fetch_url` handler function produces. `agent/tools/registry.py`'s `fetch`
-    # registration calls `fetch_url` directly (the same way it calls
-    # `toolbox.read_file` et al.); nothing outside `dispatch_tool` ever does.
+    # `fetch_url` handler function produces. The `fetch` tool's handler in
+    # `hops/application/builtin_tools.py` calls `fetch_url`, and only
+    # `dispatch_tool` ever invokes that handler.
     #
     # agent/tools/records_tools.py: imports `resolve_within` and `PathEscapeError` only, so
     # `rec__export` resolves its path inside the hop's roots exactly as `write` does; it calls no

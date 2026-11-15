@@ -4,6 +4,9 @@
 > harness contract were deleted in 0.2.0-beta.6 (P43-12); the HTTP routes of
 > `specs/api/operator-api.spec.md` are the one door for a program. Kept as history.
 
+> **Note (2026-11-15):** `0.2.0-beta.6` was declared but never tagged; the deletion shipped in
+> `0.3.0-beta.1`, whose CHANGELOG section carries it.
+
 **Decide:** approve a new non-interactive entry point, `docket harness`, that runs **one
 agent, one turn loop, to completion, in a workspace the caller supplies**, streaming
 newline-delimited events on stdout and finishing with a single versioned result object.

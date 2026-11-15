@@ -1,5 +1,8 @@
 # ADR 0005 (D-24): Cutting half of Phases 20 and 21 as overengineering
 
+> **Reversed in part by [ADR 0014](0014-observability-export.md) (D-48):** the OpenTelemetry cut below
+> no longer stands; docket exports traces as OpenTelemetry spans to the exporters an operator enables.
+
 **Question:** Phases 20/21 were drafted as "best practice for an agent platform". Under the answered goal (a factory for agentic products, D-20), which of those items are genuinely viable and which are overengineering?
 
 **Where decided:** Phases 20/21, before either starts

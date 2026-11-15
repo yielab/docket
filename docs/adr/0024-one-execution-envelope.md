@@ -1,5 +1,9 @@
 # ADR 0024 (D-60): one execution envelope, and a repository's commands need the operator's OK
 
+> **Decision 5 amended by D-67 (2026-10-24, ROADMAP §6):** `docket init` turns the sandbox on where
+> Landlock or Seatbelt is detected; an unrecorded choice and a machine with no backend still mean off.
+> The rest of decision 5 (the envelope's network `none` by default) stands.
+
 **Question:** the Phase 40 audit left two structural gaps the cards could not close: (1) the
 sandbox covers only the agent's `bash`, while `verifyCmd`, `run:` steps and `isolate: false` MCP
 servers run on the host, so code the agent writes (a test file) executes with the operator's

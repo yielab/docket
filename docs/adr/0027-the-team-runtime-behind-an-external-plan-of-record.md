@@ -1,5 +1,8 @@
 # ADR 0027 (D-63): docket is the team runtime behind an external plan of record
 
+> **Note (2026-11-15):** the `0.2.0-beta.6` this record names was declared but never tagged; what it
+> describes shipped in `0.3.0-beta.1`.
+
 **Question:** Tack, the project manager that decides what work is done, with what priority and
 budget, and that owns push, pull request, merge and the L3/L4/L5 autonomy setting (Tack ADR
 0079), runs docket today through `docket exec --contract 1.2`: one throwaway agent per attempt,

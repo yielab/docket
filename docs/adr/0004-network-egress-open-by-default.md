@@ -1,5 +1,10 @@
 # ADR 0004 (D-23): Network egress stays open, and the docs say so
 
+> **Amended by [ADR 0020](0020-the-execution-envelope.md) §4 and [ADR 0024](0024-one-execution-envelope.md)
+> decision 5, then D-67:** the lockdown shipped (`docket setup sandbox network none|open`), the jail's network
+> is `none` unless the operator grants `open`, and `docket init` turns the jail on where Landlock or
+> Seatbelt is detected. Without a jail, egress is still open, as this record says.
+
 **Question:** Network egress for agent tool calls: open by default, or closed with an allowlisted `fetch` tool?
 
 **Where decided:** Phase 19 P19-11

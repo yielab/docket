@@ -14,7 +14,7 @@ one client here, with one wire per protocol, not one per provider. llama.cpp, vL
 LM Studio, OpenAI, Groq, Together and OpenRouter speak the first; Anthropic's own API the second.
 
 **What this module refuses to do:** decide anything. It does not retry (that
-policy lives in ``hops/application/runner.py``, keyed on ``FailureKind``), does not
+policy lives in ``agent/loop_request.py``, keyed on the failure kind), does not
 inspect tool calls (that is the gate's job), and does not raise for endpoint
 failures — every ordinary failure comes back as ``ChatResponse(ok=False, ...)``
 so the caller stays in control of what happens next.

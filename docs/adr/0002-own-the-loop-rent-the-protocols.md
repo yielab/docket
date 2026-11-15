@@ -1,5 +1,9 @@
 # ADR 0002 (D-19): Own the loop, rent the protocols
 
+> **Amended by D-76 (2026-10-29, [ADR 0011](0011-provider-catalog.md) amendment):** docket rents two
+> inference protocols, OpenAI-compatible chat completions (`openai-chat`) and Anthropic's Messages API
+> (`anthropic-messages`, the built-in `anthropic` provider). The line below is otherwise unchanged.
+
 **Question:** Drop the OpenClaw daemon so docket owns every layer, reusing libraries only where they do not take control?
 
 **Where decided:** Phase 19, 2026-07-31
