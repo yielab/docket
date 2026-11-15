@@ -147,7 +147,7 @@
     },
     "PolicyWhen": {
       "additionalProperties": false,
-      "description": "A policy's structured predicate -- see security-gates.spec.md (\"Policy format v1\").\n`plugin`/`with` describe the predicate-plugin escape hatch (ADR 0010 \u00a74); the runtime\nengine's own support for them is a separate, later card.",
+      "description": "A policy's structured predicate -- see security-gates.spec.md (\"Policy format v1\").\n`plugin`/`with` name the predicate-plugin escape hatch (ADR 0010 \u00a74), which\n`governance.policy` evaluates and fails closed on.",
       "properties": {
         "tool": {
           "anyOf": [
@@ -160,6 +160,24 @@
           ],
           "default": null,
           "title": "Tool"
+        },
+        "notTool": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Nottool"
         },
         "path": {
           "anyOf": [

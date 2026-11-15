@@ -73,12 +73,13 @@ class PolicyCommand(BaseModel):
 
 class PolicyWhen(BaseModel):
     """A policy's structured predicate -- see security-gates.spec.md ("Policy format v1").
-    `plugin`/`with` describe the predicate-plugin escape hatch (ADR 0010 §4); the runtime
-    engine's own support for them is a separate, later card."""
+    `plugin`/`with` name the predicate-plugin escape hatch (ADR 0010 §4), which
+    `governance.policy` evaluates and fails closed on."""
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     tool: str | None = None
+    notTool: list[str] | str | None = None
     path: str | None = None
     matches: str | None = None
     branch: str | None = None
