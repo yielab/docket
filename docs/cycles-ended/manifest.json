@@ -1022,5 +1022,13 @@
     "heading": "◆ PHASE 73 CLOSED 2026-11-11 — the service has an owner, and a reinstall cannot break the install (D-92)",
     "bytes": 10668,
     "sha256": "5d75b2da81a2ffd8784124a18de20cb13b9d34c8bfab2f9b2f00991b5b6c3272"
+  },
+  {
+    "source": "TODO.md",
+    "dest": "docs/cycles-ended/todo-waves.md",
+    "level": 2,
+    "heading": "◆ PHASE 74 CLOSED 2026-11-23 — what the documentation audit found (six cards, no new decision)",
+    "bytes": 17920,
+    "sha256": "22b077284ab6170f920ad2702ec29500b8dc2421dbed1c585d4606dcbbbc849a"
   }
 ]

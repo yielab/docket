@@ -10,7 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 **Breaking changes.** `docket start --dispatch` is gone: every service runs the pods' queues, so the
 flag exits 2 as an unknown option. `docket start` without `--foreground` no longer blocks: it hands the
 service to the operating system and returns. A supervisor that runs the process itself (Tack's runner,
-a container) passes `--foreground`.
+a container) passes `--foreground`. The pod `schedule` setting is gone: every service already runs every
+pod's queue on each sweep, so a schedule only ran the same queue again. `docket pod set schedule` and a `pod.yaml`
+`settings: {schedule: ...}` are refused, `docket setup` drops its schedule check, and `docket-schedules.json` is no
+longer written. Routines are unchanged. `docket pod validate` now refuses any `settings` key a pod does not have.
 
 ### Added
 
@@ -25,8 +28,22 @@ a container) passes `--foreground`.
 - **The service says what it is about to run.** Before it serves, `start` names the pending tasks and the
   due routines it will run, per pod.
 
+- **`pod.yaml` takes `verify`.** One top-level `verify: <command>` sets the verify command on the pod's
+  implementers through the same validation and audit as `docket pod set verify`; `docket pod export` writes it
+  when they share one command, so an exported team applied elsewhere keeps its verify gate. A repository's
+  `verify` is a command run on this machine and needs the operator's OK, like `prepare`.
+
 ### Changed
 
+- **One `docket pod update <dir>` re-renders the members.** An edited role or identity prompt reaches `SOUL.md`,
+  `AGENTS.md` and `TOOLS.md` in the same apply; a second, bare `pod update` is no longer needed. A role file's
+  `instructions` replace the member's whole `SOUL.md`.
+- **`docket pod check` reaches the live gate's verdict for every tool kind.** It sent only `bash` through the
+  gate and judged any other tool by its policies alone, so a tool that sends, or a call matching a high-risk
+  class, could read `allow` while the live call asked.
+- **Help reads well at any width.** Every help paragraph re-flows at the terminal width instead of keeping the
+  docstring's line breaks, each default is printed once, and the tagline (CLI and A2A card) is "docket staffs,
+  governs and records teams of AI agents".
 - **Every service dispatches.** A service that took tasks and never ran them answered `/health` while a
   task stayed `pending`; the opt-in is removed.
 - **One signal stops the service.** The first SIGTERM or SIGINT gives in-flight sweeps 15 s, then the
@@ -41,6 +58,15 @@ a container) passes `--foreground`.
 
 ### Fixed
 
+- **An identity prompt override reaches the agent.** A `prompts/identity/<role>.md` in the pod overlay or the
+  operator's configuration was named in the hop's prompt manifest while `SOUL.md` kept the shipped text; a
+  built-in or starter role's `SOUL.md` is now rendered from the resolved prompt. With no override nothing changes.
+- **The generated policy schema accepts `notTool`**, so an editor no longer flags the shipped
+  `block-destructive` policy; every shipped document is checked against its schema.
+- **The command reference lists arguments and options.** `docs/commands.md` had shown a bare usage line for
+  every command.
+- **`docket setup --fix`** no longer prints an empty template-version header or tells you to run `--fix` after it
+  ran.
 - **A stale `serve.pid` no longer reads as a running service.** After a reboot the pid in the file can
   belong to another process; "running" is now an exclusive lock held on the file.
 - **The Homebrew caveats name real commands** (`docket setup`, `docket init`, `docket start`).
