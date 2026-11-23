@@ -46,6 +46,7 @@ from docket.tasks.domain.task import TaskRecord
 from docket.teams import agent_memory as _mem
 
 live_server = _support_http.live_server
+recording_server = _support_http.recording_server
 
 pod_home = _support_pods.pod_home_bare
 
@@ -174,8 +175,10 @@ class TestMissingPod:
 
 
 class TestPolicyGates:
-    def test_allowed_task_is_queued_pending(self, live_server: tuple[str, str]) -> None:
-        url, token = live_server
+    def test_allowed_task_is_queued_pending(
+        self, recording_server: tuple[str, str, list[str]]
+    ) -> None:
+        url, token, swept = recording_server
         _seed_lean_pod("myapp")
         status, body = _post(f"{url}/tasks/myapp", {"description": "Ship it"}, token)
         assert status == 201
@@ -186,6 +189,7 @@ class TestPolicyGates:
         assert len(tasks) == 1
         assert tasks[0].id == body["task"]
         assert tasks[0].status == "pending"
+        assert swept == ["myapp"]  # every service dispatches: the new task wakes its pod
 
     def test_block_verdict_is_4xx_naming_the_policy(self, live_server: tuple[str, str]) -> None:
         url, token = live_server

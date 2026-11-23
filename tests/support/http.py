@@ -63,6 +63,27 @@ def live_server(pod_home: Path):  # type: ignore[no-untyped-def]
 
 
 @pytest.fixture()
+def recording_server(pod_home: Path):  # type: ignore[no-untyped-def]
+    """``live_server`` whose handler records each pod sweep it would start instead of starting
+    it, so a test reads the task the route stored before any dispatch can move it.
+    Yields (base_url, token, swept project names)."""
+    swept: list[str] = []
+
+    class _Handler(_DocketHandler):
+        serve_token = _TEST_TOKEN
+
+        def _submit_sweep(self, project: str) -> bool:
+            swept.append(project)
+            return True
+
+    srv = ContextHTTPServer(("127.0.0.1", 0), _Handler)
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}", _TEST_TOKEN, swept
+    srv.shutdown()
+
+
+@pytest.fixture()
 def live_server_on_approvals_dir(approvals_dir: Path):
     """Real ThreadingHTTPServer on a random port. Yields (base_url, token)."""
 
