@@ -269,26 +269,24 @@ def host_listener() -> Iterator[tuple[str, int]]:
     srv.close()
 
 
+@pytest.fixture
+def docker_backend(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Force the Docker backend, which the jail adapter reads from the process environment."""
+    monkeypatch.setenv("DOCKET_SANDBOX_BACKEND", "docker")
+
+
 class TestRealDockerNetwork:
     def test_network_none_cannot_reach_a_host_listener(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        host_listener: tuple[str, int],
+        self, tmp_path: Path, docker_backend: None, host_listener: tuple[str, int]
     ) -> None:
-        monkeypatch.setenv("DOCKET_SANDBOX_BACKEND", "docker")
         ip, port = host_listener
         out = toolbox.run_bash((tmp_path,), f"nc -z -w2 {ip} {port}", sandbox="auto", network=False)
         assert not out.ok
 
     def test_network_open_reaches_the_same_listener(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        host_listener: tuple[str, int],
+        self, tmp_path: Path, docker_backend: None, host_listener: tuple[str, int]
     ) -> None:
         """The positive control: without it the refusal above could be a dead listener."""
-        monkeypatch.setenv("DOCKET_SANDBOX_BACKEND", "docker")
         ip, port = host_listener
         out = toolbox.run_bash((tmp_path,), f"nc -z -w2 {ip} {port}", sandbox="auto", network=True)
         assert out.ok, out.error or out.content
@@ -296,7 +294,7 @@ class TestRealDockerNetwork:
 
 class TestRealDockerLoopback:
     def test_network_none_keeps_the_containers_own_loopback(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, docker_backend: None
     ) -> None:
         """A server and its client in one jailed command reach each other with network none."""
         if not docker.docker_daemon_reachable():
@@ -304,7 +302,6 @@ class TestRealDockerLoopback:
         image = current_home().sandbox_docker_image
         if subprocess.run(["docker", "image", "inspect", image], capture_output=True).returncode:
             pytest.skip(f"{image} is not present locally (tests never pull)")
-        monkeypatch.setenv("DOCKET_SANDBOX_BACKEND", "docker")
         command = "nc -l -p 15555 -s 127.0.0.1 >/dev/null & sleep 1; nc -z -w2 127.0.0.1 15555"
         out = toolbox.run_bash((tmp_path,), command, sandbox="auto", network=False)
         assert out.ok, out.error or out.content

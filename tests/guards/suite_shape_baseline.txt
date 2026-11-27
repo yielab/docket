@@ -18,7 +18,7 @@ setenv integration/interfaces/test_pod_memory_controls.py 1  # CLI environment s
 setenv integration/models/llm_port/test_transport.py 9  # environment credentials and passthrough: the sourcing under test
 setenv integration/models/test_provider_agnosticism.py 1  # the PATH or HOME a spawned binary or jail sees
 setenv integration/sandbox/test_escape_matrix.py 2  # sandbox backend override read from the process environment by the real jail adapter; environment credentials and passthrough: the sourcing under test
-setenv integration/sandbox/test_network_lockdown.py 2  # sandbox backend override read from the process environment by the real jail adapter
+setenv integration/sandbox/test_network_lockdown.py 1  # sandbox backend override read from the process environment by the real jail adapter
 setenv integration/sandbox/test_task_credentials.py 7  # environment credentials and passthrough: the sourcing under test
 setenv integration/tasks/dispatch/test_recovery.py 1  # sandbox backend override read from the process environment by the real jail adapter
 setenv integration/tasks/test_envelope_commands.py 3  # sandbox backend override read from the process environment by the real jail adapter; the PATH or HOME a spawned binary or jail sees
