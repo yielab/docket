@@ -298,8 +298,19 @@ from `main`.
 
 ### P75-8 — The three roles against one role with a gate: the runs and the note
 
-**Status:** BLOCKED (needs P75-6 merged; the local runs are the integrator's, about the wall time P75-5 reports
-per run; `team-cross` on a second model family needs the maintainer's go) · **Model:** integrator · **Size:** L
+**Status:** BLOCKED (needs the maintainer's go for the remote runs, and tasks with a public verify command) ·
+**Model:** integrator · **Size:** L
+- **Done 2026-11-27, a local pilot** (commit `e5b2aee0`, the regression suite on the local model, three trials;
+  `internal-docs/baselines/evals-v2/e5b2aee0/p75-8-team` and `p75-8-solo-gate`): on the six tasks both variants can
+  run, `team` passed 16 of 18 trials and `solo-gate` 12 of 18 (paired difference -22.2 points, 95% -62.4 to +17.9:
+  no detectable difference). The failures differ in kind: the one role ended `done` in all 18 trials and its work
+  failed the hidden tests in 6; the team never ended `done` on wrong work, and its 2 failures were correct work the
+  process did not close. The team spent 25,914 counted tokens per trial at the median against 12,100, and 105 s
+  against 48 s. It is a pilot, not the measurement: five of the six tasks declare no public verify command, so
+  `solo-gate` ran with an empty gate there, and one task keeps its decisions in the Lead's memory.
+- **Left:** (1) the gate must be real: give the capability suite's tasks a public verify command (2 of 12 have
+  one) or make `solo-gate` refuse a task without one; (2) `team-cross` and the capability suite on a hosted model,
+  on the maintainer's go; (3) the tracked note.
 - **Goal:** the regression suite under `solo-gate`, `team` and `team-cross`, three trials per task, pass@1 and
   pass^3 with intervals and counted tokens, written up with method and data whatever it shows (D-93 choice 5).
 - **Acceptance:** the three result directories under `internal-docs/baselines/evals-v2/<sha>/` and one tracked
@@ -331,6 +342,9 @@ integrator · **Size:** M
 
 **Phase 75, wave 75-A (2026-11-27).** Found by the workers and at integration, none a card yet:
 
+- *`solo-gate` runs with an empty gate when a task has no public verify command:* the step carries `verify: true`
+  and the pod declares none, so the task ends `done` unchecked (`evals/evaluator/variant.py::_solo_gate`; five of
+  the six regression tasks, P75-8's pilot). Trigger: fired; it is the first thing P75-8 needs.
 - *The eval summary does not name the variant:* `evals/evaluator/report.py` writes `summary.md`'s verdict line
   without it, and two `team-cross` runs with different Reviewer models pair as one variant. Trigger: P75-8's
   first comparison across variants.

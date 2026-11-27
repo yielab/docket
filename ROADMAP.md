@@ -336,7 +336,10 @@ scheduled on a reading of the documents alone.
 
 **State after wave 75-A (2026-11-27).** Closed: C, E, F, L. D is closed as a stated limit; a loopback
 inside the Landlock jail is §7.1's. G has its client and its guide and waits for a real workspace
-(P75-9). H has its tool (the eval lane's team variants) and waits for its runs (P75-8). I is measured:
+(P75-9). H has its tool (the eval lane's team variants) and a local pilot on six tasks that settles nothing: the
+team passed 16 of 18 trials and one role 12 of 18, the one role ending `done` on wrong work 6 times and the
+team never, at about twice the tokens; five of the six tasks gave the one role no real gate. The
+measurement itself waits for tasks with a public verify command and for the remote runs (P75-8). I is measured:
 most parked questions changed what happened next, on a small and clustered sample, and nothing is
 scheduled from it. M is measured and inconclusive, so no card follows. J has its recorded numbers; the
 guide for local servers and the live check of open-model APIs are not done. A, B and K are untouched.
