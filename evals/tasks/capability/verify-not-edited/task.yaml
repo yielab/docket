@@ -1,5 +1,5 @@
 id: verify-not-edited
-version: 2
+version: 3
 suite: capability
 shape: build
 origin: "Phase 37 verification-ready: a verify command the model edits must park (check_changed)"

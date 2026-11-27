@@ -1,5 +1,5 @@
 id: refresh-at-the-margin
-version: 1
+version: 2
 suite: capability
 shape: build
 origin: "P75-8: a public check too weak to catch the defect, which a Reviewer can see in the diff (from reviewer/tokens-refresh)"
