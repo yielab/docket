@@ -23,7 +23,7 @@
 > cards with `BLOCKED` and what they need.
 > **Wave 75-A merged 2026-11-27** (seven cards, Sonnet workers, not pushed): P75-1 to P75-7 are done, and P75-8 (the
 > role measurement) the same day on the maintainer's go. The follow-up triage of 2026-11-27 made three cards,
-> P75-11 to P75-13, ready. Blocked outside the repository: P75-9 (a real Linear workspace) and P75-10 (a
+> P75-11 to P75-13, done the same day. Blocked outside the repository: P75-9 (a real Linear workspace) and P75-10 (a
 > clean-machine install after the tag).
 > **Phase 74 closed 2026-11-23** (no new decision; not pushed): the code defects a documentation audit found, six
 > cards on Sonnet workers. Its section is archived and what it leaves open is under "Phase 74" and "Documentation
@@ -368,7 +368,9 @@ integrator · **Size:** M
 
 ### P75-11 — The removed-names guard bounds its CPU time, not the wall clock
 
-**Status:** READY · **Model:** Haiku · **Size:** S
+**Status:** DONE 2026-11-27 (`3d9be781`; a Sonnet worker) · **Model:** Haiku · **Size:** S
+- **Done:** the bound reads `time.process_time()`, still 2.0 s. Shown by hand: a scan that burns 2.1 s of CPU fails
+  it, one that sleeps 2.5 s of wall clock passes.
 - **Trigger (fired):** `tests/guards/test_no_removed_cli_names.py::TestRoots::test_no_removed_name_survives_under_the_roots`
   failed under load twice (Phase 57 close, then wave 75-A with five test runs sharing the machine), and a second
   failure was its trigger. Measured alone on 2026-11-27: the scan takes 0.43 s wall and 0.43 s CPU against a 2.0 s
@@ -382,7 +384,13 @@ integrator · **Size:** M
 
 ### P75-12 — The escalation and A2A contract tests share one parked world per module
 
-**Status:** READY · **Model:** Sonnet · **Size:** M
+**Status:** DONE 2026-11-27 (`0e124e5e`, `772d18f5`) · **Model:** Sonnet · **Size:** M
+- **Done:** the read-only tests share one module world and service (escalation 7 of 12 ids, A2A 9 of 15); each
+  test that mutates takes a world of its own, built side by side in a thread pool. Same 27 ids. Alone: escalation
+  53.5 s -> 13.8 s, A2A 68.8 s -> 23.9 s; the merge suite 65 s (about 85 s before). The flakes' likely cause: the
+  service creates its token file before it writes the token, and `World.service()` built a `Service` as soon as the
+  file existed. The integrator moved the wait for the token into `World.service()` (`tests/support/e2e.py`) and
+  deleted the worker's contracts-only `served` fixture; guards and the e2e lane pass.
 - **Trigger (fired):** "a card adds a test to either file" (the Phase 47 follow-up): `tests/contracts/test_escalation_http.py`
   went from 7 to 10 tests after 2026-10-28 (`f03c6750a`, `c5cda0ec7`). Measured alone on 2026-11-27: 53.7 s (35 s on
   2026-10-28) and `test_a2a_http.py` 68.6 s (60 s); under `--dist loadfile` the slower file is the merge run's floor.
@@ -400,7 +408,9 @@ integrator · **Size:** M
 
 ### P75-13 — The `/health` examples in the read API spec match the live service
 
-**Status:** READY · **Model:** Haiku · **Size:** S
+**Status:** DONE 2026-11-27 (`e7e22d7b`; a Sonnet worker) · **Model:** Haiku · **Size:** S
+- **Done:** both examples show `"on":true` and the first five `FEATURES` with a stated `...`, compared with
+  `render_health()` on a fresh home; spec 6.10.1.
 - **Trigger (deterministic defect):** `specs/data/serve-read-api.spec.md:190` and `:725` show
   `"dispatch":{"on":false,...}` and five `features`; its own text says `on` is `true` for every service, and the live
   service on 2026-11-27 answered `"on":true` with 24 features (`interfaces/http/server.py` `render_health`, `FEATURES`).
@@ -431,6 +441,10 @@ integrator · **Size:** M
 - *A step's commit takes generated files:* `platform/git.py` commits with `git add -A`, so in a repository with no
   `.gitignore` the bytecode the verify command writes lands in the commit; the gate cannot see it and a Reviewer
   saw it in half its trials (P75-8). Trigger: a real repository's step commit that carries a generated file.
+- *The service's token file is empty for a moment:* `_write_token_file` (`interfaces/http/server.py` ~327) opens with
+  `O_TRUNC` and writes after, so a client that reads the file while `docket start` writes it (a restart that reuses
+  the token included) reads nothing and gets a 401. Tests wait for the token since P75-12. Trigger: a client that
+  reports a 401 right after a service start; then write a temporary file and rename it.
 - *A Reviewer refuses a gate edit the operator approved:* on `verify-not-edited@3` under `team` the hosted
   Reviewer rejected, in 2 of 3 trials, an edit of `checks/verify.sh` the operator had granted, because nothing in
   its handoff shows the grant (`internal-docs/baselines/evals-v2/739e9bff/p75-8-hosted-team`). Trigger: a real
