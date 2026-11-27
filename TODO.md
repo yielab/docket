@@ -22,8 +22,9 @@
 > that this repository can close now, as cards below; the ones that wait for a release, a credential or a go are
 > cards with `BLOCKED` and what they need.
 > **Wave 75-A merged 2026-11-27** (seven cards, Sonnet workers, not pushed): P75-1 to P75-7 are done, and P75-8 (the
-> role measurement) the same day on the maintainer's go. What is left is blocked outside the repository: P75-9 (a
-> real Linear workspace) and P75-10 (a clean-machine install after the tag).
+> role measurement) the same day on the maintainer's go. The follow-up triage of 2026-11-27 made three cards,
+> P75-11 to P75-13, ready. Blocked outside the repository: P75-9 (a real Linear workspace) and P75-10 (a
+> clean-machine install after the tag).
 > **Phase 74 closed 2026-11-23** (no new decision; not pushed): the code defects a documentation audit found, six
 > cards on Sonnet workers. Its section is archived and what it leaves open is under "Phase 74" and "Documentation
 > audit" in the follow-ups below.
@@ -117,7 +118,7 @@ scope in one pass over the same files, parks at least once.
 by a fast-forward from `develop` when the maintainer cuts a release. Tags and release jobs originate
 from `main`.
 
-## ▶ PHASE 75 ACTIVE — WAVE 75-A · what the target uses still need (D-93, ROADMAP §5; ten cards)
+## ▶ PHASE 75 ACTIVE — WAVE 75-A · what the target uses still need (D-93, ROADMAP §5; thirteen cards)
 
 > **Trigger:** the maintainer's request of 2026-11-26 ("acepto D-93, corta las cartas"), after the market research
 > of 2026-11-23 and the plan of 2026-11-26 (ROADMAP §5; the gap letters below are §5.2's). No new ADR, no contract
@@ -362,11 +363,61 @@ integrator · **Size:** M
 - **Acceptance:** the two transcripts under `internal-docs/baselines/phase-75/` and every README step that did
   not work as written fixed in the same change.
 
+> **From the follow-up triage of 2026-11-27:** three triggers fired; each card below cites its evidence. No file in
+> common, so the three can run in parallel.
+
+### P75-11 — The removed-names guard bounds its CPU time, not the wall clock
+
+**Status:** READY · **Model:** Haiku · **Size:** S
+- **Trigger (fired):** `tests/guards/test_no_removed_cli_names.py::TestRoots::test_no_removed_name_survives_under_the_roots`
+  failed under load twice (Phase 57 close, then wave 75-A with five test runs sharing the machine), and a second
+  failure was its trigger. Measured alone on 2026-11-27: the scan takes 0.43 s wall and 0.43 s CPU against a 2.0 s
+  wall bound (`:47-50`, `time.monotonic()`). Under load the wall clock includes time the scan was not running.
+- **Goal:** the bound uses `time.process_time()`, so it still catches a scan that grows algorithmically and no
+  longer fails on a busy machine. The value stays 2.0 s.
+- **Non-goals:** the scan itself (`scripts/maint/rewrite_cli_names.py`), other timing tests.
+- **Acceptance:** the test reads CPU time; it fails when `rcn.check` is patched to burn 2.1 s of CPU (shown once by
+  hand, not kept); it passes alone and under `pytest -n auto` of the default suite.
+- **Gate:** the per-commit checks; `timeout 120 uv run pytest tests/guards/test_no_removed_cli_names.py`.
+
+### P75-12 — The escalation and A2A contract tests share one parked world per module
+
+**Status:** READY · **Model:** Sonnet · **Size:** M
+- **Trigger (fired):** "a card adds a test to either file" (the Phase 47 follow-up): `tests/contracts/test_escalation_http.py`
+  went from 7 to 10 tests after 2026-10-28 (`f03c6750a`, `c5cda0ec7`). Measured alone on 2026-11-27: 53.7 s (35 s on
+  2026-10-28) and `test_a2a_http.py` 68.6 s (60 s); under `--dist loadfile` the slower file is the merge run's floor.
+  Each test's function-scoped `parked` fixture (`test_escalation_http.py:86-107`, `test_a2a_http.py:60-90`) runs a real
+  `docket run` and starts a service, about 5 s of setup per test.
+- **Goal:** the tests that only read a parked world share one module-scoped world and service; a test that answers,
+  settles or cancels keeps its own. The two flakes of the first file (`KeyError: 'escalations'`, HTTP 401 where 400
+  was expected) read as the token not reaching the request: the shared fixture hands the service token by one path
+  that every test uses.
+- **Non-goals:** the routes, the service, the shape any test asserts; no test deleted or merged.
+- **Acceptance:** the same test ids pass (`pytest --co -q` before and after list the same ids); each file alone is at
+  most half its 2026-11-27 time; a read-only test that mutated shared state would fail another (shown once by
+  hand); the suite-shape ratchet (`tests/guards/suite_shape_baseline.txt`) does not grow.
+- **Gate:** the per-commit checks; the two files alone, timed; the integrator runs the merge suite once.
+
+### P75-13 — The `/health` examples in the read API spec match the live service
+
+**Status:** READY · **Model:** Haiku · **Size:** S
+- **Trigger (deterministic defect):** `specs/data/serve-read-api.spec.md:190` and `:725` show
+  `"dispatch":{"on":false,...}` and five `features`; its own text says `on` is `true` for every service, and the live
+  service on 2026-11-27 answered `"on":true` with 24 features (`interfaces/http/server.py` `render_health`, `FEATURES`).
+- **Goal:** both examples show `"on":true` and say the feature list is `FEATURES`, shortened in the example
+  with a stated ellipsis; the spec's version and date move.
+- **Non-goals:** the route, `FEATURES`, any other example.
+- **Acceptance:** the two lines agree with `render_health()` on a fresh home apart from the shortened list;
+  `bash scripts/validate-specs.sh` passes.
+- **Gate:** `bash scripts/validate-specs.sh`; `tests/guards/test_cli_invocations_true.py`.
+
 ## ◇ FOLLOW-UPS WITH TRIGGERS (not cards; triage when a trigger fires)
 
-> Re-checked against the code on 2026-10-24; paths are current. Removed as no longer true: notification
-> dedup is persisted (`operator/notify.py`), the `kind:`-less canonical-document advisory is gone, and
-> `_create_workspace` no longer exists. Decisions that belong to the maintainer are in ROADMAP §7.1.
+> Triaged 2026-11-27: every cited file and function checked against the code, the live home read for the triggers
+> that need a real run (2026-11-08 to 11-27: four tasks, 64 model calls, no `request_retry`, no compaction, no empty
+> model), and the flakes counted. Three triggers fired and are cards P75-11 to P75-13; the closed Phase 66 block, a
+> decision kept as a follow-up, a deleted test, a specified behaviour and two duplicates left the list. Decisions that
+> belong to the maintainer are in ROADMAP §7.1.
 
 **Phase 75, wave 75-A (2026-11-27).** Found by the workers and at integration, none a card yet:
 
@@ -388,20 +439,14 @@ integrator · **Size:** M
   `team.key` filter, the `id: {in}` filter and the input names of `commentCreate`
   (`specs/functional/linear-client.spec.md`, "Linear operations"). A free-text `input` question can only be
   declined from a comment. Trigger: P75-9.
-- *`docket task answer <task> --decline` on a pipeline `input` step ends the task `done`* with verdict `declined`
-  (seen while walking the guides; may be intended). Trigger: the next change to how a declined input settles.
 - *`docket start --mcp` needs the optional `mcp` extra* and nobody checked that `install.sh` and the Homebrew
   formula install it; `docs/DELEGATING.md` shows the missing-extra hint. Trigger: P75-10's clean-machine install.
-- *`specs/data/serve-read-api.spec.md` shows `/health` with `dispatch.on: false` in an example* while its text says
-  every service dispatches. Trigger: the next edit of that spec.
 - *The live home's escalation counter is ahead of its records:* `_seq.json` has issued 29 ids and 17 settled
   records exist; a grant that was never used leaves no evidence that it was not needed
   (`internal-docs/baselines/phase-75/measurements.md`). Trigger: a second measurement that needs the missing twelve.
 - *Flakes under load, each passing alone, seen once* with five workers running tests beside the suite:
   `tests/integration/interfaces/test_serve_reattach.py::TestIdempotencyKey::test_a_retry_with_the_same_key_after_a_failure_returns_the_failed_task`
   and `tests/integration/interfaces/http/test_service_manager.py::test_the_options_given_to_start_come_back_after_a_stop_and_one_given_replaces_its_own`.
-  `tests/guards/test_no_removed_cli_names.py` failed again under the same load: a second sighting, with the
-  machine shared by five other test runs.
 - *A loopback of its own inside the Landlock jail:* an unprivileged network namespace is available on the
   maintainer's machine (`unshare -rn true` exits 0). The decision is ROADMAP §7.1; the anchors are
   `sandbox/jail.py:38` and `sandbox/landlock.py`'s socket filter.
@@ -427,8 +472,9 @@ integrator · **Size:** M
   unset mode reads as `none` (`teams/fleet.py` `get_network_mode`). A reader of `pod show` sees `network: open` on a
   pod whose jail has no network. Trigger: a rename of the value (`inherit`) is a settings-value change Tack reads in
   `pod-reach`; take it with the next operator-v2 change.
-- *Release artifacts lag develop:* the Homebrew formula on `develop` names a `v0.3.0-beta.1` release URL that does not
-  exist until the maintainer tags it, and Tack's `develop` requires 0.3.0-beta.1. Trigger: the release cut.
+- *Release artifacts lag develop:* the Homebrew formula, the quick start and `install.sh` on `develop` name a
+  `v0.3.0-beta.1` release that does not exist until the maintainer tags it (the newest tag is `v0.2.0-beta.4`), and
+  Tack's `develop` requires 0.3.0-beta.1. Trigger: the release cut.
 - *A repository-scope identity prompt reaches a hop only through the pod overlay* (P74-2): `manifest.identity_layer`
   passes no repo view. Trigger: a manifest that names a different scope than the text in `SOUL.md`.
 
@@ -452,10 +498,6 @@ integrator · **Size:** M
   Trigger: a recorded call that used one of these to reach what its plain form would ask about.
 - *`docket setup --fix` is the only health report*, and it also repairs (`setup.py` `_report_json` against
   `setup_check._check_json`). Trigger: an operator who wants to diagnose without changing the home.
-- *`docket pod recipes` counts no `services/`*, so `web-research` and `hacker-news` show no service under "Brings"
-  (`teams/apply/recipes.py` `summarize_recipe`). Trigger: an operator choosing a recipe by what it brings.
-- *The quick start and `install.sh` pin `v0.3.0-beta.1`*, which is not tagged (the newest tag is `v0.2.0-beta.4`): the
-  install lines resolve once the maintainer cuts the release.
 
 **Evals and guardrails (planned 2026-11-06, D-90/D-91).** Left out of the two phases on purpose, each with its trigger:
 
@@ -499,29 +541,6 @@ integrator · **Size:** M
   `budget.used` for a windowed pod; seven tests stub `pod_counted_tokens` as `lambda _p: 5` instead of taking
   `since`. A pipeline with a missing role and an out-of-pod agent reports only the roles.
 
-**Phase 66 (2026-11-05).** Found by the real runs (`internal-docs/baselines/phase-66/real-run.md`). Fixed after the close,
-the same day: a provider's context-overflow refusal is typed and taught to the estimate, for the task request and the
-summary request, and so is a summary cut short because its prompt ate the reply room (agent-loop 48a; `635cdc7e`,
-`4a8b5024`, `69e7b823`, `7a2a1af9`); a request-fit reduction frees a quarter of the request room beyond the overflow,
-counts units as the preflight does, and a range of earlier summaries alone is not "compacted" (47; `e756d141`); a round
-takes in at most half the request room, later calls answered "not run" (115; `3a317465`, `ef34c834`). Decided, not
-defects: the replay bench sends more where P68-7 keeps an unanswered result whole; the summary prompt is estimated twice
-(a local byte count, the bound and the request's own preflight); a record written before `session.json` can be left
-orphaned, which is the order that never loses the replaced messages. Closed 2026-11-06 with real runs (same record,
-"The three open follow-ups, closed"):
-- *A reply cut at the output cap* is answered by one request carrying an ask for a shorter reply (agent-loop 116,
-  `70f9c63f`); seen live twice on Haiku 5.5 at `--max-tokens 1024` (replies of 710 and 868 tokens after the ask). A
-  summary cut at the cap is repeated once with the same ask (116a, `1880448e`, `c9636960`); probed, it takes the
-  shipped prompt from over 4,096 output tokens to 2,399. Haiku 5.5's thinking counts against the cap, so at 1,024 the
-  summary still cannot finish: a configuration limit (the live home is at 8,192).
-- *A slow endpoint* no longer gets the same timeout again: a retried transport timeout doubles the turn's request
-  limit (110, `70f9c63f`); live on the local endpoint at 30 s: 30 s, 60 s, then answered under 120 s.
-- *The half-room intake on the local model* held (the unseen batch was never summarized, every fit fits); the dense
-  80-file task still fails there because Qwen's summaries keep no values and it then writes values it never read
-  (3/80 and 0/80, against 32/80 in one run before the rule). A model limit, not a mechanism defect.
-Also closed as stale: the two window-less `budget_for_role` callers and the pre-turn compaction test went with the
-pre-turn pass (`32856e57`); the `_trace_compaction` locator note ended with Phase 66.
-
 **Phases 67-68 (2026-11-06).** What the closes leave, each with its trigger:
 - *A research hop without a task `maxTokens` lands on the turn default and fails.* Measured in P68-6's first send:
   the researcher landed at 100k (`budget_warning entered`, a report) and the task failed as a budget stop. Tack always
@@ -529,10 +548,13 @@ pre-turn pass (`32856e57`); the `_trace_compaction` locator note ended with Phas
 - *Tack's app project and docket's `app-dev` pod point at a worktree in a session's `/tmp`.* A restart wiped it and
   Tack's runner refused the attempt ("workspace path is unresolved or unsafe"); re-created at the same path on
   2026-11-06. Durable fix in Tack's session (a project path outside `/tmp`), then `app-dev`'s codebase.
-- *Measurements the cards left:* Brave's 20 live queries (P68-8 goal 4, waiting for a key); whether `hosted`
-  `BudgetShares(history=0.025)` goes and the researcher's cache-read growth (P68-11); whether `content` stays in the
-  search projection (P68-12); three run-3 pages and the unclosed `nav`/`aside`/`form` gap (P68-13); the analyst's
-  `fetch` count, 6 in P68-6 against 5 in run 3 (P68-15). Trigger: the next research run, or a Brave key.
+- *Measurements the cards left,* partly taken on the live research run of 2026-11-10 (seven hops on Haiku 5.5, the
+  task with `maxTokens`, no compaction): the researcher read 81% of its input from the cache and each request's prefix
+  was the last one's (P68-11 growth: settled); three searches added about 22,200 tokens, 44% of its last request, and
+  it fetched URLs it took from them; the analyst fetched 4 times (6 in P68-6, 5 in run 3; P68-15: settled). Still
+  open: Brave's 20 live queries (P68-8 goal 4, needs a key), whether `hosted` `BudgetShares(history=0.025)` goes
+  (P68-11), `content` in the search projection (P68-12), the run-3 pages and the `nav`/`aside`/`form` gap (P68-13).
+  Trigger: a Brave key, or search results above half of a researcher's last request in a real run.
 - *The Tack brief is 788 characters and `docket task add` takes 500*, so a CLI repeat of a Tack task sends the card's
   text only. Trigger: someone needing a byte-identical CLI repeat; then `--brief`.
 
@@ -557,8 +579,9 @@ pre-turn pass (`32856e57`); the `_trace_compaction` locator note ended with Phas
 - *`setup search searxng` settings mount.* The command makes the settings directory 0755 and the file 0644 so the
   container user can read them; the key in the file is random per machine. Trigger: an image change that stops
   reading the mount.
-- *Converging on the real writer session takes 10 summarizer rounds* (4 more than the run that failed). A cap on
-  the summary's length would cut it; measure it with the next real run (P68-6) before adding one.
+- *Converging on the real writer session takes 10 summarizer rounds* (4 more than the run that failed). P68-6 and the
+  2026-11-10 research run compacted nothing, so no measurement exists. Trigger: a real run that compacts a writer
+  session; measure the rounds before adding a cap on the summary's length.
 - *`comment_lint` flags `_resolve_roots` and `_loop_config`* (`hops/application/driver_support.py`) as
   `long-def-doc`, and six docstrings in `governance/policy.py`; none new.
 
@@ -731,9 +754,8 @@ that already own the files.
     them moves an HTTP body). Trigger: the next edit of either route.
   - `decide_task_tokens` is untouched: the budget end of a conversation is decided in the executor
     (`conversation_ends_on_budget`). Trigger: a second consumer of "ended after an answered turn".
-  - Flakes under load, each passing alone, seen once: `tests/guards/test_no_removed_cli_names.py` (a 2 s timing
-    bound) and `test_bash_background.py::TestTheTurnLeavesNoOrphan` (the two sqlite tests of
-    `test_record_store_conformance.py` listed here were made cheap on 2026-11-27: five rows, not three hundred). A second failure of the same test is its trigger.
+  - Flake under load, passing alone, seen once: `test_bash_background.py::TestTheTurnLeavesNoOrphan`. A second
+    failure is its trigger. (The guard's 2 s bound fired, P75-11; the two sqlite tests were made cheap 2026-11-27.)
 - *Phase 56 close (the real run and the gates, 2026-10-30).*
   - Real evidence: the live Hacker News test (retired by P69-11; now the `hn-digest-records` capability task) ran the `hacker-news` recipe against
     `hn.algolia.com` and the local model; the fourth run passed (see P56-22 in the archive). The write path of a declared
@@ -746,8 +768,9 @@ that already own the files.
   - P56-10 left: a producer of git evidence for a non-implementer role. The `operate` and `routine` pods are workdir
     pods with no commits, so nothing would read it (trigger: a git-backed pod whose non-implementer step commits what
     a later step needs).
-  - `summarize_recipe` does not count a recipe's `services/`; `gen_recipe_docs._brings` and
-    `pod_config_library._brings` are two near-duplicates. The `captured` column of `stories` holds the day a story
+  - `summarize_recipe` (`teams/apply/recipes.py`) does not count a recipe's `services/`, so `docket pod recipes` shows
+    no service under "Brings" for `web-research` and `hacker-news`; `gen_recipe_docs._brings` and
+    `pod_config_library._brings` are two near-duplicates. Trigger: an operator choosing a recipe by what it brings. The `captured` column of `stories` holds the day a story
     was posted (the model has no clock); the row's `_at` is the capture time.
   - Records port (P56-23, merged): a second backend is one adapter module, one line in
     `bootstrap._open_records` and one `BACKENDS` entry in the conformance suite; a remote one needs the ADR
@@ -853,27 +876,20 @@ that already own the files.
 **Test suite under load (found at the Phase 47 close, 2026-10-24; each passes alone).**
 
 - **Timing flakes seen once each:**
-  `test_retries_and_timeouts.py::TestRetryDoesNotTripStaleClaimSweep`, and the foreground approval
-  deny test (its fake approval timeout was raised from 5 s to 60 s, `1a704359`), and
+  the foreground approval deny test (its fake approval timeout was raised from 5 s to 60 s, `1a704359`), and
   `test_escalation_http.py::test_a_parked_approval_is_served_with_no_token_anywhere` (`KeyError: 'escalations'`
   under the no-sandbox lane's load at the Phase 69-70 close; passes alone). Trigger: a second
   failure of the same test. Then replace its wall-clock wait with an event. At the Phase 72 close a second test of
   the same file failed in the same lane, `test_a_cursor_that_is_not_a_sequence_number_is_refused[abc]` (HTTP 401
   where 400 was expected; passes alone). Both read as the request not carrying the service's token, so they are
   probably one cause; a third failure in that file is the trigger, and the fix starts from how the `parked` fixture
-  hands its service token to the test.
+  hands its service token to the test (P75-12 rewrites that fixture).
 - **The 32-writer audit tests fail on CI's macOS runner** (`test_audit_log.py::TestAtomicAuditTransition`, 2026-10-31 and
   2026-11-10; Linux and the local suite pass): writers serialize on the audit lock, whose timeout is 5 s
   (`governance/audit.py` `_AUDIT_LOCK_TIMEOUT`), and on that runner some waited longer, so their write returned `failed`
   as specified (the audit is best-effort and never raises). The `macos` job is `continue-on-error`. Trigger: the job
   made blocking, or a `failed` audit write seen outside the test; then decide whether a write under contention may
   give up, since a missing entry is what the hash chain cannot show.
-- **Two contract files set the merge run's floor** (measured 2026-10-28, `--durations=0`):
-  `tests/contracts/test_a2a_http.py` 60 s and `test_escalation_http.py` 35 s of the 84 s run. Each
-  test's function-scoped `parked` fixture runs a real `docket run` and starts a service (about 3 s
-  of setup per test), and `--dist loadfile` keeps a file on one worker. Trigger: the merge run
-  passes 120 s, or a card adds a test to either file. Then share one parked world per module for
-  the read-only tests.
 
 **Runtime and dispatch (from real runs).**
 
@@ -912,7 +928,7 @@ that already own the files.
   script lives behind a target, or a repository that ignores a file its gate reads.
 - **Prepare:** only `node_modules` is cached (`.venv` is not relocatable); `node_modules/.cache` is
   read-only in the jail; eviction can break a running task's link (resume prepares again); prepare is
-  not cancellable (bounded by `PREPARE_TIMEOUT_S`); `hops/workspace/prepare.py::linked_entries` accepts
+  not cancellable (bounded by `PREPARE_TIMEOUT_S`); `teams/workspace/prepare.py::linked_entries` accepts
   any cache entry, not only the task's codebase. Trigger: a real run that hits one of them.
 - **Shell keywords are classified as binaries when unjailed** (`for`, `do`, `done`, `if`, `then`,
   `while` ask in `governance/security`). Trigger: an operator without isolation reports it.
@@ -959,12 +975,6 @@ for its trigger.
   shipped prompt has a variant. Trigger: a variant written for a non-anchor model.
 - **Structured `task` intake** exists on `POST /tasks/<pod>` only; the CLI, MCP and Tack's runner do not send it.
   Trigger: Tack adopting it.
-- **Decided, not open:** P52-2's bench oracle is "no step worse than the recorded request, and prefix stability not
-  worse", met on the fixture (sent 0.25 to 0.66 of the baseline per step; stable 8/10, 3/4, 5/7, 6/7). The "+0.3 %
-  to +3 %" was against the pre-P52-2 `condense_history`, which the bench's `phase44` policy now calls live, so it is no
-  longer reproducible; the small-result rule stays. The re-ask, finalization and closing texts
-  (`hops/application/runner.py`, `agent/loop_request.py`) are the harness's protocol, versioned with the code and the
-  agent-loop spec, not role prompts.
 
 **Architecture and packaging.**
 
