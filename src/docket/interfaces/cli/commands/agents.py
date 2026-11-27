@@ -408,7 +408,9 @@ def run_init(req: InitRequest) -> int:
 
     rows = _member_rows(aid, members)
     ui.header("pod", aid)
-    ui.success(f"Pod created · {_text.count(len(members), 'member')} · {_sandbox_words()}")
+    ui.success(
+        f"Pod created {ui.sep()} {_text.count(len(members), 'member')} {ui.sep()} {_sandbox_words()}"
+    )
     ui.console.print()
     ui.console.print("  " + _team_flow(blueprint, {row[1] for row in rows}))
     ui.console.print()
@@ -418,7 +420,7 @@ def run_init(req: InitRequest) -> int:
     # One `fetch-hosts` line per init: the recipe's block prints it when the recipe declares it.
     recipe_dir = apply_source if apply_source is not None and not req.no_apply else None
     _need_notes(aid, _recipes.recipe_needs(recipe_dir) if recipe_dir is not None else ())
-    ui.note("next steps: docket pod show · docket pod add reviewer")
+    ui.note(f"next steps: docket pod show {ui.sep()} docket pod add reviewer")
 
     if _notices.console_only() is not None:
         _offer_desktop_channel()

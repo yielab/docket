@@ -57,7 +57,7 @@ class TestProviderAddSaysTheResult:
 
             assert result.exit_code == 0, result.output
             first = next(ln for ln in _lines(result.stdout) if "Provider custom" in ln)
-            assert first.endswith("http://127.0.0.1:1/v1 · model qwen3-30b-a3b")
+            assert first.endswith("http://127.0.0.1:1/v1 - model qwen3-30b-a3b")
 
     def test_without_moved_roles_the_roles_line_prints_once(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -115,7 +115,7 @@ class TestProviderAddSaysTheResult:
             notes = [ln for ln in _lines(out) if ln.startswith("- ")]
             assert len(notes) == 1
             assert "also served: other, small" in notes[0] and "--no-preset" in notes[0]
-            assert " · " in notes[0]
+            assert " - " in notes[0]
 
     def test_served_models_without_moved_roles_are_one_note_after_the_roles(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

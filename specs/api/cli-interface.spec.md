@@ -1,6 +1,6 @@
 # CLI Interface Contract Specification
 
-**Version**: 5.25.0
+**Version**: 5.25.1
 **Status**: Complete. Every command, verb and flag below is in the live command tree (`docket
 --help`, generated `docs/commands.md`).
 **Last Updated**: 2026-11-27
@@ -1276,6 +1276,9 @@ colour, symbol or number format of its own.
 - **Plain mode**: output carries no colour, no boxes and only the ASCII symbols `ok`, `x`, `!`,
   `->`, `-` when `NO_COLOR` is set (it wins), or `TERM` is `dumb`, or stdout is not a terminal and
   `FORCE_COLOR` is unset or `0`.
+  The detail separator `·` is one of those symbols: `ui.sep()` returns it for the current mode (`-`
+  in plain mode), and a command module under `interfaces/cli/` never writes `·` as a literal, so
+  plain output of every command carries no non-ASCII separator.
 - **Values** (`render/text.py`): `count(n, noun, plural=None)` is `1 task`, `2 tasks`, `0 tasks`;
   `tokens(n)` is `316`, `9.2k`, `1.2M` (lowercase `k`, one decimal, no trailing `.0`);
   `duration(seconds)` is `0.4s`, `9s`, `1m 32s`, `2h 05m`; `clock(iso, now=None)` is local time,

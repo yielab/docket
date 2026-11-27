@@ -208,7 +208,7 @@ def report_repoints(moved: list[_mp.RoleRepoint], *, provider: str = "", also: s
     )
     if provider:
         keep = f"keep roles as they were: docket setup provider add {provider} --no-preset"
-        ui.note(escape(" · ".join(part for part in (also, keep) if part)))
+        ui.note(escape(f" {ui.sep()} ".join(part for part in (also, keep) if part)))
     return True
 
 
@@ -313,7 +313,7 @@ def _register(
         spec = spec.model_copy(
             update={"models": [spec.models[0].model_copy(update={"id": chosen_id})]}
         )
-    model = f" · model {_base_name(spec.models[0].id)}" if len(spec.models) == 1 else ""
+    model = f" {ui.sep()} model {_base_name(spec.models[0].id)}" if len(spec.models) == 1 else ""
     if defaulted and probe.status == 200 and not probe.model_ids:
         model += " (no model advertised)"
     if not pending.store():
@@ -321,7 +321,8 @@ def _register(
     reg = _provider_lifecycle.register_provider(spec, probe=probe)
     v = reg.verification
     ui.success(
-        f"Provider {spec.name} · {spec.base_url}{model}" + ("" if reg.changed else " (unchanged)")
+        f"Provider {spec.name} {ui.sep()} {spec.base_url}{model}"
+        + ("" if reg.changed else " (unchanged)")
     )
     _setup.step_security()
     _setup.step_policies()

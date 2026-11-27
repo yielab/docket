@@ -120,7 +120,7 @@ class TestRenderEvent:
             "durationMs": 92000,
         }
         record = _record("hop_finished", payload, session_id=_TASK_SESSION)
-        assert _progress.render_event(record) == "  ✓ implementer 1m 32s · 3.2k tokens"
+        assert _progress.render_event(record) == "  ✓ implementer 1m 32s - 3.2k tokens"
 
     def test_a_failed_hop_is_marked_and_names_its_verdict(self) -> None:
         payload = {
@@ -131,7 +131,7 @@ class TestRenderEvent:
             "durationMs": 9000,
         }
         assert _progress.render_event(_record("hop_finished", payload)) == (
-            "  ✗ reviewer 9s · 416 tokens · REQUEST-CHANGES"
+            "  ✗ reviewer 9s - 416 tokens - REQUEST-CHANGES"
         )
 
     def test_a_finished_hop_with_no_time_or_usage_is_just_marked(self) -> None:
@@ -200,7 +200,7 @@ class TestRenderEvent:
         line = _progress.render_event(record, now=now)
         assert line == (
             "⏸ implementer wants to run: bash('rm -rf x')\n"
-            "  answer: docket task answer esc-2 --option approve_once · denies in 1m 40s"
+            "  answer: docket task answer esc-2 --option approve_once - denies in 1m 40s"
         )
 
     def test_an_approval_splits_the_gate_reason_from_the_call_onto_three_short_lines(self) -> None:
@@ -222,7 +222,7 @@ class TestRenderEvent:
             '⏸ implementer wants to run: bash command="rm -f README.md"\n'
             "  why: 'rm' is not on the curated allowlist\n"
             "  answer: docket task answer esc-07a008b2e248 --option approve_once"
-            " · denies in 14m 59s"
+            " - denies in 14m 59s"
         )
 
     def test_a_question_is_not_rendered_here_and_the_retired_events_are_not_at_all(self) -> None:
@@ -598,8 +598,8 @@ class TestParkedQuestion:
 
             (asked,) = [line for line in lines if line.startswith("⏸")]
             assert asked == (
-                "⏸ implementer asks: consultation: Which store should the cache use? · "
-                f"options redis, sqlite (recommended sqlite) · docket task answer {_TASK_ID} "
+                "⏸ implementer asks: consultation: Which store should the cache use? - "
+                f"options redis, sqlite (recommended sqlite) - docket task answer {_TASK_ID} "
                 "--option sqlite"
             )
 
@@ -626,7 +626,7 @@ class TestParkedQuestion:
 
             (asked,) = [line for line in lines if line.startswith("⏸")]
             assert asked == (
-                f"⏸ ask asks: input requested: Name the branch. · docket task answer {_TASK_ID}"
+                f"⏸ ask asks: input requested: Name the branch. - docket task answer {_TASK_ID}"
             )
 
     def test_a_question_parked_before_the_run_is_not_announced_again(
@@ -688,7 +688,7 @@ class TestConsultPrompt:
             lines = _progress.consult_lines(escalation_view(stored))
 
             assert lines == [
-                "⏸ implementer asks: Which store should the cache use? · options redis, sqlite",
+                "⏸ implementer asks: Which store should the cache use? - options redis, sqlite",
                 "  [1] redis (Redis)  [2] sqlite (SQLite)  [d]ecline  [Enter] keep waiting",
             ]
 

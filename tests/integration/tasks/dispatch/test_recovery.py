@@ -513,6 +513,6 @@ class TestRunCliPrologue:
             result = CliRunner().invoke(app, ["run", "--pod", "rsch"])
 
             assert (
-                "1 pending task · lead -> researcher -> writer -> reviewer -> actor"
+                "1 pending task - lead -> researcher -> writer -> reviewer -> actor"
                 in result.output
             )

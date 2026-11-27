@@ -188,7 +188,7 @@ def _failure_reason(res: Any, project: str, short: str) -> str:
     reason = _task_render.failure_reason(str(res.reason), views, brief=True)
     if not any(_task_render.unanswered(view) for view in views):
         return reason
-    return f"{reason} · docket task show {short}"
+    return f"{reason} {ui.sep()} docket task show {short}"
 
 
 def _task_window(hops: list[Any]) -> float | None:
@@ -206,12 +206,12 @@ def _render_result(res: Any, project: str) -> None:
         window = _task_window(res.hops)
         if window is not None:
             parts.append(text.duration(window))
-        ui.success(escape(" · ".join(parts)))
+        ui.success(escape(f" {ui.sep()} ".join(parts)))
     elif res.status in _NEEDS_OPERATOR:
-        ui.warn(escape(f"{short} {res.status.replace('_', ' ')} · {res.reason}"))
+        ui.warn(escape(f"{short} {res.status.replace('_', ' ')} {ui.sep()} {res.reason}"))
     else:
         reason = _failure_reason(res, project, short) if res.status == "failed" else res.reason
-        ui.fail(escape(f"{short} {res.status} · {reason}"))
+        ui.fail(escape(f"{short} {res.status} {ui.sep()} {reason}"))
     for hop in res.hops:
         if hop.verification_skipped:
             ui.note(escape(f"no verify command for {hop.member_id}: the gate was skipped"))
@@ -228,9 +228,9 @@ def _summary(results: list[Any], tokens_in: int, tokens_out: int) -> bool:
     parts = [f"{n} {word}" for n, word in counts if n] or ["0 done"]
     spent = f"{text.tokens(tokens_in + tokens_out)} tokens"
     if tokens_in + tokens_out:
-        spent += f" ({text.tokens(tokens_in)} in · {text.tokens(tokens_out)} out)"
+        spent += f" ({text.tokens(tokens_in)} in {ui.sep()} {text.tokens(tokens_out)} out)"
     parts.append(spent)
-    (ui.fail if failed else ui.success)(" · ".join(parts))
+    (ui.fail if failed else ui.success)(f" {ui.sep()} ".join(parts))
     return bool(failed or waiting or blocked)
 
 
@@ -276,7 +276,7 @@ def _pod_dispatch(
         count += f", {len(resumable)} resumable"
         if running:
             count += f", {len(running)} running (reclaimed only if the claim is stale)"
-    ui.dim(f"▶ {count} · {_plan_flow(plan)}")
+    ui.dim(f"▶ {count} {ui.sep()} {_plan_flow(plan)}")
     if cap is not None:
         ui.note(
             f"pod budget: {text.tokens(cap)} tokens, "

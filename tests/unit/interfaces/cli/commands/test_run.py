@@ -352,7 +352,7 @@ class TestRun:
             result = runner.invoke(_app, ["run", "--pod", "demo"])
 
             assert result.exit_code == 0, result.output
-            banner = "▶ 1 pending task · lead -> implementer -> (reviewer)"
+            banner = "▶ 1 pending task - lead -> implementer -> (reviewer)"
             assert result.output.splitlines()[0] == banner and "Running" not in result.output
             assert "1 done" in result.output and "0 failed" not in result.output
             assert "Nothing notifies you" not in result.output
@@ -375,10 +375,10 @@ class TestRun:
             result = runner.invoke(_app, ["run", "--pod", "demo"])
 
             lines = result.output.splitlines()
-            assert f"ok {_SHORT_ID} done · 2 hops · 31s" in lines
-            assert "ok 1 done · 9.5k tokens (9.2k in · 316 out)" in lines
+            assert f"ok {_SHORT_ID} done - 2 hops - 31s" in lines
+            assert "ok 1 done - 9.5k tokens (9.2k in - 316 out)" in lines
             assert "finished" not in result.output and "hop(s)" not in result.output
-            assert lines.index(f"ok {_SHORT_ID} done · 2 hops · 31s") < lines.index(
+            assert lines.index(f"ok {_SHORT_ID} done - 2 hops - 31s") < lines.index(
                 "-> Next: docket status"
             )
 
@@ -395,7 +395,7 @@ class TestRun:
             result = runner.invoke(_app, ["run", "--pod", "demo"])
 
             lines = result.output.splitlines()
-            at = lines.index(f"ok {_SHORT_ID} done · 1 hop")
+            at = lines.index(f"ok {_SHORT_ID} done - 1 hop")
             assert lines[at + 1] == "- no verify command for demo-implementer: the gate was skipped"
             assert "verification skipped" not in result.output
 
@@ -413,7 +413,7 @@ class TestRun:
             result = runner.invoke(_app, ["run", "--pod", "demo"])
 
             lines = result.output.splitlines()
-            total = lines.index("x 1 failed · 4.2k tokens (4.1k in · 145 out)")
+            total = lines.index("x 1 failed - 4.2k tokens (4.1k in - 145 out)")
             assert lines[total + 2].startswith("! Nothing notifies you beyond this console")
             assert lines.index("-> Next: docket inbox") > total + 2
             assert "0 done" not in result.output
@@ -435,7 +435,7 @@ class TestRun:
 
             result = runner.invoke(_app, ["run", "--pod", "demo"])
 
-            line = "x 2 done · 1 failed · 1 waiting · 1 blocked · 0 tokens"
+            line = "x 2 done - 1 failed - 1 waiting - 1 blocked - 0 tokens"
             assert line in result.output.splitlines()
 
     def test_the_summary_line_prints_tokens_and_no_dollar(
@@ -596,8 +596,8 @@ class TestRun:
             result = runner.invoke(_app, ["run", "--pod", "demo"])
 
             assert (
-                f"x {_SHORT_ID} failed · 2 approvals went unanswered, then the turn ran out "
-                f"of time (300s, turnTimeoutS) · docket task show {_SHORT_ID}"
+                f"x {_SHORT_ID} failed - 2 approvals went unanswered, then the turn ran out "
+                f"of time (300s, turnTimeoutS) - docket task show {_SHORT_ID}"
             ) in result.output.splitlines()
             assert "wall_clock_timeout_s" not in result.output
 
@@ -617,7 +617,7 @@ class TestRun:
 
             result = runner.invoke(_app, ["run", "--pod", "demo"])
 
-            assert f"x {_SHORT_ID} failed · verify failed" in result.output.splitlines()
+            assert f"x {_SHORT_ID} failed - verify failed" in result.output.splitlines()
             assert "unanswered" not in result.output
 
 

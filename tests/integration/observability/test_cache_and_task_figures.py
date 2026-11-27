@@ -102,8 +102,8 @@ def test_log_summary_prints_tokens_per_accepted_task_and_cache_hit(tmp_path: Pat
         result = runner.invoke(app, ["log", "--summary"])
 
     assert result.exit_code == 0, result.output
-    assert "tokens per finished task  475 · over 2 done tasks" in result.output
-    assert "cache hits                6.7% · 20 of 300 input tokens" in result.output
+    assert "tokens per finished task  475 - over 2 done tasks" in result.output
+    assert "cache hits                6.7% - 20 of 300 input tokens" in result.output
 
 
 def test_log_summary_with_no_done_task_says_so(tmp_path: Path) -> None:

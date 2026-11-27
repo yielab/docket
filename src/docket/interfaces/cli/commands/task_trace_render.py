@@ -26,7 +26,7 @@ _CALL_ARG = re.compile(r'(\w+)=("(?:[^"\\]|\\.)*"|\S+)')
 
 
 def _sep() -> str:
-    return " - " if ui.is_plain() else " · "
+    return f" {ui.sep()} "
 
 
 def _cut(value: str) -> str:

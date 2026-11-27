@@ -8,6 +8,7 @@ module through ``ui`` lowers its entry in the same commit, via ``--write``.
 
 from __future__ import annotations
 
+import ast
 import re
 import sys
 from pathlib import Path
@@ -31,6 +32,35 @@ def count_literals() -> dict[str, int]:
     return counts
 
 
+def separator_literals() -> list[str]:
+    """``path:line`` of every printed string literal that carries ``·`` under ``interfaces/cli``.
+
+    ``ui.py`` owns the symbol table; docstrings are prose, not output."""
+    found: list[str] = []
+    for path in sorted((SRC / "interfaces" / "cli").rglob("*.py")):
+        rel = path.relative_to(SRC).as_posix()
+        if rel == "interfaces/cli/render/ui.py":
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        docstrings = {
+            id(node.body[0].value)
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef)
+            and node.body
+            and isinstance(node.body[0], ast.Expr)
+            and isinstance(node.body[0].value, ast.Constant)
+        }
+        found += [
+            f"{rel}:{node.lineno}"
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and "\u00b7" in node.value
+            and id(node) not in docstrings
+        ]
+    return sorted(found)
+
+
 def read_baseline() -> dict[str, int]:
     out: dict[str, int] = {}
     for line in BASELINE.read_text(encoding="utf-8").splitlines():
@@ -48,6 +78,13 @@ def test_no_module_gains_a_markup_literal() -> None:
         if n > base.get(mod, 0)
     ]
     assert not bad, "console voice ratchet regressed (use ui.* instead):\n" + "\n".join(bad)
+
+
+def test_no_command_writes_the_separator_literally() -> None:
+    bad = separator_literals()
+    assert not bad, "write the detail separator as ui.sep() (plain mode prints '-'):\n" + "\n".join(
+        bad
+    )
 
 
 if __name__ == "__main__" and "--write" in sys.argv:

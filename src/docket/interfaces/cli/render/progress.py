@@ -118,7 +118,7 @@ def _hop_end_line(payload: dict[str, Any]) -> str:
     verdict = payload.get("verdict")
     if not ok and verdict:
         parts.append(str(verdict))
-    return " · ".join(parts)
+    return f" {ui.sep()} ".join(parts)
 
 
 def _approval_lines(role: str, kind: str, payload: dict[str, Any], now: float | None) -> str:
@@ -128,7 +128,7 @@ def _approval_lines(role: str, kind: str, payload: dict[str, Any], now: float | 
     escalation = str(payload.get("escalation", "?"))
     left = _remaining_label(payload, now=now)
     answer = f"  answer: docket task answer {escalation} --option approve_once" + (
-        f" · denies in {left}" if left else ""
+        f" {ui.sep()} denies in {left}" if left else ""
     )
     if kind != "approval":
         return f"⏸ {role} needs approval: {prompt}\n{answer}"
@@ -169,7 +169,7 @@ def question_line(view: EscalationView) -> str:
     if rendered.options:
         parts.append(f"options {ids_line(rendered.options)}")
     parts.append(answer_command(view.task or view.id, rendered.options))
-    return " · ".join(parts)
+    return f" {ui.sep()} ".join(parts)
 
 
 def parse_answer(line: str) -> str:
@@ -245,7 +245,7 @@ def consult_lines(view: EscalationView) -> list[str]:
     )
     ask = f"⏸ {view.role or '?'} asks: {_text.ellipsize(_text.one_line(view.prompt), _PROMPT_MAX)}"
     ids = ", ".join(o.id for o in options)
-    return [f"{ask} · options {ids}", f"  {numbered}  [d]ecline  [Enter] keep waiting"]
+    return [f"{ask} {ui.sep()} options {ids}", f"  {numbered}  [d]ecline  [Enter] keep waiting"]
 
 
 def stdin_reader_loop(stdin: TextIO, answers: _queue.Queue[str]) -> None:

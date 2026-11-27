@@ -144,7 +144,7 @@ class TestTheBudgetField:
 
             out = runner.invoke(_app, ["status", "--pod", "demo"]).output
 
-            assert _field(out, "budget") == "[##########..........] 50% · 500 of 1k"
+            assert _field(out, "budget") == "[##########..........] 50% - 500 of 1k"
             labels = [ln.split()[0] for ln in out.splitlines() if ln.startswith("  ")]
             assert labels.index("tokens") + 1 == labels.index("budget")
 
@@ -190,7 +190,7 @@ class TestNoDollars:
             )
             out = runner.invoke(_app, ["status", "--pod", "demo"]).output
             row = _field(out, "tokens")
-            assert row == "100k in · 50k out"
+            assert row == "100k in - 50k out"
             assert "$" not in row and "est." not in row
 
 
@@ -203,7 +203,7 @@ class TestCurrentPod:
 
             out = runner.invoke(_app, ["status", "--pod", "demo"]).output
 
-            assert _field(out, "finished").startswith("1 done · 2 failed")
+            assert _field(out, "finished").startswith("1 done - 2 failed")
             body = _json("--pod", "demo")
             assert body["outcomes"]["failure"] == 2
 
@@ -317,11 +317,11 @@ class TestTheFieldBlock:
                 "service",
             ]
             assert _field(out, "tasks") == "1 failed"
-            assert _field(out, "tokens") == "9.2k in · 316 out"
-            assert _field(out, "finished").startswith("1 done · 1 failed · mean ")
+            assert _field(out, "tokens") == "9.2k in - 316 out"
+            assert _field(out, "finished").startswith("1 done - 1 failed - mean ")
             last = _field(out, "last run").split()
             assert last[0] == run["id"][:17] and last[1] == "failed"
-            assert _field(out, "service") == "off · docket start"
+            assert _field(out, "service") == "off - docket start"
             assert "pending" not in out and "K " not in out and run["id"] not in out
 
     def test_no_queued_task_reads_none_queued(self, tmp_path: Path) -> None:
@@ -332,7 +332,7 @@ class TestTheFieldBlock:
         with _seed(tmp_path):
             _tasks("demo", "pending", "running", "waiting_input")
 
-            assert _field(self._out(), "tasks") == "1 pending · 1 running · 1 waiting input"
+            assert _field(self._out(), "tasks") == "1 pending - 1 running - 1 waiting input"
 
     def test_a_running_service_names_its_port(self, tmp_path: Path) -> None:
         import fcntl

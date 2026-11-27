@@ -84,7 +84,7 @@ def show_log(limit: int | None = None, json_out: bool = False) -> int:
         width=ui.console.width,
     )
     ui.console.print()
-    ui.note(f"every line, raw: docket log --json · file {text.path(logf)}")
+    ui.note(f"every line, raw: docket log --json {ui.sep()} file {text.path(logf)}")
     return 0
 
 
@@ -101,13 +101,13 @@ def show_summary() -> int:
                 "tokens per finished task",
                 "none yet: no done task has usage"
                 if mean is None
-                else f"{text.tokens(round(mean))} · over {text.count(len(counted), 'done task')}",
+                else f"{text.tokens(round(mean))} {ui.sep()} over {text.count(len(counted), 'done task')}",
             ),
             (
                 "cache hits",
                 "none yet: no model call recorded"
                 if total.ratio is None
-                else f"{total.ratio:.1%} · {text.tokens(total.cached_tokens)} of "
+                else f"{total.ratio:.1%} {ui.sep()} {text.tokens(total.cached_tokens)} of "
                 f"{text.tokens(total.input_tokens)} input tokens",
             ),
         ]

@@ -278,7 +278,7 @@ def _profiles_text(members: list[dict[str, str]]) -> str:
     names = {member["modelProfile"] for member in members}
     if len(names) == 1:
         return names.pop()
-    return " · ".join(f"{m['role']} {m['modelProfile']}" for m in members)
+    return f" {ui.sep()} ".join(f"{m['role']} {m['modelProfile']}" for m in members)
 
 
 def _task_words(tasks: dict[str, Any]) -> str:
@@ -301,7 +301,7 @@ def _task_words(tasks: dict[str, Any]) -> str:
             if tasks[key]
         ),
     ]
-    return " · ".join(p for p in parts if p) or "none queued"
+    return f" {ui.sep()} ".join(p for p in parts if p) or "none queued"
 
 
 def _count_words(count: int, label: str, role: str) -> str:
@@ -319,7 +319,7 @@ def _budget_words(project: str) -> str:
     spent = int(budget["used"])
     window = {"day": " today", "week": " this week"}.get(str(budget["window"]), "")
     bar = ui.bar(spent / cap)
-    return f"{bar} {int(spent / cap * 100)}% · {text.tokens(spent)} of {text.tokens(cap)}{window}"
+    return f"{bar} {int(spent / cap * 100)}% {ui.sep()} {text.tokens(spent)} of {text.tokens(cap)}{window}"
 
 
 def _finished_words(outcomes: dict[str, Any]) -> str:
@@ -335,7 +335,7 @@ def _finished_words(outcomes: dict[str, Any]) -> str:
         mean = text.duration(outcomes["meanMs"] / 1000)
         p95 = text.duration(outcomes["p95Ms"] / 1000)
         parts.append(f"mean {mean}, p95 {p95}")
-    return " · ".join(parts)
+    return f" {ui.sep()} ".join(parts)
 
 
 def _last_run_words(run: dict[str, Any] | None) -> str:
@@ -345,13 +345,13 @@ def _last_run_words(run: dict[str, Any] | None) -> str:
     words = ui.styled(outcome, run["state"]) if outcome else escape(run["state"])
     line = f"{ui.styled('accent', text.short(run['id']))} {words}"
     if run.get("finishedAt"):
-        line += f" · {text.clock(str(run['finishedAt']))}"
+        line += f" {ui.sep()} {text.clock(str(run['finishedAt']))}"
     return line
 
 
 def _service_words(running: bool) -> str:
     if not running:
-        return f"off · {ui.styled('accent', 'docket start')}"
+        return f"off {ui.sep()} {ui.styled('accent', 'docket start')}"
     port = _service.running_port()
     return f"running on :{port}" if port else "running"
 
@@ -366,7 +366,7 @@ def _render_current(summary: dict[str, Any]) -> None:
     members = summary["members"]
     roles = ", ".join(member["role"] for member in members)
     tokens = (
-        f"{text.tokens(usage['input'])} in · {text.tokens(usage['output'])} out"
+        f"{text.tokens(usage['input'])} in {ui.sep()} {text.tokens(usage['output'])} out"
         if usage["input"] or usage["output"]
         else "none yet"
     )
@@ -379,7 +379,7 @@ def _render_current(summary: dict[str, Any]) -> None:
             [
                 (
                     "paused",
-                    f"{summary['pausedReason'] or 'yes'} · "
+                    f"{summary['pausedReason'] or 'yes'} {ui.sep()} "
                     f"{ui.styled('accent', 'docket run --resume')} clears it",
                 )
             ]
@@ -397,7 +397,12 @@ def _render_current(summary: dict[str, Any]) -> None:
             else []
         ),
         *(
-            [("sends", " · ".join(escape(_quota.row_text(row)) for row in summary["quotas"]))]
+            [
+                (
+                    "sends",
+                    f" {ui.sep()} ".join(escape(_quota.row_text(row)) for row in summary["quotas"]),
+                )
+            ]
             if summary.get("quotas")
             else []
         ),

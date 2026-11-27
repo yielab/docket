@@ -312,7 +312,7 @@ class TestCliDispatchPath:
                 _run._pod_dispatch("demo")
             assert excinfo.value.exit_code == 1
             assert _runs.list_runs("demo")[0]["state"] == "failed"
-            assert f"task-x failed · {reason}" in capsys.readouterr().err
+            assert f"task-x failed - {reason}" in capsys.readouterr().err
 
     @pytest.mark.parametrize("status", ["done", "blocked", "waiting_approval"])
     def test_non_failed_outcomes_exit_zero_and_print_the_task_id(
