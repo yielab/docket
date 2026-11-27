@@ -284,6 +284,29 @@ The command runs in the task's git worktree when there is one, otherwise in the 
 root. If it fails only because of the directory it ran in, make the command independent of the
 working directory.
 
+### A test that opens a local port fails the gate under the jail
+
+**You see:** a verify command, a `run:` step or a `bash` call fails with `PermissionError: [Errno 1]
+Operation not permitted` (or `EPERM`) on a bind or connect to `127.0.0.1`, and the same test passes
+when you run it yourself.
+
+**Cause:** with isolation on, a jailed command runs with the pod's network, and the default is
+`none`. On Linux (the Landlock backend) `none` denies creating any TCP or UDP socket, so there is
+no loopback either: the test never reaches a port, its own included. A Unix socket is not
+affected. On macOS the Seatbelt profile denies all network access the same way (read from the
+profile, not tested here).
+
+**Fix:** pick the narrowest way out that fits:
+
+- Have the test use a Unix socket under the working tree instead of a TCP port. It needs no grant.
+- Use the Docker backend, `docket setup sandbox backend docker`: a container run with network
+  `none` still has its own loopback, so a server and its client in one command reach each other
+  (and nothing outside). The container runs the configured image (`DOCKET_SANDBOX_IMAGE`), so it must contain the
+  command's toolchain.
+- Let the pod reach the network, `docket pod set network open --widen`. This opens every host
+  for that pod's `bash`, `run:` steps, checks and MCP servers, not only loopback, and it asks
+  first (`--yes` skips the question). Undo it with `docket pod set network none`.
+
 ### A task fails with "reviewer rejected" or an unreadable verdict
 
 **You see:**
