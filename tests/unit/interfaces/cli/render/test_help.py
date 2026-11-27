@@ -112,4 +112,4 @@ def test_the_first_line_of_help_is_the_tagline_the_spec_names() -> None:
     out = _runner.invoke(app, ["--help"], env={"COLUMNS": "80"}).output
     lines = [line.strip() for line in out.splitlines() if line.strip()]
 
-    assert lines[1] == "docket staffs, governs and records teams of AI agents"
+    assert lines[1] == "docket runs AI agents unattended, under your rules, on the record"

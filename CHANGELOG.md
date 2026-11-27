@@ -60,6 +60,13 @@ longer written. Routines are unchanged. `docket pod validate` now refuses any `s
 
 ### Changed
 
+- **docket says what it is for: running AI agents unattended, under your rules, on the record.** The README,
+  the documentation index, the package description, the CLI tagline (`delegate · cap · verify · record`) and
+  the A2A card carry the line the maintainer accepted on 2026-11-27. The README gains "Built for runs nobody
+  watches" (five failures, what docket does about each and its limit) and "Where work comes from" (a
+  conversation over MCP or Telegram, a board over API 6, the terminal); the teams section says that one
+  Implementer behind a real check is the measured baseline. Known limits now say that nothing merges by
+  itself, that a check is as good as what it tests, and that the jail's `none` network has no loopback.
 - **One `docket pod update <dir>` re-renders the members.** An edited role or identity prompt reaches `SOUL.md`,
   `AGENTS.md` and `TOOLS.md` in the same apply; a second, bare `pod update` is no longer needed. A role file's
   `instructions` replace the member's whole `SOUL.md`.

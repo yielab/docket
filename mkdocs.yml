@@ -1,5 +1,5 @@
 site_name: docket
-site_description: docket staffs, governs and records teams of AI agents.
+site_description: docket runs AI agents unattended, under your rules, on the record.
 site_url: https://yielab.github.io/docket/
 repo_url: https://github.com/yielab/docket
 docs_dir: docs

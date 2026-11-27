@@ -1,6 +1,6 @@
 # Quick start: from install to a governed run in ten minutes
 
-docket staffs, governs and records teams of AI agents. You define a team in files: a `.docket/`
+docket runs AI agents unattended, under your rules, on the record. You define a team in files: a `.docket/`
 directory next to your code names the roles, the order they work in, the gates between them and
 the rules they cannot cross. This page builds a coding team and takes you from nothing to one
 governed run, then shows how to make the team yours. The terminal output shown is what docket printed, captured through a pipe, so it

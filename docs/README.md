@@ -1,6 +1,6 @@
 # docket documentation
 
-**docket staffs, governs and records teams of AI agents.** A repository's `.docket/` directory
+**docket runs AI agents unattended, under your rules, on the record.** A repository's `.docket/` directory
 names the roles, the order they work in, the gate after each step and the rules no agent may cross.
 `docket init` turns it into a team (a *pod*), each member in its own workspace; `docket run` takes a
 queued task through the pipeline, one real model turn per step; and every decision a gate makes
@@ -9,7 +9,9 @@ lands in a hash-chained audit log.
 Because each of those is a file, the combinations are yours: a plan-build-review team, parallel
 reviewers, a builder and a reviewer on different providers, a pipeline that routes on an outcome,
 loops back a bounded number of times or stops to ask you. A pod does not have to work on code:
-three of the four team shapes work in a plain folder.
+three of the four team shapes work in a plain folder. One Implementer behind a real check is the
+measured baseline; the other roles are what you add when the work needs them
+([the measurement](AGENT-TEAMS.md#what-the-roles-were-measured-to-do)).
 
 docket works beside your coding assistant: the assistant helps you in your session, docket runs a
 team on queued tasks. It is a Python CLI that owns the agent turn loop itself and talks to any
@@ -37,6 +39,8 @@ adds one when you want the queues worked unattended.
 3. **[Configuration](CONFIGURATION.md)**: every file docket creates, what reads it on the live
    path, and the customization recipes: models, instructions, roles, pipelines, policies, tools,
    unattended runs, and keeping the team in the repo.
+4. **[Leaving work running](UNATTENDED-RUNS.md)** and **[Delegating](DELEGATING.md)**: a first
+   night with nobody watching, and handing work over from the conversation you are in.
 
 ## Guides
 
@@ -163,6 +167,11 @@ Read these before trusting docket with anything consequential.
 - **The service needs a service manager.** `docket start` hands the service to systemd (a user
   unit) or launchd and returns. Where neither is available it says so and runs in the foreground,
   so it stops with your terminal. Routines and unattended queues run only while the service does.
+- **Nothing merges by itself.** Every task ends on a branch with its diff, evidence and trace, and a
+  person merges it; an autonomy level changes who is asked during the run, not that.
+- **A check is as good as what it tests.** A task ends when its check passes, so a wrong change the
+  check does not catch ends `done`. On the eval tasks no Reviewer caught a defect the check had let
+  through ([Agent teams](AGENT-TEAMS.md#what-the-roles-were-measured-to-do)).
 
 **Models**
 
@@ -184,6 +193,9 @@ Read these before trusting docket with anything consequential.
   `docket setup sandbox network open` grants it, and verify commands and pipeline `run:` steps run
   in the same jail. On a machine with no backend, or after `docket setup sandbox off`, `bash` runs
   on the host and reaches the network. `fetch` is deny-by-default either way.
+- **The jail's `none` network has no loopback.** A check that opens a local TCP port fails under
+  Landlock or Seatbelt; a Unix socket, the Docker backend or a wider pod network are the ways out
+  ([Troubleshooting](troubleshooting.md#a-test-that-opens-a-local-port-fails-the-gate-under-the-jail)).
 - **The audit log is tamper-evident, not tamper-proof.** One predecessor link survives rotation,
   so deleting the log is visible, not impossible.
 - **MCP tools are writes unless the operator says otherwise.** Nothing can prove a remote tool is

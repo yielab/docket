@@ -268,7 +268,7 @@ def get_agent_card(h: HttpExchange, _arg: str) -> None:
     h._send_json(
         {
             "name": "docket",
-            "description": "Teams of AI agents, governed and recorded. Each skill is a pod.",
+            "description": "AI agents that run unattended, under your rules, on the record. Each skill is a pod.",
             "url": f"http://{host}/a2a",
             "version": __version__,
             "protocolVersion": "0.3.0",

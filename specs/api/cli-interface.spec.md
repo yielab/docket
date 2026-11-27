@@ -1,9 +1,9 @@
 # CLI Interface Contract Specification
 
-**Version**: 5.22.1
+**Version**: 5.23.0
 **Status**: Complete. Every command, verb and flag below is in the live command tree (`docket
 --help`, generated `docs/commands.md`).
-**Last Updated**: 2026-11-15
+**Last Updated**: 2026-11-27
 
 ## Purpose
 
@@ -1069,9 +1069,9 @@ One console module (`ui`) owns the symbols, colours and layout.
   (without `do`, `✗ Error: <what>`); `hint(command)` renders `→ Next: <command>` on stderr.
 - **Plain mode**: when stdout is not a TTY or `NO_COLOR` is set, output carries no colour, no
   boxes and only the ASCII symbols `ok`, `x`, `!`, `->`, `-`.
-- **Tagline**: `ui.TAGLINE` is "docket staffs, governs and records teams of AI agents", the same sentence as the
-  project description in `pyproject.toml` and the package docstring; the A2A agent card describes the
-  same teams ("Teams of AI agents, governed and recorded. Each skill is a pod.").
+- **Tagline**: `ui.TAGLINE` is "docket runs AI agents unattended, under your rules, on the record", the same
+  sentence as the project description in `pyproject.toml` and the package docstring; the A2A agent card
+  says the same ("AI agents that run unattended, under your rules, on the record. Each skill is a pod.").
 - **Copy rule**: a command that changes state ends with exactly one `→ Next:` line (on stderr,
   silent under `DOCKET_NO_HINTS=1`); a read command ends with none; an error is one line that says
   what happened and what to do.

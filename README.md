@@ -1,4 +1,4 @@
-# docket — staff, govern and record teams of AI agents.
+# docket — run AI agents unattended, under your rules, on the record.
 
 ```text
 ██████╗  ██████╗  ██████╗██╗  ██╗███████╗████████╗
@@ -7,7 +7,7 @@
 ██║  ██║██║   ██║██║     ██╔═██╗ ██╔══╝     ██║
 ██████╔╝╚██████╔╝╚██████╗██║  ██╗███████╗   ██║
 ╚═════╝  ╚═════╝  ╚═════╝╚═╝  ╚═╝╚══════╝   ╚═╝
- staff  ·  govern  ·  record  ·  teams of AI agents
+ delegate  ·  cap  ·  verify  ·  record
 ```
 
 [![CI](https://github.com/yielab/docket/actions/workflows/ci.yml/badge.svg)](https://github.com/yielab/docket/actions/workflows/ci.yml)
@@ -15,14 +15,16 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-green.svg)](https://www.python.org/)
 [![Specs: validated](https://img.shields.io/badge/specs-validated-success.svg)](specs/)
 
-**docket runs teams of AI agents: roles with job descriptions, a pipeline that decides who does
-what and who signs off, and a checkpoint that applies your rules to every action. The team is files
-in your repository, and the work is assigned, not chatted.**
+**Give docket a task and the command that proves it done. It works on its own git branch, stops at
+its token budget with its work kept, parks any question until you answer from wherever you are, and
+ends at a branch you merge. Every action passes your rules, and every decision lands in a log you can
+verify.**
 
-You describe a task in plain words. A Lead agent plans it, an Implementer makes the change on its
-own git branch, and a reviewer can check it before you merge anything. `git status` runs,
-`git push origin production` waits for your approval, anything a policy forbids is refused, and
-every decision goes to a tamper-evident log you can verify.
+docket owns the agent's loop, so every tool call goes through one checkpoint: `git status` runs,
+`git push origin production` waits for your approval, anything a policy forbids is refused. Where
+Linux Landlock or macOS Seatbelt is available, `docket init` turns on one jail for the shell, your
+check and the tool servers, with the network closed. It runs on your machine with your model, hosted
+or local in a 32k window. The team is files in your repository.
 
 [Website](https://yielab.com/docket) · [Documentation](docs/README.md) ·
 [Quick start](docs/QUICK-START-DOCKET.md) · [Recipes](docs/recipes.md) ·
@@ -32,6 +34,26 @@ every decision goes to a tamper-evident log you can verify.
 > docket is beta software. Core contracts are spec-first and test-backed, but the
 > project has not been hardened against large deployments or adversarial public-host workloads.
 > Expect breaking changes between beta releases and verify consequential outcomes yourself.
+
+## Built for runs nobody watches
+
+| When nobody is watching | What docket does | Limit |
+| --- | --- | --- |
+| The run stalls on a question | The question is parked as an escalation and the rest of the queue goes on; you answer from the terminal (`docket task answer`), over HTTP, from an MCP client or from Telegram | Without a notification channel you learn of it at `docket inbox`; an approval left unanswered expires (24 h by default) and the task fails, never silently approved |
+| The agent says "done" when it is not | A task ends when its check passes (`verify` in `pod.yaml`, a task's `doneWhen`), not when the agent says so | A check that a wrong change passes lets it through |
+| Tokens are spent without a cap | Budgets per step, task and pod; at the cap the task ends as `budget`, with its work and a report | docket measures tokens, not money; the request in flight can pass the cap |
+| The process dies silently | `docket start` hands the service to the operating system, which restarts it; `docket inbox --since` shows what finished, failed or waits | A sleeping machine runs nothing |
+| The morning review | Every task ends on a branch with its diff, evidence and trace; you merge | Nothing merges by itself |
+
+[Leaving work running](docs/UNATTENDED-RUNS.md) is the setup for a first night, one setting per row.
+
+## Where work comes from
+
+| From | How | Read |
+| --- | --- | --- |
+| The conversation you are in | A coding assistant reaches `docket start --mcp`: `delegate` queues the task, `inbox` shows what waits, `resolve` answers it. Or the Telegram bot: `/delegate`, `/status`, `/answer` | [Delegating](docs/DELEGATING.md) |
+| A board | A plan of record drives the HTTP API (API 6): Tack does, and `packages/docket-linear/` is a client that polls Linear (not yet run against a real workspace) | [Writing a client](docs/contracts/operator-v2/README.md) |
+| The terminal | `docket task add`, then `docket run`, or the background service works the queue | [Quick start](docs/QUICK-START-DOCKET.md) |
 
 ## How it works
 
@@ -98,9 +120,11 @@ A pod does not have to work on code. `docket init --blueprint <shape>` creates o
 | `routine` | Lead, Analyst, Writer, Reviewer | compile → draft → review, on a schedule | ✔ ran against the real Hacker News search API |
 
 - The last three work in a plain directory, not a repository. Plain `docket init` is a lean `build`
-  team, a Lead and an Implementer; `--pod full` adds the Reviewer. On eleven eval tasks the three
-  roles passed no more often than one Implementer behind your tests, at up to twice the tokens; the
-  Lead mattered where a decision lived only with it ([measured](docs/AGENT-TEAMS.md#what-the-roles-were-measured-to-do)).
+  team, a Lead and an Implementer; `--pod full` adds the Reviewer.
+- One Implementer behind a real check is the measured baseline: on eleven eval tasks the three roles
+  passed no more often, at up to twice the tokens. Add a Lead when the plan holds decisions the check
+  cannot see, or a Reviewer on another model family when you want a second reading
+  ([the measurement](docs/AGENT-TEAMS.md#what-the-roles-were-measured-to-do)).
 - A routine creates tasks on its schedule while the background service runs (`docket start`).
 - A role cannot send anything outside the machine unless it names a send tool, and every send is
   audited. A `respond` pod needs the operator's role overlay to name the Actor's send tool; the
@@ -195,6 +219,10 @@ What docket does not do, so you know what to arrange yourself:
 - **The sandbox needs a backend.** `docket init` turns it on where the machine has Landlock or
   Seatbelt. Without one, or after `docket setup sandbox off`, an agent's shell commands run on your
   machine and can reach the network.
+- **A jailed command has no network, loopback included.** A test that opens a local TCP port fails
+  under Landlock or Seatbelt; [Troubleshooting](docs/troubleshooting.md#a-test-that-opens-a-local-port-fails-the-gate-under-the-jail)
+  gives the three ways out.
+- **Nothing merges by itself.** Every task ends on a branch for a person to merge.
 - **The checkpoint covers what docket runs.** Your rules apply to the tool calls docket makes for
   its agents, not to anything else on the machine.
 - **The audit log shows tampering; it does not prevent it.** Deleting it is visible, not
@@ -217,6 +245,9 @@ service and [COMPATIBILITY.md](COMPATIBILITY.md) before relying on a model endpo
 | I want to… | Read |
 | --- | --- |
 | Go from install to a first governed run | [Quick start](docs/QUICK-START-DOCKET.md) |
+| Leave work running overnight | [Leaving work running](docs/UNATTENDED-RUNS.md) |
+| Delegate and answer from a coding assistant or a chat | [Delegating](docs/DELEGATING.md) |
+| Drive docket from a board or my own client | [Writing a plan-of-record client](docs/contracts/operator-v2/README.md) |
 | Understand roles, pods, pipelines and gates | [Agent teams](docs/AGENT-TEAMS.md) |
 | Change any file or setting | [Configuration](docs/CONFIGURATION.md) |
 | Write, version and test prompts | [Configuration](docs/CONFIGURATION.md#32-change-what-an-agent-is-told) |
@@ -238,7 +269,7 @@ docket is built spec-first and test-first. Start with [CONTRIBUTING.md](CONTRIBU
 [roadmap](ROADMAP.md) records current plans and decisions, and [specs/](specs/README.md) holds the
 executable contracts. A change to what an agent sees or may do is measured by the eval lane in
 [`evals/`](evals/README.md): tasks with hidden checks that run docket with a real model, scored
-against a base per commit.
+against a base per commit, and under another team (`--variant`) to measure the roles themselves.
 
 ## License
 
