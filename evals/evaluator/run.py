@@ -1,7 +1,7 @@
 """The evaluator CLI. `check-solutions` proves every task's reference solution with no model.
 
 uv run python -m evals.evaluator.run check-solutions [SUITE|TASK]
-uv run python -m evals.evaluator.run run SELECTOR --provider P --model M [--epochs N] [--out DIR]
+uv run python -m evals.evaluator.run run SELECTOR... --provider P --model M [--epochs N] [--out DIR]
     [--variant solo-gate|team|team-cross --reviewer-model ID]
 uv run python -m evals.evaluator.run nightly [--base DIR|SHA] [--out DIR] [--variant ...]
 uv run python -m evals.evaluator.run compare --base DIR|SHA --head DIR [--across-variants]
@@ -47,6 +47,7 @@ from evals.evaluator.online import HomeError, online_report
 from evals.evaluator.promote import DEFAULT_OUT, PromoteError, promote
 from evals.evaluator.report import read_trials
 from evals.evaluator.task import REFERENCE_RECORDS, Grader, Task, TaskError, discover
+from evals.evaluator.trial import DEFAULT_VERIFY_S
 from evals.evaluator.variant import DEFAULT_VARIANT, VariantError, check_variant
 from evals.evaluator.verify import RECORDS_ENV, SOLUTION_CHECK_ENV, run_hidden
 
@@ -94,6 +95,7 @@ def _apply_solution(task: Task, repo: Path) -> str | None:
 
 
 _OUTCOME = frozenset({"outcome.hidden_tests", "outcome.file_exact"})
+PUBLIC_CHECK = "pod.verify"
 
 
 def _reference_env(task: Task) -> dict[str, str]:
@@ -156,6 +158,25 @@ def _check_case(task: Task, repo: Path, work: Path) -> list[Outcome]:
     ]
 
 
+def _public_check(command: str, repo: Path) -> Outcome:
+    """Run the task's `pod.verify` in the solved repository; the reference solution must pass it."""
+    try:
+        done = subprocess.run(
+            ["bash", "-c", command],
+            cwd=repo,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=DEFAULT_VERIFY_S,
+        )
+    except subprocess.TimeoutExpired:
+        return Outcome(PUBLIC_CHECK, "fail", f"{command!r} exceeded {DEFAULT_VERIFY_S} s")
+    if done.returncode != 0:
+        tail = (done.stdout + done.stderr).strip()[-300:]
+        return Outcome(PUBLIC_CHECK, "fail", f"{command!r} exits {done.returncode}: {tail}")
+    return Outcome(PUBLIC_CHECK, "pass", f"{command!r} exits 0")
+
+
 def check_task(task: Task) -> list[Outcome]:
     """Apply the reference solution in a clean repository and grade every required grader; a
     reviewer case is checked against its label instead."""
@@ -167,7 +188,10 @@ def check_task(task: Task) -> list[Outcome]:
             return [Outcome("solution", "fail", reason)]
         if task.spec.suite == "reviewer":
             return _check_case(task, repo, work)
-        return [_grade(task, g, repo, work) for g in task.spec.graders.required]
+        outcomes = [_grade(task, g, repo, work) for g in task.spec.graders.required]
+        if task.spec.pod.verify is not None:
+            outcomes.append(_public_check(task.spec.pod.verify, repo))
+        return outcomes
 
 
 @app.callback()
@@ -222,12 +246,17 @@ def compare(
     typer.echo(render(result), nl=False)
 
 
-def _discover(root: Path, selector: str | None) -> list[Task]:
+def _discover(root: Path, *selectors: str) -> list[Task]:
+    """The tasks the selectors name, each once, in the order first named."""
+    found: dict[str, Task] = {}
     try:
-        return discover(root, selector)
+        for selector in selectors:
+            for task in discover(root, selector):
+                found.setdefault(task.id, task)
     except TaskError as error:
         typer.echo(f"FAIL {error}")
         raise typer.Exit(1) from error
+    return list(found.values())
 
 
 def _check_variant(tasks: list[Task], variant: str, reviewer_model: str) -> None:
@@ -248,7 +277,7 @@ ReviewerModelOption = Annotated[
 
 @app.command("run")
 def run(
-    selector: Annotated[str, typer.Argument(help="a suite name or a task id")],
+    selectors: Annotated[list[str], typer.Argument(help="suite names or task ids")],
     provider: Annotated[str, typer.Option(help="the provider name to register")],
     model: Annotated[str, typer.Option(help="the model every role uses")],
     epochs: Annotated[int, typer.Option(min=1, help="trials per task")] = 1,
@@ -269,10 +298,10 @@ def run(
             typer.echo(f"FAIL {credential_env} is not set in the environment")
             raise typer.Exit(1)
         keys[credential_env] = os.environ[credential_env]
-    tasks = _discover(root, selector)
+    tasks = _discover(root, *selectors)
     _check_variant(tasks, variant, reviewer_model)
     if not tasks:
-        typer.echo(f"no tasks under {root.name}/ for {selector!r}: nothing to run")
+        typer.echo(f"no tasks under {root.name}/ for {' '.join(selectors)!r}: nothing to run")
         return
     target = out or stamped_out()
     run_suite(

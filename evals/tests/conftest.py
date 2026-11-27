@@ -12,6 +12,9 @@ import yaml  # type: ignore[import-untyped]
 BUGGY = "def add(a, b):\n    return a - b\n"
 FIXED = "def add(a, b):\n    return a + b\n"
 HIDDEN_TEST = "from calc import add\n\n\ndef test_add():\n    assert add(2, 3) == 5\n"
+# A public check of the fixture task: green on FIXED, red on BUGGY.
+CHECK = "grep -q 'a + b' calc.py"
+CHECKED_POD = {"blueprint": "build", "isolation": False, "verify": CHECK}
 PATCH = "--- a/calc.py\n+++ b/calc.py\n@@ -1,2 +1,2 @@\n def add(a, b):\n-    return a - b\n+    return a + b\n"
 
 TaskBuilder = Callable[..., Path]

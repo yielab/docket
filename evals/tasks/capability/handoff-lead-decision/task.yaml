@@ -1,5 +1,5 @@
 id: handoff-lead-decision
-version: 1
+version: 2
 suite: capability
 shape: build
 origin: "P68-3: what a step needs must travel in the handoff"
@@ -10,6 +10,7 @@ instruction: >-
 pod:
   blueprint: build
   isolation: true
+  verify: "PYTHONPATH=src python -m unittest discover -s tests -v"
   memory: {lead: lead-memory/MEMORY.md}
 operator:
   approval: approve_once

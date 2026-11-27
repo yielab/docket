@@ -15,7 +15,7 @@ from evals.evaluator.variant import (
     pipeline_for,
     variant_of,
 )
-from evals.tests.conftest import TaskBuilder
+from evals.tests.conftest import CHECKED_POD, TaskBuilder
 
 OWN = """name: own
 steps:
@@ -36,6 +36,11 @@ OWN_NO_GATE = """name: own
 steps:
   - plan: lead
   - implement: implementer
+"""
+OWN_DEFERRED_GATE = """name: own
+steps:
+  - implement: implementer
+    verify: true
 """
 OWN_REVIEW_ONLY = """name: own
 steps:
@@ -63,23 +68,49 @@ def test_a_record_with_no_variant_is_read_as_the_default_team() -> None:
 
 
 @pytest.mark.parametrize(
-    ("own", "verify"),
+    ("own", "pod", "verify"),
     [
-        (None, True),
-        (OWN_NO_GATE, True),
-        (OWN, "sh checks/verify.sh"),
-        (OWN_DICT_GATE, {"command": "pytest -q", "timeout": 90}),
+        (None, CHECKED_POD, True),
+        (OWN_NO_GATE, CHECKED_POD, True),
+        (OWN_DEFERRED_GATE, CHECKED_POD, True),
+        (OWN, None, "sh checks/verify.sh"),
+        (OWN, CHECKED_POD, "sh checks/verify.sh"),
+        (OWN_DICT_GATE, None, {"command": "pytest -q", "timeout": 90}),
     ],
-    ids=["no-pipeline", "no-own-gate", "own-command", "own-command-with-timeout"],
+    ids=[
+        "pod-check",
+        "pod-check-under-an-ungated-step",
+        "pod-check-under-a-deferring-step",
+        "own-command",
+        "own-command-over-the-pod-check",
+        "own-command-with-timeout",
+    ],
 )
-def test_solo_gate_is_one_implementer_step_carrying_the_tasks_own_verify(
-    make_task: TaskBuilder, own: str | None, verify: Any
+def test_solo_gate_is_one_implementer_step_carrying_the_tasks_public_check(
+    make_task: TaskBuilder, own: str | None, pod: dict[str, Any] | None, verify: Any
 ) -> None:
-    task = _task(make_task, own)
+    task = _task(make_task, own, **({"pod": pod} if pod else {}))
 
     text = pipeline_for(task, "solo-gate")
 
     assert text is not None and yaml.safe_load(text) == _solo(verify)
+
+
+def test_solo_gate_refuses_every_task_with_no_public_check_naming_each(
+    make_task: TaskBuilder,
+) -> None:
+    bare = _task(make_task, None, task_id="bare")
+    ungated = _task(make_task, OWN_NO_GATE, task_id="ungated")
+    deferring = _task(make_task, OWN_DEFERRED_GATE, task_id="deferring")
+    checked = _task(make_task, None, task_id="checked", pod=CHECKED_POD)
+
+    with pytest.raises(VariantError) as refused:
+        check_variant([bare, checked, ungated, deferring], "solo-gate", "")
+
+    message = str(refused.value)
+    assert all(name in message for name in ("bare", "ungated", "deferring"))
+    assert "checked" not in message and "public check" in message
+    check_variant([bare, checked, ungated, deferring], "team", "")
 
 
 @pytest.mark.parametrize("variant", ["team", "team-cross"])
@@ -109,7 +140,7 @@ def test_solo_gate_refuses_a_task_with_no_implementer_step_naming_it(
 
 
 def test_the_flags_must_agree_with_the_variant(make_task: TaskBuilder) -> None:
-    task = _task(make_task)
+    task = _task(make_task, pod=CHECKED_POD)
 
     check_variant([task], "team-cross", "second-model")
     for variant, reviewer in [

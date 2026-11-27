@@ -12,7 +12,7 @@ from typer.testing import CliRunner
 
 from evals.evaluator.nightly import alarms, unpaired
 from evals.evaluator.run import app
-from evals.tests.conftest import FIXED, TaskBuilder
+from evals.tests.conftest import CHECKED_POD, FIXED, TaskBuilder
 from evals.tests.lines import trial
 
 # isort: split
@@ -257,6 +257,11 @@ def _run_variant(
     return done, [json.loads(line) for line in lines]
 
 
+def _gate(record: dict[str, Any]) -> list[str]:
+    """What the Implementer's verify gate recorded, in order."""
+    return [step[2] for step in record["trace_skeleton"] if step[0] == "verification"]
+
+
 def _fixing_script() -> dict[str, list[Step]]:
     return {
         "lead": [say("Plan: fix add().")],
@@ -268,7 +273,7 @@ def _fixing_script() -> dict[str, list[Step]]:
 def test_a_suite_under_solo_gate_runs_one_hop_per_task_and_the_record_names_it(
     make_task: TaskBuilder, tmp_path: Path
 ) -> None:
-    root = _tree(lambda: make_task(graders=DONE))
+    root = _tree(lambda: make_task(graders=DONE, pod=CHECKED_POD))
     with FakeModel(script=_fixing_script()) as model:
         done, (record,) = _run_variant(
             root, tmp_path / "out", model.base_url, "--variant", "solo-gate"
@@ -279,7 +284,24 @@ def test_a_suite_under_solo_gate_runs_one_hop_per_task_and_the_record_names_it(
     assert record["passed"] is True and record["status"] == "done"
     hops = [step for step in record["trace_skeleton"] if step[0] == "hop_started"]
     assert [step[1] for step in hops] == ["implementer"]
+    assert _gate(record) == ["passed"]
     assert model.by_role("lead") == [] and model.by_role("reviewer") == []
+
+
+@pytest.mark.parametrize(
+    ("variant", "hops"), [("solo-gate", ["implementer"]), ("team", ["lead", "implementer"])]
+)
+def test_work_the_public_check_rejects_does_not_end_done_under_either_team(
+    make_task: TaskBuilder, tmp_path: Path, variant: str, hops: list[str]
+) -> None:
+    root = _tree(lambda: make_task(graders=DONE, pod=CHECKED_POD))
+    with FakeModel(script=_lazy_script()) as model:
+        done, (record,) = _run_variant(root, tmp_path / "out", model.base_url, "--variant", variant)
+
+    assert done.exit_code == 0, done.output
+    assert record["status"] == "failed" and record["passed"] is False
+    assert [s[1] for s in record["trace_skeleton"] if s[0] == "hop_started"] == hops
+    assert model.by_role("reviewer") == []
 
 
 def test_a_suite_under_team_is_todays_record_plus_the_variant_key(
@@ -338,7 +360,7 @@ def test_a_variant_the_flags_do_not_make_is_refused_before_any_trial(
 def test_solo_gate_refuses_the_whole_run_naming_a_task_it_cannot_express(
     make_task: TaskBuilder, tmp_path: Path
 ) -> None:
-    root = _tree(make_task)
+    root = _tree(lambda: make_task(pod=CHECKED_POD))
     judge = make_task("judge", pipeline="pipeline.yaml")
     (judge / "pipeline.yaml").write_text(
         "name: j\nsteps:\n  - review: reviewer\n    verdict: [APPROVE, REQUEST-CHANGES]\n",
@@ -349,6 +371,39 @@ def test_solo_gate_refuses_the_whole_run_naming_a_task_it_cannot_express(
     )
 
     assert done.exit_code == 1 and "judge" in done.output, done.output
+    assert lines == [] and not (tmp_path / "out").exists()
+
+
+def test_run_takes_several_selectors_and_holds_only_the_tasks_they_name(
+    make_task: TaskBuilder, tmp_path: Path
+) -> None:
+    root = _tree(make_task)
+    make_task("other")
+    make_task("left-out")
+    done = runner.invoke(
+        app,
+        [
+            *("run", "fix-add", "other", "fix-add", "--root", str(root), "--provider", "lab"),
+            *("--model", "m", "--base-url", "http://127.0.0.1:9/v1", "--variant", "solo-gate"),
+            *("--out", str(tmp_path / "out")),
+        ],
+    )
+
+    assert done.exit_code == 1, done.output
+    assert done.output.count("fix-add:") == 1 and "other:" in done.output
+    assert "left-out" not in done.output
+
+
+def test_solo_gate_refuses_the_whole_run_when_a_task_has_no_public_check(
+    make_task: TaskBuilder, tmp_path: Path
+) -> None:
+    root = _tree(make_task)
+    done, lines = _run_variant(
+        root, tmp_path / "out", "http://127.0.0.1:9/v1", "--variant", "solo-gate"
+    )
+
+    assert done.exit_code == 1 and "fix-add" in done.output, done.output
+    assert "public check" in done.output
     assert lines == [] and not (tmp_path / "out").exists()
 
 

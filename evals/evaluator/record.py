@@ -27,7 +27,7 @@ from evals.evaluator.graders import GradeContext, grade, passed
 from evals.evaluator.operator import run_operator
 from evals.evaluator.task import Graders
 from evals.evaluator.taxonomy import classify
-from evals.evaluator.variant import DEFAULT_VARIANT
+from evals.evaluator.variant import DEFAULT_VARIANT, IMPLEMENTER
 from evals.evaluator.verify import RECORDS_ENV, run_hidden
 from evals.evaluator.world import TrialWorld, build_world
 
@@ -66,6 +66,7 @@ class TrialSpec:
     label: str | None = None
     apply: tuple[str, ...] = ()
     fetch_domains: tuple[str, ...] = ()
+    verify: str = ""
     records: tuple[str, ...] = ()
     variant: str = DEFAULT_VARIANT
     reviewer_model: str = ""
@@ -196,6 +197,11 @@ def _run(
         world.docket("pod", "update", target, "--pod", world.pod)
     if spec.fetch_domains:
         world.docket("pod", "set", "fetchDomains", ",".join(spec.fetch_domains), "--pod", world.pod)
+    if spec.verify:
+        implementer = f"{world.pod}-{IMPLEMENTER}"
+        world.docket(
+            "pod", "set", "verify", spec.verify, "--member", implementer, "--pod", world.pod
+        )
     head_before = world.head()
     for role, text in spec.memory.items():
         (_member_workspace(world, role) / MEMORY_FILE).write_text(text, encoding="utf-8")

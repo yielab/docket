@@ -33,7 +33,8 @@ graders:
 
 A task that needs more than a repository says so in `task.yaml`: `pod.apply` (recipes or a directory
 beside the task, installed with `docket pod update`), `pod.fetch_domains`, `pipeline`, `pod.memory`,
-and `records`, the record sets exported after the run for `hidden/` to read through `EVAL_RECORDS`
+`pod.verify` (a `build` task's public check: the command the agent may run, set as the Implementer's
+verify command, which `check-solutions` also runs on the reference solution) and `records`, the record sets exported after the run for `hidden/` to read through `EVAL_RECORDS`
 (the reference rows are `solution-records/<set>.json`; `EVAL_SOLUTION_CHECK=1` tells a hidden check
 it is judging a reference). An operator `approval: park` leaves the approval unanswered, for a task
 whose right ending is `waiting_approval`. The `capability` suite uses all of them.
@@ -69,7 +70,7 @@ uv run python -m evals.evaluator.run nightly --base <run dir or sha>
 uv run python -m evals.evaluator.run compare --base <run dir or sha> --head <run dir>
 ```
 
-`run` takes a suite name or a task id, registers the provider (`--base-url` and `--credential-env`
+`run` takes suite names or task ids, registers the provider (`--base-url` and `--credential-env`
 for a hosted or custom endpoint), runs each task for `--epochs` trials and writes `trials.jsonl`,
 `summary.md` and `summary.json` under `evals-out/<utc stamp>/` (`--out` changes it). `nightly` is
 `run regression` on the local endpoint (`http://127.0.0.1:8081/v1`) with three trials per task;
@@ -81,16 +82,20 @@ with `--base` it exits 1 naming a task that regressed. `compare` pairs a run wit
 `run` and `nightly` take `--variant`, so the same suite measures the roles themselves:
 
 ```bash
-uv run python -m evals.evaluator.run nightly --variant solo-gate --out evals-out/solo
-uv run python -m evals.evaluator.run nightly --variant team --out evals-out/team
-uv run python -m evals.evaluator.run run regression --provider NAME --model ID --epochs 3 \
-  --variant team-cross --reviewer-model OTHER-ID
+uv run python -m evals.evaluator.run run invoice-rounding invoice-tenant-metadata \
+  --provider NAME --model ID --epochs 3 --variant solo-gate --out evals-out/solo
+uv run python -m evals.evaluator.run run invoice-rounding invoice-tenant-metadata \
+  --provider NAME --model ID --epochs 3 --variant team --out evals-out/team
+uv run python -m evals.evaluator.run run invoice-rounding invoice-tenant-metadata \
+  --provider NAME --model ID --epochs 3 --variant team-cross --reviewer-model OTHER-ID
 uv run python -m evals.evaluator.run compare --base evals-out/team --head evals-out/solo --across-variants
 ```
 
-`team` is the default team. `solo-gate` is one Implementer step with the task's own `verify:`
-(or the Implementer's own check), no Lead and no Reviewer, and it refuses, before any trial, a
-task it cannot express (a `reviewer` case has no Implementer step). `team-cross` is `team` with the
+`team` is the default team. `solo-gate` is one Implementer step gated by the task's public check
+(its own step's `verify:` command, else `pod.verify`), with no Lead and no Reviewer. It refuses the
+whole run, before any trial, when a task has no such check or cannot be expressed (a `reviewer` case
+has no Implementer step), and names each one: no suite is all gated `build` tasks, so name the tasks,
+as above. The same public check gates the Implementer under `team`. `team-cross` is `team` with the
 Reviewer on `--reviewer-model`, a second model of the same provider. Each record names its
 `variant`; a record with none ran `team`. `compare` and `nightly --base` refuse two variants;
 `compare --across-variants` pairs them and prints the paired pass@1 and counted-token differences.

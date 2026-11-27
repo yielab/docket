@@ -21,6 +21,9 @@ longer written. Routines are unchanged. `docket pod validate` now refuses any `s
   `nightly` puts every task of a suite under one Implementer step and its gate, under today's team, or under
   the team with the Reviewer on a second model (`--reviewer-model`). The record names its variant, and `compare`
   pairs two variants only with `--across-variants`, reporting the difference in pass rate and counted tokens.
+  The gate is the task's public check: a `build` task declares it as `pod.verify`, the same command gates the
+  Implementer under every variant, `check-solutions` proves the reference solution passes it, and `solo-gate`
+  refuses a task with none. `run` takes several task names, so one set of tasks runs under each variant.
 - **A Linear client that polls (D-93, Phase 75).** `packages/docket-linear/` is a separate, standard-library
   package that speaks to docket only over API 6: an issue with the trigger label and a listed user's `/start`
   becomes a task, a parked question becomes one comment, and `/answer <n>` or `/stop` from a listed user answers or

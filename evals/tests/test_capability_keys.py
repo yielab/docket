@@ -1,5 +1,5 @@
 """SUBJECT: evals/evaluator/task.py, trial.py, record.py, operator.py -- the keys the capability suite
-adds: `pod.apply`, `pod.fetch_domains`, `records` and the operator's `park`.
+adds: `pod.apply`, `pod.fetch_domains`, `pod.verify`, `records` and the operator's `park`.
 
 The loader and `spec_for` need no docket; the last tests run a trial against `FakeModel`.
 """
@@ -15,7 +15,7 @@ from evals.evaluator.run import check_task
 from evals.evaluator.task import Graders, TaskError, load_task
 from evals.evaluator.trial import spec_for
 from evals.evaluator.verify import run_hidden
-from evals.tests.conftest import TaskBuilder
+from evals.tests.conftest import CHECK, CHECKED_POD, TaskBuilder
 
 # isort: split
 # evals.evaluator.record imports the world, which puts the repository root on sys.path.
@@ -67,6 +67,30 @@ def test_fetch_domains_and_records_reach_the_trial_spec(make_task: TaskBuilder) 
 
     assert spec.fetch_domains == ("docs.python.org", "peps.python.org")
     assert spec.records == ("notes",)
+
+
+def test_a_public_check_reaches_the_trial_spec_and_a_task_without_one_has_none(
+    make_task: TaskBuilder,
+) -> None:
+    checked = spec_for(
+        load_task(make_task("checked", pod=CHECKED_POD)),
+        provider="lab", model="m", max_tokens=4000, epoch=0,
+    )  # fmt: skip
+    plain = spec_for(load_task(make_task()), provider="lab", model="m", max_tokens=4000, epoch=0)
+
+    assert (checked.verify, plain.verify) == (CHECK, "")
+
+
+@pytest.mark.parametrize(
+    "pod",
+    [{**POD, "verify": CHECK}, {**CHECKED_POD, "verify": ""}, {**CHECKED_POD, "verify": "a\nb"}],
+    ids=["not-a-build-pod", "empty", "two-lines"],
+)
+def test_a_public_check_off_a_build_pod_or_not_one_line_is_refused_naming_the_key(
+    make_task: TaskBuilder, pod: dict[str, object]
+) -> None:
+    with pytest.raises(TaskError, match="verify"):
+        load_task(make_task(pod=pod))
 
 
 def test_a_records_set_with_no_reference_rows_is_refused_naming_the_key(

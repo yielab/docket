@@ -68,6 +68,7 @@ def spec_for(
             for entry in spec.pod.apply
         ),
         fetch_domains=tuple(spec.pod.fetch_domains),
+        verify=spec.pod.verify or "",
         records=tuple(spec.records),
         variant=variant,
         reviewer_model=reviewer_model,

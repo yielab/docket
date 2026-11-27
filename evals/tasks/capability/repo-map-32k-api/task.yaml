@@ -1,5 +1,5 @@
 id: repo-map-32k-api
-version: 1
+version: 2
 suite: capability
 shape: build
 origin: "P66 compaction defect: a long read-heavy turn on the 32k local window"
@@ -11,6 +11,7 @@ instruction: >-
 pod:
   blueprint: build
   isolation: false
+  verify: "PYTHONPATH=. python -m unittest discover -s tests -v"
 operator:
   approval: approve_once
 graders:

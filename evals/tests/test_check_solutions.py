@@ -7,7 +7,7 @@ from pathlib import Path
 from typer.testing import CliRunner
 
 from evals.evaluator.run import app
-from evals.tests.conftest import TaskBuilder
+from evals.tests.conftest import CHECKED_POD, TaskBuilder
 
 runner = CliRunner()
 
@@ -37,6 +37,23 @@ def test_a_solution_that_leaves_a_hidden_test_red_exits_one_naming_it(
     code, output = check(tmp_path / "tasks")
     assert code == 1
     assert "fix-add" in output and "outcome.hidden_tests" in output
+
+
+def test_a_public_check_the_reference_solution_passes_exits_zero(
+    make_task: TaskBuilder, tmp_path: Path
+) -> None:
+    make_task(solution="fixed", pod=CHECKED_POD)
+    code, output = check(tmp_path / "tasks")
+    assert code == 0, output
+
+
+def test_a_public_check_the_reference_solution_fails_exits_one_naming_the_key(
+    make_task: TaskBuilder, tmp_path: Path
+) -> None:
+    make_task(solution="fixed", pod={**CHECKED_POD, "verify": "test -f no-such-file"})
+    code, output = check(tmp_path / "tasks")
+    assert code == 1
+    assert "fix-add" in output and "pod.verify" in output
 
 
 def test_the_first_failing_task_is_named(make_task: TaskBuilder, tmp_path: Path) -> None:

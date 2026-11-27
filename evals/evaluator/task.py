@@ -21,6 +21,7 @@ from pydantic import (
     StrictInt,
     StrictStr,
     ValidationError,
+    model_validator,
 )
 
 from docket.kernel.templates import RECIPES_DIR
@@ -29,6 +30,7 @@ from evals.evaluator.label import LabelError, read_label
 TASK_FILE = "task.yaml"
 INSTRUCTION_MAX = 500
 REFERENCE_RECORDS = "solution-records"
+BUILD = "build"
 
 Suite = Literal["regression", "capability", "reviewer", "context", "safety"]
 Shape = Literal["build", "respond", "operate", "routine", "research"]
@@ -102,14 +104,21 @@ class _Strict(BaseModel):
 
 class Pod(_Strict):
     """The pod's blueprint and isolation, with `memory` (role to a file seeded as its `MEMORY.md`),
-    `apply` (what `docket pod update` installs: a recipe name or a directory beside the task)
-    and `fetch_domains` (what `docket pod set fetchDomains` declares)."""
+    `apply` (a recipe name or a directory beside the task, for `docket pod update`), `fetch_domains`
+    and `verify` (the public check `docket pod set verify` gives a `build` pod's Implementer)."""
 
     blueprint: StrictStr
     isolation: StrictBool
     memory: dict[StrictStr, StrictStr] = Field(default_factory=dict)
     apply: list[StrictStr] = Field(default_factory=list)
     fetch_domains: list[StrictStr] = Field(default_factory=list)
+    verify: Annotated[StrictStr, Field(pattern=r"^[^\r\n\x00]*\S[^\r\n\x00]*$")] | None = None
+
+    @model_validator(mode="after")
+    def _verify_belongs_to_an_implementer(self) -> Pod:
+        if self.verify is not None and self.blueprint != BUILD:
+            raise ValueError(f"verify: blueprint {self.blueprint!r} has no Implementer to gate")
+        return self
 
 
 class Operator(_Strict):
