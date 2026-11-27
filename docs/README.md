@@ -49,6 +49,9 @@ adds one when you want the queues worked unattended.
 | [Command reference](commands.md) | Every command with syntax, options and examples, generated from the CLI |
 | [Models, gateways and harnesses](MODEL-GATEWAYS.md) | Hosted providers, OpenRouter and Vercel AI Gateway, other OpenAI-compatible endpoints, and what "compatible" does not promise |
 | [Security](SECURITY-SIMPLE.md) | The layered model: the always-on tool-call gate, policies, high-risk command classes, approvals, the audit log, and what trace export lets leave the host |
+| [Leaving work running](UNATTENDED-RUNS.md) | The five things that go wrong overnight (an unread question, a false "done", no token cap, a dead service, the morning review), with the command and setting for each |
+| [Delegating from a conversation](DELEGATING.md) | Queue and answer work from a coding assistant over MCP or from the chat bot, and what each can and cannot do |
+| [Writing a plan-of-record client](contracts/operator-v2/README.md) | The loop a client runs on API 6, step by step, with a fixture-backed body per step |
 | [Troubleshooting](troubleshooting.md) | Common issues and fixes |
 | [Decision records (ADRs)](adr/) | One reasoned architectural decision per file |
 | [Cycles ended](cycles-ended/README.md) | The archive of closed waves and phases; verbatim, hash-verified, never a source of work |

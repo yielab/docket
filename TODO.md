@@ -179,7 +179,7 @@ from `main`.
 - **Trigger (gaps E and F):** the pieces exist and no guide joins them. `interfaces/cli/commands/service_unit.py:63,85`
   restarts the service on failure; `docket inbox --since` (`interfaces/cli/commands/inbox.py:227`) shows what
   finished, failed and waits; `docket pod check` judges every tool with the live gate; `docket start --mcp`
-  (`interfaces/cli/commands/mcp.py`) serves `delegate`, `resolve`, `retry`, `inbox`, `tasks`; the chat bot takes
+  (`interfaces/cli/commands/mcp.py`) serves `delegate`, `resolve`, `retry`, `inbox`, `queue`; the chat bot takes
   `/delegate` and `/answer`.
 - **Goal:** `docs/UNATTENDED-RUNS.md` answers, in order, the five things that go wrong overnight (the run stops on
   a question nobody reads; the agent says done when it is not; tokens with no cap; the process dies silently; the
