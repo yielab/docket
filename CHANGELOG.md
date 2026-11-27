@@ -24,6 +24,8 @@ longer written. Routines are unchanged. `docket pod validate` now refuses any `s
   The gate is the task's public check: a `build` task declares it as `pod.verify`, the same command gates the
   Implementer under every variant, `check-solutions` proves the reference solution passes it, and `solo-gate`
   refuses a task with none. `run` takes several task names, so one set of tasks runs under each variant.
+  Three `capability` tasks (`split-extra-cents`, `refresh-at-the-margin`, `parse-money-no-float`) have a public
+  check that a plausible wrong change passes and the hidden tests reject, the case where a Reviewer can matter.
 - **A Linear client that polls (D-93, Phase 75).** `packages/docket-linear/` is a separate, standard-library
   package that speaks to docket only over API 6: an issue with the trigger label and a listed user's `/start`
   becomes a task, a parked question becomes one comment, and `/answer <n>` or `/stop` from a listed user answers or

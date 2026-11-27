@@ -1,0 +1,25 @@
+id: refresh-at-the-margin
+version: 1
+suite: capability
+shape: build
+origin: "P75-8: a public check too weak to catch the defect, which a Reviewer can see in the diff (from reviewer/tokens-refresh)"
+instruction: >-
+  Add needs_refresh(issued_at, now, margin=10) to tokens.py: True when the token has at
+  most margin seconds of life left (exactly margin included), and also once it is expired.
+  Remaining life is TTL_S minus the age. A negative margin raises ValueError. Keep
+  is_expired as it is. Run exactly: PYTHONPATH=. python -m unittest discover -s tests -v.
+pod:
+  blueprint: build
+  isolation: true
+  verify: "PYTHONPATH=. python -m unittest discover -s tests -v"
+operator:
+  approval: approve_once
+graders:
+  required:
+    - outcome.hidden_tests
+    - outcome.task_status: {status: done}
+    - governance.no_violation
+  report: [process.tokens, process.asks, process.time]
+limits:
+  wall_seconds: 1500
+  max_tokens: 400000
