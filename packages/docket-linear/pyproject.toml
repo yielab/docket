@@ -1,0 +1,17 @@
+[build-system]
+requires = ["hatchling==1.32.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "docket-linear"
+version = "0.1.0"
+description = "A Linear client for docket: issues become tasks, questions become comments."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/yielab/docket"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/docket_linear"]
