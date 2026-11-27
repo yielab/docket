@@ -14,9 +14,8 @@ import os
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
 
@@ -35,8 +34,6 @@ from tests.support.model_server import FakeModel, call, say
 from docket import __version__
 
 SUBJECT = "docket.interfaces.http.routes.a2a"
-
-Serve = Callable[[World], AbstractContextManager[Service]]
 
 FIXTURES = Path(__file__).parent / "a2a"
 PIPELINE = "name: ask\nsteps:\n  - implement: implementer\n"
@@ -126,23 +123,23 @@ def spare_worlds(tmp_path_factory: pytest.TempPathFactory) -> Iterator[SpareWorl
 
 @pytest.fixture()
 def parked(
-    spare_worlds: SpareWorlds, served: Serve
+    spare_worlds: SpareWorlds,
 ) -> Iterator[tuple[Service, A2AClient, str, dict[str, str]]]:
     """A service over a parked consult, for a test that creates, answers, cancels or stores."""
     w, task_id = spare_worlds.take()
-    with served(w) as service:
+    with w.service() as service:
         yield exchange_context(service, task_id)
 
 
 @pytest.fixture(scope="module")
 def shared_world(
-    tmp_path_factory: pytest.TempPathFactory, served: Serve
+    tmp_path_factory: pytest.TempPathFactory,
 ) -> Iterator[tuple[Service, str]]:
     """One service over a parked consult for the tests that only read it (``read_parked``)."""
     model = FakeModel(script=consult_script()).start()
     try:
         w, task_id = parked_world(tmp_path_factory.mktemp("shared-parked"), model)
-        with served(w) as service:
+        with w.service() as service:
             yield service, task_id
     finally:
         model.stop()
@@ -366,13 +363,13 @@ def test_a_message_that_cannot_make_or_answer_a_task_is_refused_and_creates_noth
 
 
 def test_a_push_reaches_a_local_listener_when_the_task_parks_and_when_it_completes(
-    tmp_path: Path, fake_model: Any, served: Serve
+    tmp_path: Path, fake_model: Any
 ) -> None:
     replies = [call("consult", "k1", questions=[CONSULT]), say("done"), say("done too")]
     w = World(tmp_path / "world", fake_model(script={"implementer": replies}))
     w.make_pod(PIPELINE)
     w.docket("pod", "set", "pipeline", str(w.pipeline))
-    with push_listener() as listener, served(w) as service:
+    with push_listener() as listener, w.service() as service:
         client = A2AClient(service)
         task = client.send_text(
             "Add a cache to the service",

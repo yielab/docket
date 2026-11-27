@@ -16,9 +16,8 @@ import os
 import re
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -28,8 +27,6 @@ from tests.support.e2e import Service, World
 from tests.support.model_server import FakeModel, call, say
 
 SUBJECT = "docket.interfaces.http.routes.escalations"
-
-Serve = Callable[[World], AbstractContextManager[Service]]
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "operator-v2"
 PIPELINE = "name: ask\nsteps:\n  - implement: implementer\n"
@@ -128,8 +125,7 @@ class Worlds:
 
     Each is taken by one test, or by the tests that only read it, from a directory of its own."""
 
-    def __init__(self, root: Path, served: Serve) -> None:
-        self.served = served
+    def __init__(self, root: Path) -> None:
         self._models: list[FakeModel] = []
         self._pool = ThreadPoolExecutor(max_workers=len(SCENARIOS))
         self._built = {
@@ -149,7 +145,7 @@ class Worlds:
     def serving(self, name: str) -> Iterator[tuple[Service, str]]:
         """A service over the task the scenario *name* parked."""
         w, task_id = self.take(name)
-        with self.served(w) as service:
+        with w.service() as service:
             yield service, task_id
 
     def close(self) -> None:
@@ -159,8 +155,8 @@ class Worlds:
 
 
 @pytest.fixture(scope="module")
-def worlds(tmp_path_factory: pytest.TempPathFactory, served: Serve) -> Iterator[Worlds]:
-    built = Worlds(tmp_path_factory.mktemp("parked"), served)
+def worlds(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Worlds]:
+    built = Worlds(tmp_path_factory.mktemp("parked"))
     try:
         yield built
     finally:
@@ -317,13 +313,13 @@ def test_a_cursor_sees_a_record_that_resolves_after_it_was_read(
 
 def test_a_cursor_sees_a_record_that_expires_after_it_was_read(worlds: Worlds) -> None:
     w, _ = worlds.take("expires")
-    with worlds.served(w) as service:
+    with w.service() as service:
         _, body = service.get("/escalations?since=0")
         (pending,) = body["escalations"]
         cursor = body["next"]
 
     w.env["DOCKET_CLOCK_OFFSET_S"] = str(10 * 86400)
-    with worlds.served(w) as service:
+    with w.service() as service:
         w.wait_for(
             lambda: service.get(f"/escalations?since={cursor}")[1]["escalations"],
             what="the question to expire",

@@ -61,6 +61,11 @@ class Result:
         return f"docket {' '.join(self.args)} -> exit {self.code}\n--- out\n{self.out}\n--- err\n{self.err}"
 
 
+def _read_token(path: Path) -> str:
+    """The token a service wrote to *path*, empty while it has not."""
+    return path.read_text(encoding="utf-8").strip() if path.exists() else ""
+
+
 class Service:
     """A running ``docket start`` and its HTTP API, reached with the bearer token."""
 
@@ -257,8 +262,9 @@ class World:
                     break
             else:
                 raise AssertionError("docket start never printed its port line")
-            self.wait_for(token_file.exists, what="the service token file")
-            service = Service(process, port, token_file.read_text(encoding="utf-8").strip())
+            # The service creates the file before it writes the token: wait for the token itself.
+            self.wait_for(lambda: _read_token(token_file), what="the service token")
+            service = Service(process, port, _read_token(token_file))
             yield service
         finally:
             self._stop(process)
