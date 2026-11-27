@@ -21,6 +21,7 @@ look like settings and are not.
 3. [Customizing: recipes by use case](#3-customizing-recipes-by-use-case)
 4. [File reference](#4-file-reference)
 5. [Sharp edges](#5-sharp-edges)
+6. [One home per client](#6-one-home-per-client)
 
 ---
 
@@ -1459,3 +1460,96 @@ Each one is a reason to check a setting's effect instead of assuming it
 - **`docket pod delete` keeps an unmerged branch.** Teardown deletes each task branch
   `docket/<pod>/<taskId>` when it is merged into your current branch; an unmerged one is kept and
   the command to remove it is printed.
+
+---
+
+## 6. One home per client
+
+docket is built for one operator. There is no tenant, no per-client login and no hosted control
+plane. Someone who works on several clients' repositories gets separation the way the design gives
+it: one `DOCKET_HOME` per client, so a client's pods, queue, secrets and service live in a directory
+of their own. This section says exactly what that separates and what it does not.
+
+Everything docket owns resolves under `DOCKET_HOME`, which is `~/.docket` unless the environment
+sets it ([§1](#1-what-an-install-creates), `src/docket/kernel/home.py`). Two directories sit under
+it: `config/`, what you author, and `state/`, what docket writes while it runs. Point the variable at
+another directory and every command, and every service started from that shell, reads and writes
+that directory instead:
+
+```sh
+export DOCKET_HOME=$HOME/docket-homes/client-a      # a new, empty home
+docket init                                         # in the client's repository
+docket setup provider add anthropic                 # this home's providers and secrets
+```
+
+### What a separate home separates
+
+| What | Where it lives in the home |
+|---|---|
+| Which pods exist, and their roles and settings | `state/fleet.json`, `state/workspaces/projects/<pod>-<role>/`, `config/pods/<pod>/` |
+| Each pod's task queue | `TASK_LIST.json` in the Lead's workspace under `state/workspaces/projects/` |
+| Pending questions and approvals | `state/escalations/`, `state/approvals/` |
+| Stored secrets and the provider catalog | `state/secrets.json`, `config/docket-providers.json` |
+| The audit log, a hash chain that makes a deleted or altered entry evident | `state/audit.log`, `state/audit.head` |
+| Traces, sessions, pod memory and records | `state/traces/`, `state/sessions/`, `state/workspaces/pods/<pod>/` |
+| Task worktrees (the files of a running task) | `state/workspaces/projects/<pod>-implementer/tasks/<taskId>` |
+| Where traces and notifications go, and at what level | `config/docket-exporters.json`, `config/docket-channels.json` |
+| Guardrail policies, model policy, MCP servers, declared services | `config/policies/`, `config/docket-models.json`, `config/docket-mcp-servers.json`, `config/services.json` |
+| The service's bearer token, and the options a managed service was started with | `token` at the top of the home, `state/service-options.json` |
+| The running service itself: one HTTP service reads and writes one home, the one it was started with | `state/serve.pid` |
+
+So a pod, a task, an answer, a secret or an audit entry of one client is absent from another
+client's home, and a client's HTTP clients hold that client's token and reach that client's service
+only. A client's `docket log` shows that client's actions and nothing else.
+
+### What it does not separate
+
+Two homes on one machine are two directories of one user. Nothing below is isolated by a home.
+
+- **The machine and the user account.** Every docket process runs as you. A home's files are
+  `0600` and its directories `0700` (§1), which stops other accounts and does not stop another
+  process of yours, a coding assistant included, from reading a different client's home. If a
+  client's material must not be readable by your own account's processes, use a separate account or
+  a separate machine; docket does not add that.
+- **The filesystem outside the homes.** A repository belongs to no home. A pod's `.docket/`
+  directory is in the repository, and its task branches `docket/<pod>/<taskId>` are made in the
+  repository. Nothing in a home knows about another, so registering one repository in two homes
+  gives it two sets of pods and branches that do not know of each other.
+- **The model endpoint.** A home names the providers it uses, but two homes that name the same
+  endpoint share its limits and its queue: a local server with one slot serves one request at a
+  time, for whichever home asked. Homes that use the same hosted key share that account's limits.
+- **Credentials in your shell.** A provider key is looked up in the process environment first and
+  in the home's stored secrets after (`src/docket/models/catalog.py`). A key you `export` reaches
+  every home started from that shell, whatever each home stored.
+- **Environment overrides of a path.** `TRACES_DIR`, `POLICIES_DIR`, `APPROVALS_DIR`,
+  `CORRECTIONS_DIR`, `RUNS_FILE` and the other path variables of the
+  [Environment Variables](commands.md#environment-variables) table move one directory out of the
+  home. If one is exported, every home started from that shell shares that directory. Leave them
+  unset when you use several homes.
+- **Ports.** A service listens on a TCP port of the machine, 7331 unless `--port` says otherwise,
+  and two services cannot share one. Each home also hands its pods a block of 100 ports for the
+  Implementer's dev servers (`DOCKET_PORT_BASE`), counting up from 3000 *per home*
+  (`state/port-allocations.json`), so two homes give two pods the same range. Run the dev servers
+  of two clients at once and they collide.
+- **The service manager.** `docket start` without `--foreground` installs one user unit named
+  `docket-serve.service` (a LaunchAgent on macOS), whatever home it serves; a second home started
+  that way replaces the first home's unit. Give each extra home its own foreground service and its
+  own supervisor:
+
+  ```sh
+  DOCKET_HOME=$HOME/docket-homes/client-b \
+    docket start --foreground --port 7402 --token-file $HOME/docket-homes/client-b/token
+  ```
+
+  The service reads the home it was started with for every request. A foreground service is
+  stopped with a signal (Ctrl-C), or with `docket stop` in a shell whose `DOCKET_HOME` is that home,
+  because the service is found by that home's `state/serve.pid`. `docket stop` also turns off the one
+  managed unit, whichever home the unit serves, so do not mix managed and foreground services.
+
+### Using several homes
+
+Keep each client's `DOCKET_HOME` in that client's shell setup (a shell function, a per-directory
+environment file) so a command never runs against the wrong home. Check which one a shell is on
+before a command that writes: `echo $DOCKET_HOME`. A client that drives docket over HTTP (the loop
+in [`contracts/operator-v2/`](contracts/operator-v2/README.md)) needs that client's port and token
+and nothing else.
