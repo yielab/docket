@@ -44,6 +44,22 @@ _PROBE = (
     "    print('ERR', errno.errorcode.get(e.errno, e.errno))\n"
 )
 
+# A local server: bind a loopback TCP port, or a Unix socket named relative to the jail's cwd (its
+# first writable root), then connect a client to it, so a pass means the whole round trip worked.
+_LOCAL_BIND = (
+    "import socket, errno\n"
+    "def serve(family, addr):\n"
+    "    srv = socket.socket(family); srv.bind(addr); srv.listen(1)\n"
+    "    cli = socket.socket(family); cli.settimeout(2); cli.connect(srv.getsockname())\n"
+    "    print('BOUND')\n"
+    "try:\n"
+    "    serve(socket.AF_{family}, {addr})\n"
+    "except OSError as e:\n"
+    "    print('ERR', errno.errorcode.get(e.errno, e.errno))\n"
+)
+_TCP_LOOPBACK = _LOCAL_BIND.format(family="INET", addr="('127.0.0.1', 0)")
+_UNIX_SOCKET = _LOCAL_BIND.format(family="UNIX", addr="'local.sock'")
+
 
 @pytest.fixture(autouse=True)
 def _home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
@@ -71,9 +87,9 @@ class TestArgv:
 
 @needs_landlock
 class TestRealLandlock:
-    def _run(self, tmp_path: Path, network: bool) -> str:
+    def _run(self, tmp_path: Path, network: bool, probe: str = _PROBE) -> str:
         script = tmp_path / "probe.py"
-        script.write_text(_PROBE)
+        script.write_text(probe)
         out = toolbox.run_bash((tmp_path,), f"python3 {script}", 30, None, "auto", network=network)
         assert out.ok, out.error
         return out.content
@@ -90,6 +106,22 @@ class TestRealLandlock:
             if "default" not in probe.stdout:
                 pytest.skip("host has no default route, so open cannot be told from none")
         assert "ENETUNREACH" not in content
+
+    def test_none_denies_a_loopback_bind(self, tmp_path: Path) -> None:
+        content = self._run(tmp_path, network=False, probe=_TCP_LOOPBACK)
+        assert "ERR EPERM" in content
+        assert "BOUND" not in content
+
+    def test_none_still_allows_a_unix_socket_in_the_writable_root(self, tmp_path: Path) -> None:
+        content = self._run(tmp_path, network=False, probe=_UNIX_SOCKET)
+        assert "BOUND" in content
+        assert "ERR" not in content
+
+    def test_open_allows_the_same_loopback_bind(self, tmp_path: Path) -> None:
+        """The positive control: without it the denial above could be a broken probe."""
+        content = self._run(tmp_path, network=True, probe=_TCP_LOOPBACK)
+        assert "BOUND" in content
+        assert "ERR" not in content
 
 
 class TestResolution:
@@ -259,4 +291,20 @@ class TestRealDockerNetwork:
         monkeypatch.setenv("DOCKET_SANDBOX_BACKEND", "docker")
         ip, port = host_listener
         out = toolbox.run_bash((tmp_path,), f"nc -z -w2 {ip} {port}", sandbox="auto", network=True)
+        assert out.ok, out.error or out.content
+
+
+class TestRealDockerLoopback:
+    def test_network_none_keeps_the_containers_own_loopback(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A server and its client in one jailed command reach each other with network none."""
+        if not docker.docker_daemon_reachable():
+            pytest.skip("docker not installed or its daemon is not reachable on this host")
+        image = current_home().sandbox_docker_image
+        if subprocess.run(["docker", "image", "inspect", image], capture_output=True).returncode:
+            pytest.skip(f"{image} is not present locally (tests never pull)")
+        monkeypatch.setenv("DOCKET_SANDBOX_BACKEND", "docker")
+        command = "nc -l -p 15555 -s 127.0.0.1 >/dev/null & sleep 1; nc -z -w2 127.0.0.1 15555"
+        out = toolbox.run_bash((tmp_path,), command, sandbox="auto", network=False)
         assert out.ok, out.error or out.content
