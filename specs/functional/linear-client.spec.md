@@ -1,6 +1,6 @@
 # Linear Client Specification
 
-**Version**: 1.0.0
+**Version**: 1.1.0
 **Status**: Implemented in `packages/docket-linear/` and proven against a fake Linear server and a
 real `docket start` (`tests/e2e/test_linear_client_over_http.py`). Not shipped: no GraphQL shape
 below was ever run against a real Linear workspace; each was read from Linear's public
@@ -145,6 +145,15 @@ This specification does NOT cover:
     declares; with none of them the note is dropped. An answer for
     an option that does not exist, for no announced pending escalation, or older than the question
     it would answer, **MUST** do nothing and be recorded as handled.
+19a. An approver decides on a call they can read; an outward call is read in full or not approved.
+    An escalation whose view carries `outward: true` (an approval of a `send` call, which acts
+    outside the machine) **MUST NOT** be answered from Linear by anyone: the client posts no
+    answer for it, a `/answer` comment about it is recorded as handled, and its comment, at both
+    privacy levels, says the task waits for an approval of an outward action that is decided in
+    docket, names no `/answer`, and still offers `/stop`. The comment of every other approval kind
+    (`approval`, `gate`, `check_changed`), at both privacy levels, **MUST** keep `/answer` and add
+    one line saying the call being approved is not shown there and is to be read in docket first,
+    with the command `docket inbox --peek`.
 20. `/stop` **MUST** post `POST /tasks/<pod>/<id>/cancel` with `actor` `linear:<user id>` and the
     `reason` `stopped from Linear` for the followed task. A refusal because the task is already
     terminal is not an error.
