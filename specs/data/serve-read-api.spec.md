@@ -1,8 +1,8 @@
 # serve read API — contract spec
 
-**Version**: 6.10.0
+**Version**: 6.10.1
 **Status**: Stable
-**Last Updated**: 2026-11-15
+**Last Updated**: 2026-11-27
 
 ## Purpose
 
@@ -187,10 +187,11 @@ thread shared with `/health`.
 Liveness check. Always returns HTTP 200 while the process is alive.
 
 ```json
-{"status":"ok","apiVersion":"6","features":["taskCurrent", "taskCursor", "podMemory", "readScope", "conversation"],"dispatch":{"on":false,"inflight":[],"stopping":false,"workers":4}}
+{"status":"ok","apiVersion":"6","features":["taskCurrent","taskCursor","podMemory","readScope","conversation",...],"dispatch":{"on":true,"inflight":[],"stopping":false,"workers":4}}
 ```
 
-`apiVersion` is `SERVE_API_VERSION` and `features` is the list `/status.json` carries (the same names). `dispatch.on` is `true` for every HTTP service (every `docket start` service dispatches),
+`apiVersion` is `SERVE_API_VERSION` and `features` is the list `/status.json` carries (the same names, `FEATURES`);
+the example shows only its first five and marks the rest with `...`, which is not valid JSON (the live body carries every name). `dispatch.on` is `true` for every HTTP service (every `docket start` service dispatches),
 `inflight` the pods with a sweep running, `stopping` whether the first stop signal has arrived and
 `workers` the sweep pool size (`DISPATCH_SWEEP_WORKERS`). Liveness is the HTTP 200 and
 `status="ok"`.
@@ -722,7 +723,7 @@ curl -s http://127.0.0.1:7331/metrics
 
 ```bash
 curl -s http://127.0.0.1:7331/health
-# {"status":"ok","apiVersion":"6","features":["taskCurrent", "taskCursor", "podMemory", "readScope", "conversation"],"dispatch":{"on":false,"inflight":[],"stopping":false,"workers":4}}
+# {"status":"ok","apiVersion":"6","features":["taskCurrent","taskCursor","podMemory","readScope","conversation",...],"dispatch":{"on":true,"inflight":[],"stopping":false,"workers":4}}
 ```
 
 ### Trigger a dispatch and poll its run (curl)
