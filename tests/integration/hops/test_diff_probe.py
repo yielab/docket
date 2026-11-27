@@ -41,7 +41,13 @@ SUBJECT = "docket.teams.workspace.worktree"
 # ── TestHopDiffProbeUnit: hop_diff_probe in isolation ──────
 
 # A task that runs in place: no worktree directory, no base commit.
-_IN_PLACE = {"task_id": "t1", "description": "x", "worktree_dir": "", "base_commit": ""}
+_IN_PLACE = {
+    "task_id": "t1",
+    "description": "x",
+    "objective": None,
+    "worktree_dir": "",
+    "base_commit": "",
+}
 
 
 class TestHopDiffProbeUnit:
@@ -126,6 +132,7 @@ class TestHopDiffProbeUnit:
             "implementer",
             task_id="t1",
             description="x",
+            objective=None,
             worktree_dir="/wt/demo-implementer",
             base_commit="abc",
         )
@@ -280,6 +287,33 @@ class TestDispatchPopulatesRealDiff:
             assert lead_hop.artifact.files_changed == []
             assert lead_hop.artifact.diff_ref is None
             assert lead_hop.evidence is None
+
+
+class TestPinnedCommitSubject:
+    def test_a_task_that_carries_an_objective_names_its_commit_after_it(
+        self, tmp_path: Path
+    ) -> None:
+        repo_dir = tmp_path / "repo"
+        _init_git_repo(repo_dir)
+        with _seed_pod(tmp_path, "demo", codebase=str(repo_dir)):
+            _queue.enqueue_task_once(
+                "demo",
+                "You are a careful engineer.\n\nAdd the export button",
+                channel="http",
+                task={"objective": "Add the export button"},
+            )
+            (res,) = _sweep.dispatch_pod("demo", runner=_ImplementerWritesFile(), max_tasks=1)
+
+            implementer_hop = next(h for h in res.hops if h.role == "implementer")
+            assert implementer_hop.evidence is not None
+            commit = implementer_hop.evidence["commit"]
+            subject = subprocess.run(
+                ["git", "-C", str(repo_dir), "log", "-1", "--format=%s", commit],
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+            assert subject == "Add the export button"
 
 
 # ── TestDegradePaths: workdir pod, non-repo workspace, no git binary ────────

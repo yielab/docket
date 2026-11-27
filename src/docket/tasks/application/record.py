@@ -399,6 +399,7 @@ def build_hop_result(
             role,
             task_id=ctx.task.id,
             description=ctx.task.description,
+            objective=ctx.task.task.objective if ctx.task.task is not None else None,
             worktree_dir=claimed_worktree_dir(ctx.task),
             base_commit=wt.base_commit if wt is not None else "",
             prior_diff=prior_diff,

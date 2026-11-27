@@ -29,15 +29,16 @@ def hop_diff_probe(
     *,
     task_id: str,
     description: str,
+    objective: str | None,
     worktree_dir: str,
     base_commit: str,
     prior_diff: str = "",
 ) -> tuple[list[str], str | None, dict[str, Any] | None, str]:
-    """``(files_changed, diff_ref, evidence, diff)`` for a hop of task *task_id* (*description* is
-    the subject of the commit pinning the tree); ``diff_ref``/``evidence`` are the Implementer's,
-    and a non-Implementer hop whose diff equals *prior_diff* changed nothing. *worktree_dir* is
-    the task's worktree (``""`` when it runs in place) and *base_commit* the commit it started
-    from. See pod-dispatch.spec.md, "Implementer diff producer" and "Hop evidence"."""
+    """``(files_changed, diff_ref, evidence, diff)`` for a hop of task *task_id*; the commit
+    pinning the tree takes its subject from *objective*, else *description*. ``diff_ref`` and
+    ``evidence`` are the Implementer's; a non-Implementer hop whose diff equals *prior_diff*
+    changed nothing. *worktree_dir* is the task's worktree (``""`` in place), *base_commit* where
+    it started. See pod-dispatch.spec.md, "Implementer diff producer" and "Hop evidence"."""
     implementer = role == "implementer"
     member_codebase = str(_fleet.meta_get(member_id, "codebase", "") or "")
     cwd = _pod.resolve_member_cwd(member_id, worktree_dir, member_codebase)
@@ -50,10 +51,12 @@ def hop_diff_probe(
         if not diff or diff == prior_diff:
             return [], None, None, ""
         if worktree_dir:
-            _pin_hop_tree(cwd, task_id, description, role, in_worktree=True)
+            _pin_hop_tree(cwd, task_id, description, role, objective=objective, in_worktree=True)
         return files_changed, None, None, diff
     diff_ref = _git.git_current_branch(cwd) or None
-    commit = _pin_hop_tree(cwd, task_id, description, role, in_worktree=bool(worktree_dir))
+    commit = _pin_hop_tree(
+        cwd, task_id, description, role, objective=objective, in_worktree=bool(worktree_dir)
+    )
     if worktree_dir:
         base: str | None = base_commit or None
     else:
@@ -85,12 +88,19 @@ def _cut_at_word(text: str, limit: int) -> str:
 
 
 def _pin_hop_tree(
-    cwd: str, task_id: str, description: str, role: str, *, in_worktree: bool
+    cwd: str,
+    task_id: str,
+    description: str,
+    role: str,
+    *,
+    objective: str | None,
+    in_worktree: bool,
 ) -> str | None:
     """Pin the tree a hop left in a commit and return its sha, ``None`` on failure: committed on
     the task branch in a task worktree, a branchless snapshot in place. An agent normally leaves
     its work uncommitted, and the task branch would then stay at its base commit."""
-    first_line = description.strip().split("\n", 1)[0].strip()
+    text = (objective or "").strip() or description.strip()
+    first_line = text.split("\n", 1)[0].strip()
     subject = _cut_at_word(first_line, 72) or f"docket task {task_id}"
     message = f"{subject}\n\ndocket task {task_id}, {role} hop"
     if in_worktree:

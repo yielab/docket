@@ -193,6 +193,7 @@ def _probe(task: TaskRecord) -> tuple[list[str], str | None, dict[str, Any] | No
         "implementer",
         task_id=task.id,
         description=task.description,
+        objective=None,
         worktree_dir=_record.claimed_worktree_dir(task),
         base_commit=task.worktree.base_commit,
     )
