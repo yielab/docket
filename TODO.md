@@ -298,8 +298,7 @@ from `main`.
 
 ### P75-8 — The three roles against one role with a gate: the runs and the note
 
-**Status:** BLOCKED (needs the maintainer's go for the remote runs; the local runs on the gated tasks need no
-one) · **Model:** integrator · **Size:** L
+**Status:** BLOCKED (needs the maintainer's go for the remote runs) · **Model:** integrator · **Size:** L
 - **Done 2026-11-27, a local pilot** (commit `e5b2aee0`, the regression suite on the local model, three trials;
   `internal-docs/baselines/evals-v2/e5b2aee0/p75-8-team` and `p75-8-solo-gate`): on the six tasks both variants can
   run, `team` passed 16 of 18 trials and `solo-gate` 12 of 18 (paired difference -22.2 points, 95% -62.4 to +17.9:
@@ -315,8 +314,15 @@ one) · **Model:** integrator · **Size:** L
   green on the solution. One real trial per variant of `invoice-rounding` on the local model, in the jail: the
   gate ran and passed under both (`verification passed` in the trace), and both ended `done` with the hidden
   tests green.
-- **Left:** (1) the local runs of `solo-gate` and `team` on the gated tasks, three trials; (2) `team-cross` and a
-  hosted model, on the maintainer's go; (3) the tracked note.
+- **Done 2026-11-27, the local runs on the gated tasks** (commit `258c7358`, the eight tasks below, three trials;
+  `internal-docs/baselines/evals-v2/258c7358/p75-8-gated-team` and `p75-8-gated-solo-gate`, the gate skipped in no
+  trial): `team` passed 23 of 24 and `solo-gate` 21 of 24 (paired difference -8.3 points, 95% -35.2 to +18.6: no
+  detectable difference). All three `solo-gate` failures are `handoff-lead-decision`, whose rule is in the Lead's
+  memory and whose public test does not pin it: the gate passed and the task ended `done` on wrong work. Without
+  that task `solo-gate` passed 21 of 21 and `team` 20 of 21 (one Lead hop failed). `solo-gate` spent 19,052 counted
+  tokens per trial at the median against 30,438, and 56 s against 93 s. Limits: eight tasks whose public test
+  names the defect, one small model, and no task with a weak public check and a defect a Reviewer could see.
+- **Left:** (1) `team-cross` and a hosted model, on the maintainer's go; (2) the tracked note.
 - **Goal:** the tasks `solo-gate` can hold (`handoff-lead-decision`, `invoice-missing-migration`,
   `invoice-rounding`, `invoice-tenant-metadata`, `repo-map-32k-api`, `repo-map-32k-config`, `verify-not-edited`
   and `verify-step-turns-green`, named to `run`) under `solo-gate`, `team` and `team-cross`, three trials per

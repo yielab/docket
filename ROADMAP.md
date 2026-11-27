@@ -340,8 +340,10 @@ inside the Landlock jail is §7.1's. G has its client and its guide and waits fo
 team passed 16 of 18 trials and one role 12 of 18, the one role ending `done` on wrong work 6 times and the
 team never, at about twice the tokens; five of the six tasks gave the one role no real gate. Since
 2026-11-27 the gate is real: a `build` task declares its public check (`pod.verify`), the same command gates
-the Implementer under every variant, and `solo-gate` refuses a task with none; eight tasks carry one. The
-measurement itself waits for its runs on those tasks, the remote ones on the maintainer's go (P75-8). I is measured:
+the Implementer under every variant, and `solo-gate` refuses a task with none; eight tasks carry one. On
+those eight, locally, the team passed 23 of 24 trials and one role 21 of 24 at about 0.6 of the tokens: no
+detectable difference, and every failure of the one role is the task whose rule lives in the Lead's memory.
+The remote runs wait for the maintainer's go (P75-8). I is measured:
 most parked questions changed what happened next, on a small and clustered sample, and nothing is
 scheduled from it. M is measured and inconclusive, so no card follows. J has its recorded numbers; the
 guide for local servers and the live check of open-model APIs are not done. A, B and K are untouched.
