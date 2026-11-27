@@ -298,8 +298,8 @@ from `main`.
 
 ### P75-8 — The three roles against one role with a gate: the runs and the note
 
-**Status:** BLOCKED (needs the maintainer's go for the remote runs, and tasks with a public verify command) ·
-**Model:** integrator · **Size:** L
+**Status:** BLOCKED (needs the maintainer's go for the remote runs; the local runs on the gated tasks need no
+one) · **Model:** integrator · **Size:** L
 - **Done 2026-11-27, a local pilot** (commit `e5b2aee0`, the regression suite on the local model, three trials;
   `internal-docs/baselines/evals-v2/e5b2aee0/p75-8-team` and `p75-8-solo-gate`): on the six tasks both variants can
   run, `team` passed 16 of 18 trials and `solo-gate` 12 of 18 (paired difference -22.2 points, 95% -62.4 to +17.9:
@@ -308,11 +308,20 @@ from `main`.
   process did not close. The team spent 25,914 counted tokens per trial at the median against 12,100, and 105 s
   against 48 s. It is a pilot, not the measurement: five of the six tasks declare no public verify command, so
   `solo-gate` ran with an empty gate there, and one task keeps its decisions in the Lead's memory.
-- **Left:** (1) the gate must be real: give the capability suite's tasks a public verify command (2 of 12 have
-  one) or make `solo-gate` refuse a task without one; (2) `team-cross` and the capability suite on a hosted model,
-  on the maintainer's go; (3) the tracked note.
-- **Goal:** the regression suite under `solo-gate`, `team` and `team-cross`, three trials per task, pass@1 and
-  pass^3 with intervals and counted tokens, written up with method and data whatever it shows (D-93 choice 5).
+- **Done 2026-11-27, the gate is real:** a `build` task declares its public check as `pod.verify`, the trial sets
+  it as the Implementer's verify command under every variant, `check-solutions` proves the reference solution
+  passes it, and `solo-gate` refuses, naming each, a task with no public check (`specs/test-framework.md` 5.8.0,
+  "Team variants"). Six capability tasks gained the key and a new version; each check is red on the seed and
+  green on the solution. One real trial per variant of `invoice-rounding` on the local model, in the jail: the
+  gate ran and passed under both (`verification passed` in the trace), and both ended `done` with the hidden
+  tests green.
+- **Left:** (1) the local runs of `solo-gate` and `team` on the gated tasks, three trials; (2) `team-cross` and a
+  hosted model, on the maintainer's go; (3) the tracked note.
+- **Goal:** the tasks `solo-gate` can hold (`handoff-lead-decision`, `invoice-missing-migration`,
+  `invoice-rounding`, `invoice-tenant-metadata`, `repo-map-32k-api`, `repo-map-32k-config`, `verify-not-edited`
+  and `verify-step-turns-green`, named to `run`) under `solo-gate`, `team` and `team-cross`, three trials per
+  task, pass@1 and pass^3 with intervals and counted tokens, written up with method and data whatever it shows
+  (D-93 choice 5). `handoff-lead-decision` keeps its decision in the Lead's memory: report it apart.
 - **Acceptance:** the three result directories under `internal-docs/baselines/evals-v2/<sha>/` and one tracked
   note that states the result and its limits; the README sentence about roles agrees with it.
 
@@ -342,9 +351,10 @@ integrator · **Size:** M
 
 **Phase 75, wave 75-A (2026-11-27).** Found by the workers and at integration, none a card yet:
 
-- *`solo-gate` runs with an empty gate when a task has no public verify command:* the step carries `verify: true`
-  and the pod declares none, so the task ends `done` unchecked (`evals/evaluator/variant.py::_solo_gate`; five of
-  the six regression tasks, P75-8's pilot). Trigger: fired; it is the first thing P75-8 needs.
+- *`nightly --variant solo-gate` is always refused on the shipped regression suite:* five of its tasks have no
+  public check and one is a `routine` pod, so the flag serves `nightly` only for `team-cross`; a `solo-gate` run
+  names its tasks with `run`. Trigger: the next change to `nightly`'s options, or a regression task that gains a
+  public check.
 - *The eval summary does not name the variant:* `evals/evaluator/report.py` writes `summary.md`'s verdict line
   without it, and two `team-cross` runs with different Reviewer models pair as one variant. Trigger: P75-8's
   first comparison across variants.
@@ -366,12 +376,6 @@ integrator · **Size:** M
   and `tests/integration/interfaces/http/test_service_manager.py::test_the_options_given_to_start_come_back_after_a_stop_and_one_given_replaces_its_own`.
   `tests/guards/test_no_removed_cli_names.py` failed again under the same load: a second sighting, with the
   machine shared by five other test runs.
-- *Trigger fired: the two sqlite tests of `test_record_store_conformance.py` sit at the integration ceiling.*
-  `TestRead::test_rows_over_the_bound_are_counted_as_cut[sqlite]` and
-  `TestExport::test_csv_header_is_the_columns_and_the_count_is_every_row[sqlite]` take 8.2 s and 7.9 s alone on
-  an idle machine against the 10 s ceiling, and 17.8 s and 15.5 s in the serial no-sandbox run of 2026-11-27,
-  where they were the only two failures. They failed in four of this wave's five suite runs. Next: a card that
-  makes the two tests cheaper (what they insert to cross the bound), not a higher ceiling.
 - *A loopback of its own inside the Landlock jail:* an unprivileged network namespace is available on the
   maintainer's machine (`unshare -rn true` exits 0). The decision is ROADMAP §7.1; the anchors are
   `sandbox/jail.py:38` and `sandbox/landlock.py`'s socket filter.
@@ -702,8 +706,8 @@ that already own the files.
   - `decide_task_tokens` is untouched: the budget end of a conversation is decided in the executor
     (`conversation_ends_on_budget`). Trigger: a second consumer of "ended after an answered turn".
   - Flakes under load, each passing alone, seen once: `tests/guards/test_no_removed_cli_names.py` (a 2 s timing
-    bound), `test_record_store_conformance.py` (two sqlite tests: the row cut, the CSV header) and
-    `test_bash_background.py::TestTheTurnLeavesNoOrphan`. A second failure of the same test is its trigger.
+    bound) and `test_bash_background.py::TestTheTurnLeavesNoOrphan` (the two sqlite tests of
+    `test_record_store_conformance.py` listed here were made cheap on 2026-11-27: five rows, not three hundred). A second failure of the same test is its trigger.
 - *Phase 56 close (the real run and the gates, 2026-10-30).*
   - Real evidence: the live Hacker News test (retired by P69-11; now the `hn-digest-records` capability task) ran the `hacker-news` recipe against
     `hn.algolia.com` and the local model; the fourth run passed (see P56-22 in the archive). The write path of a declared
