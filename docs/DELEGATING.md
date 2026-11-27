@@ -57,10 +57,11 @@ Install it with:  pip install 'docket[mcp]'
 (uv projects:      uv sync --extra mcp   or   uv pip install 'docket[mcp]')
 ```
 
-With it installed, the server prints one line to stderr (stdout carries the protocol) and waits:
+With it installed, the server prints one line to stderr (stdout carries the protocol) and waits.
+After the command's own name, the line reads:
 
 ```text
-docket start --mcp: stdio transport starting (12 tools: status, pods, queue, runs, inbox, escalations, usage, delegate, dispatch, retry, resolve, task_pregrant) — Ctrl-C/EOF to stop
+stdio transport starting (12 tools: status, pods, queue, runs, inbox, escalations, usage, delegate, dispatch, retry, resolve, task_pregrant)
 ```
 
 **Register it with your assistant.** Every MCP-capable assistant has its own place for this, so
@@ -83,7 +84,7 @@ look-but-do-not-touch connection, add `--read-only`:
 ```
 
 ```text
-docket start --mcp: stdio transport starting (7 tools: status, pods, queue, runs, inbox, escalations, usage) — Ctrl-C/EOF to stop
+stdio transport starting (7 tools: status, pods, queue, runs, inbox, escalations, usage)
 ```
 
 **The tools.**

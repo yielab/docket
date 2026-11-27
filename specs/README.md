@@ -22,6 +22,7 @@ specs/
 │   ├── api-keys.spec.md                  # Provider credentials
 │   ├── audit.spec.md                     # Audit log events, hash-chained + verify
 │   ├── cost-tracking.spec.md             # Usage/cost reporting, budget caps and auto-pause
+│   ├── linear-client.spec.md             # The Linear client: a plan-of-record client of API 6 that polls
 │   ├── mcp-client.spec.md                # MCP client: pluggable tool servers
 │   ├── model-profiles.spec.md            # Role→model policy and pinning
 │   ├── observability-export.spec.md      # Neutral span model and export policy over the trace store
@@ -101,6 +102,7 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 | Audit | 3.5.1 | Implemented |
 | Config Format | 2.14.0 | Implemented |
 | Cost Tracking | 2.2.0 | Implemented, recorded dollars unavailable |
+| Linear Client | 1.1.0 | Implemented against a fake Linear server; not run on a real workspace |
 | Model Profiles | 7.6.0 | Complete |
 | Observability Export | 3.3.0 | Implemented and live |
 | Pipeline Format | 4.8.0 | Implemented |

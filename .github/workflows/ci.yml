@@ -95,6 +95,9 @@ jobs:
       - name: End-to-end journeys
         run: uv run pytest tests/e2e -n auto -q
 
+      - name: Linear client package
+        run: uv run pytest packages/docket-linear/tests -q
+
   # No sandbox backend: the default suite on a host where detection reports "none"
   # (scripts/maint/pytest-without-sandbox.sh). Forcing DOCKET_SANDBOX_BACKEND=none is not
   # this check; a fixture that deletes the variable falls back to detection.

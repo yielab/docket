@@ -276,7 +276,7 @@ you run one of them, and `docket inbox` shows the task under `Failed` until you 
   the terminal, so it ends with the terminal.
 - **A reboot with nobody logged in** brings the service back only if linger is on (Linux).
 
-**Check on it.** `docket status` has a `docket start:` row that reads `running` or `not running`.
+**Check on it.** `docket status` has a row for the service that reads `running` or `not running`.
 The service also answers `GET /health` on its address with no token. If knowing overnight matters
 more than seeing it in the morning, point a monitor you already run at that address, from the same
 machine or another; docket does not watch itself.
