@@ -1,11 +1,11 @@
 # Security Gates Specification
 
-**Version**: 3.25.1
+**Version**: 3.26.0
 **Status**: Implemented. Every tool call a docket turn makes passes one gate (the command
 classifier plus `pre_tool_call` policies); approvals live in one store, each backed by an escalation answered over CLI, HTTP,
 MCP and Telegram. `docket init` turns the exec jail on where a backend is detected; it fails
 closed when on without a usable backend.
-**Last Updated**: 2026-11-08
+**Last Updated**: 2026-11-26
 
 ## Purpose
 
@@ -1466,6 +1466,25 @@ material, may be read as saying otherwise.
    JSON surfaces carry `networkEnforced` (true only when that fact holds and the mode is `none`).
    `docket pod show --json` and the pod answers of the HTTP API carry `network.enforced`, the same
    boolean, beside `{mode, scope}`.
+   **Loopback under `none` (a limit, not a leak).** `none` is "no network", and on the Landlock
+   backend that includes loopback: the seccomp filter of requirement 10 of "Exec sandbox for the `bash` tool"
+   returns `EPERM` for `socket(AF_INET)` and `socket(AF_INET6)` (`sandbox/landlock.py`), so inside
+   the jail a child cannot create a TCP or UDP socket at all, `127.0.0.1` and `::1` included, and a
+   test that binds a local port fails there and passes on the host. `AF_UNIX` is not filtered: a
+   child binds, listens and connects a Unix socket under a writable root. Per backend: **Landlock**
+   denies loopback (`EPERM` from `socket`; run by `test_network_lockdown.py`); **Docker** adds
+   `--network none` (`sandbox/docker.py`), which leaves the container its own `lo`, so a server and
+   its client inside one jailed command reach each other and nothing outside (run by
+   `test_network_lockdown.py`; the loopback itself is Docker's behaviour, not docket's code);
+   **Seatbelt** ends its fixed profile with `(deny network*)` after `(deny default)` and grants no
+   loopback exception (`sandbox/seatbelt.py`), so a bind is denied by the profile as written (read
+   from the profile, not run: the macOS case has no test on a Linux host). Under `open` the same
+   TCP bind succeeds on Landlock. No backend gives a jailed command a loopback with the host's
+   network cut by docket's code alone; a network namespace for the Landlock jail is not part of
+   this contract. The ways out for a command that needs a local port are a Unix socket, the
+   Docker backend (`docket setup sandbox backend docker`, whose image must hold the command's
+   toolchain) or, for a pod, `docket pod set network open --widen`, which opens every host, not
+   only loopback (requirement 7 above).
 8. **A `fetch` URL that carries a credential is refused, at every host.** A GET's URL carries
    whatever the model writes into it, to a host nobody vetted; a key belongs in a declared service
    (service-client.spec.md), never in the model's hand. The `fetch` handler **MUST** refuse, before
