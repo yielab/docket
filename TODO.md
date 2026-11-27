@@ -234,7 +234,7 @@ from `main`.
 
 ### P75-6 — The eval lane runs a suite under a named team variant
 
-**Status:** IN-PROGRESS (@p75-6) · **Model:** Sonnet · **Size:** L
+**Status:** DONE 2026-11-27 · **Model:** Sonnet · **Size:** L
 - **Trigger (gap H, D-93 choice 5):** the three roles have never been measured against one role with a gate. A
   task may name a `pipeline` (`evals/evaluator/task.py:144`) and the world pins a model per role
   (`evals/evaluator/world.py:181`), but a run cannot put every task of a suite under one team variant and the
