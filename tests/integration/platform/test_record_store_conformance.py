@@ -345,10 +345,10 @@ class TestRead:
         assert joined.rows == [("b", 9)]
 
     def test_rows_over_the_bound_are_counted_as_cut(self, store: RecordStore) -> None:
-        for n in range(300):
+        for n in range(5):
             store.add("listings", {"url": f"u{n}", "price": n}, ORIGIN)
-        out = store.read("SELECT url FROM listings ORDER BY _id", ReadLimits(200, 10_000_000))
-        assert (len(out.rows), out.cut) == (200, 100)
+        out = store.read("SELECT url FROM listings ORDER BY _id", ReadLimits(3, 10_000_000))
+        assert (len(out.rows), out.cut) == (3, 2)
         assert out.rows[0] == ("u0",)
 
     def test_rows_over_the_character_bound_are_counted_as_cut(self, store: RecordStore) -> None:
@@ -381,15 +381,15 @@ class TestExport:
     def test_csv_header_is_the_columns_and_the_count_is_every_row(
         self, store: RecordStore, tmp_path: Path
     ) -> None:
-        for n in range(300):
+        for n in range(5):
             store.add("listings", {"url": f"u{n}", "price": n}, ORIGIN)
         out = tmp_path / "out.csv"
         statement = "SELECT url, price FROM listings ORDER BY _id"
-        written = store.export(statement, out, "csv", ReadLimits())
+        written = store.export(statement, out, "csv", ReadLimits(max_rows=2, max_chars=10))
         rows = list(csv.reader(out.open(encoding="utf-8")))
-        assert written == 300
+        assert written == 5
         assert rows[0] == ["url", "price"]
-        assert len(rows) == 301
+        assert len(rows) == 6
         assert rows[2] == ["u1", "1"]
 
     def test_markdown_is_a_table_with_pipes_escaped(
