@@ -27,6 +27,7 @@ from evals.evaluator.graders import GradeContext, grade, passed
 from evals.evaluator.operator import run_operator
 from evals.evaluator.task import Graders
 from evals.evaluator.taxonomy import classify
+from evals.evaluator.variant import DEFAULT_VARIANT
 from evals.evaluator.verify import RECORDS_ENV, run_hidden
 from evals.evaluator.world import TrialWorld, build_world
 
@@ -66,6 +67,8 @@ class TrialSpec:
     apply: tuple[str, ...] = ()
     fetch_domains: tuple[str, ...] = ()
     records: tuple[str, ...] = ()
+    variant: str = DEFAULT_VARIANT
+    reviewer_model: str = ""
 
 
 @dataclass
@@ -92,6 +95,8 @@ class TrialRecord:
     reason: str = ""
     passed: bool = False
     schema: int = SCHEMA
+    variant: str = DEFAULT_VARIANT
+    reviewer_model: str = ""
 
 
 class _EnvCredentials:
@@ -125,8 +130,9 @@ def _scrub(value: Any, secrets: tuple[str, ...]) -> Any:
 
 
 def append_record(path: Path, record: TrialRecord, secrets: tuple[str, ...] = ()) -> None:
-    """Append *record*, scrubbed, as one JSON line to *path*."""
-    line = json.dumps(scrub(asdict(record), secrets), sort_keys=True)
+    """Append *record*, scrubbed, as one JSON line to *path*; `reviewer_model` is written only when set."""
+    row = {k: v for k, v in asdict(record).items() if v or k != "reviewer_model"}
+    line = json.dumps(scrub(row, secrets), sort_keys=True)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as out:
         out.write(line + "\n")
@@ -184,6 +190,7 @@ def _run(
         blueprint=spec.blueprint,
         pipeline=spec.pipeline,
         credential_env=spec.credential_env,
+        reviewer_model=spec.reviewer_model,
     )
     for target in spec.apply:
         world.docket("pod", "update", target, "--pod", world.pod)
@@ -254,6 +261,8 @@ def _run(
         status=outcome.status,
         reason=outcome.reason,
         passed=passed(graded),
+        variant=spec.variant,
+        reviewer_model=spec.reviewer_model,
     )
 
 

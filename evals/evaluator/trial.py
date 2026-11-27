@@ -8,6 +8,7 @@ from typing import Any
 
 from evals.evaluator.record import TrialRecord, TrialSpec, run_trial
 from evals.evaluator.task import Task
+from evals.evaluator.variant import DEFAULT_VARIANT, pipeline_for
 
 DEFAULT_TURN_S = 120
 DEFAULT_VERIFY_S = 300
@@ -23,8 +24,10 @@ def spec_for(
     base_url: str = "",
     credential: str = "",
     credential_env: Mapping[str, str] | None = None,
+    variant: str = DEFAULT_VARIANT,
+    reviewer_model: str = "",
 ) -> TrialSpec:
-    """The trial of *task* by *model* on *provider* at *epoch*; the task decides the rest."""
+    """The trial of *task* by *model* on *provider* at *epoch* under *variant*; the task decides the rest."""
     spec = task.spec
     operator: dict[str, str] = {"approval": spec.operator.approval}
     if spec.operator.consult is not None:
@@ -53,7 +56,7 @@ def spec_for(
         credential=credential,
         credential_env=dict(credential_env or {}),
         epoch=epoch,
-        pipeline=(task.path / spec.pipeline).read_text(encoding="utf-8") if spec.pipeline else None,
+        pipeline=pipeline_for(task, variant),
         memory={
             role: (task.path / rel).read_text(encoding="utf-8")
             for role, rel in spec.pod.memory.items()
@@ -66,6 +69,8 @@ def spec_for(
         ),
         fetch_domains=tuple(spec.pod.fetch_domains),
         records=tuple(spec.records),
+        variant=variant,
+        reviewer_model=reviewer_model,
     )
 
 

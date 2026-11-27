@@ -94,10 +94,11 @@ def build_world(
     pipeline: str | None = None,
     credential_env: Mapping[str, str] | None = None,
     env: Mapping[str, str] | None = None,
+    reviewer_model: str = "",
 ) -> TrialWorld:
     """A fresh world under *root*: *seed* committed as `repo/`, a *blueprint* pod, *model* on
-    *provider* for every role. A custom endpoint gives *base_url* and, for the full tool surface, a
-    *credential*; *credential_env* reaches only the `provider add` call."""
+    *provider* for every role (the Reviewer on *reviewer_model* when given). A custom endpoint gives
+    *base_url* and a *credential*; *credential_env* reaches only the `provider add` call."""
     if max_tokens < MIN_MAX_TOKENS:
         raise ValueError(f"max_tokens must be at least {MIN_MAX_TOKENS}, got {max_tokens}")
     world = TrialWorld(root, seed, base_url=base_url, env=env)
@@ -109,6 +110,8 @@ def build_world(
     _register_model(
         world, provider, model, (base_url, credential), (max_tokens, context_window), credential_env
     )
+    if reviewer_model:
+        world.docket("setup", "model", "set", "reviewer", f"{provider}/{reviewer_model}")
     return world
 
 

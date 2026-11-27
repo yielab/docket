@@ -126,3 +126,52 @@ def test_the_compare_subcommand_prints_the_paired_table(tmp_path: Path) -> None:
         app, ["compare", "--base", str(tmp_path / "nope"), "--head", str(head)]
     )
     assert missing.exit_code == 1
+
+
+def _variant_run(directory: Path, variant: str | None, passes: dict[str, int], spent: int) -> Path:
+    extra: dict[str, Any] = {"tokens": {"implementer": {"input": spent - 20, "output": 20}}}
+    if variant is not None:
+        extra["variant"] = variant
+    lines = [line for task, count in passes.items() for line in epochs(task, count, **extra)]
+    return write_run(directory, lines)
+
+
+def test_compare_refuses_two_variants_unless_asked_and_then_prints_both_differences(
+    tmp_path: Path,
+) -> None:
+    base = _variant_run(tmp_path / "base", None, {"a@1": 3, "b@1": 1}, 400)
+    head = _variant_run(tmp_path / "head", "solo-gate", {"a@1": 3, "b@1": 2}, 120)
+    args = ["compare", "--base", str(base), "--head", str(head)]
+
+    refused = CliRunner().invoke(app, args)
+    allowed = CliRunner().invoke(app, [*args, "--across-variants"])
+
+    assert refused.exit_code == 1 and refused.output.startswith("FAIL")
+    assert "team" in refused.output and "solo-gate" in refused.output
+    assert allowed.exit_code == 0, allowed.output
+    assert "variants: base team, head solo-gate" in allowed.output
+    assert "2 paired tasks: difference +16.7 points" in allowed.output
+    assert "counted tokens per trial: base 400, head 120, difference -280 (2 paired tasks)" in (
+        allowed.output
+    )
+
+
+def test_two_runs_of_one_variant_pair_without_the_flag(tmp_path: Path) -> None:
+    base = _variant_run(tmp_path / "base", "solo-gate", {"a@1": 3}, 100)
+    head = _variant_run(tmp_path / "head", "solo-gate", {"a@1": 2}, 100)
+
+    done = CliRunner().invoke(app, ["compare", "--base", str(base), "--head", str(head)])
+
+    assert done.exit_code == 0, done.output
+    assert "variants:" not in done.output
+
+
+def test_a_run_that_holds_two_variants_cannot_be_paired(tmp_path: Path) -> None:
+    mixed = write_run(
+        tmp_path / "mixed",
+        [trial("a@1", True, variant="team"), trial("a@1", True, variant="solo-gate")],
+    )
+    head = _variant_run(tmp_path / "head", "team", {"a@1": 3}, 100)
+
+    with pytest.raises(ComparisonError, match="more than one variant"):
+        compare_runs(head, mixed)

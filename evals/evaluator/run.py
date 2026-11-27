@@ -2,7 +2,9 @@
 
 uv run python -m evals.evaluator.run check-solutions [SUITE|TASK]
 uv run python -m evals.evaluator.run run SELECTOR --provider P --model M [--epochs N] [--out DIR]
-uv run python -m evals.evaluator.run nightly [--base DIR|SHA] [--out DIR]
+    [--variant solo-gate|team|team-cross --reviewer-model ID]
+uv run python -m evals.evaluator.run nightly [--base DIR|SHA] [--out DIR] [--variant ...]
+uv run python -m evals.evaluator.run compare --base DIR|SHA --head DIR [--across-variants]
 uv run python -m evals.evaluator.run online-report --home HOME [--trend]
 uv run python -m evals.evaluator.run promote TASK_ID --pod POD --home HOME [--out DIR]
 """
@@ -19,7 +21,13 @@ from typing import Annotated, Any, Literal
 
 import typer
 
-from evals.evaluator.compare import ComparisonError, compare_runs, render, resolve_run
+from evals.evaluator.compare import (
+    ComparisonError,
+    compare_runs,
+    render,
+    resolve_run,
+    run_variant,
+)
 from evals.evaluator.graders import GradeContext, grade_one
 from evals.evaluator.label import DIFF_FILE, read_label
 from evals.evaluator.nightly import (
@@ -39,6 +47,7 @@ from evals.evaluator.online import HomeError, online_report
 from evals.evaluator.promote import DEFAULT_OUT, PromoteError, promote
 from evals.evaluator.report import read_trials
 from evals.evaluator.task import REFERENCE_RECORDS, Grader, Task, TaskError, discover
+from evals.evaluator.variant import DEFAULT_VARIANT, VariantError, check_variant
 from evals.evaluator.verify import RECORDS_ENV, SOLUTION_CHECK_ENV, run_hidden
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[1] / "tasks"
@@ -197,10 +206,16 @@ def check_solutions(
 def compare(
     base: Annotated[str, typer.Option(help="a run directory or a base sha")],
     head: Annotated[Path, typer.Option(help="the run directory to judge")] = DEFAULT_HEAD,
+    across_variants: Annotated[
+        bool, typer.Option(help="pair runs of different team variants")
+    ] = False,
 ) -> None:
-    """Pair a run with a base by task@version and print the difference; exit 1 if a run is missing."""
+    """Pair a run with a base by task@version and print the difference; exit 1 if a run is missing
+    or the two ran different team variants."""
     try:
-        result = compare_runs(resolve_run(str(head)), resolve_run(base))
+        result = compare_runs(
+            resolve_run(str(head)), resolve_run(base), across_variants=across_variants
+        )
     except (ComparisonError, OSError) as error:
         typer.echo(f"FAIL {error}")
         raise typer.Exit(1) from error
@@ -213,6 +228,22 @@ def _discover(root: Path, selector: str | None) -> list[Task]:
     except TaskError as error:
         typer.echo(f"FAIL {error}")
         raise typer.Exit(1) from error
+
+
+def _check_variant(tasks: list[Task], variant: str, reviewer_model: str) -> None:
+    try:
+        check_variant(tasks, variant, reviewer_model)
+    except VariantError as error:
+        typer.echo(f"FAIL {error}")
+        raise typer.Exit(1) from error
+
+
+VariantOption = Annotated[
+    str, typer.Option(help="the team: solo-gate, team (the default) or team-cross")
+]
+ReviewerModelOption = Annotated[
+    str, typer.Option(help="team-cross: the Reviewer's model, on the same provider")
+]
 
 
 @app.command("run")
@@ -228,6 +259,8 @@ def run(
     ] = None,
     max_tokens: Annotated[int, typer.Option(min=4000, help="the reply bound")] = DEFAULT_MAX_TOKENS,
     root: Annotated[Path, typer.Option(help="the tasks directory")] = DEFAULT_ROOT,
+    variant: VariantOption = DEFAULT_VARIANT,
+    reviewer_model: ReviewerModelOption = "",
 ) -> None:
     """Run the selected tasks against a model, then write trials.jsonl, summary.md and summary.json."""
     keys: dict[str, str] = {}
@@ -237,6 +270,7 @@ def run(
             raise typer.Exit(1)
         keys[credential_env] = os.environ[credential_env]
     tasks = _discover(root, selector)
+    _check_variant(tasks, variant, reviewer_model)
     if not tasks:
         typer.echo(f"no tasks under {root.name}/ for {selector!r}: nothing to run")
         return
@@ -251,6 +285,8 @@ def run(
         base_url=base_url,
         credential=LOCAL_CREDENTIAL if base_url and not keys else "",
         credential_env=keys,
+        variant=variant,
+        reviewer_model=reviewer_model,
     )
     typer.echo((target / "summary.md").read_text(encoding="utf-8"), nl=False)
 
@@ -265,16 +301,24 @@ def nightly(
     epochs: Annotated[int, typer.Option(min=1, help="trials per task")] = NIGHTLY_EPOCHS,
     max_tokens: Annotated[int, typer.Option(min=4000, help="the reply bound")] = DEFAULT_MAX_TOKENS,
     root: Annotated[Path, typer.Option(help="the tasks directory")] = DEFAULT_ROOT,
+    variant: VariantOption = DEFAULT_VARIANT,
+    reviewer_model: ReviewerModelOption = "",
 ) -> None:
-    """Run `regression` on the local endpoint at this commit; exit 1 naming a task that regressed."""
+    """Run `regression` on the local endpoint at this commit; exit 1 naming a task that regressed
+    or a base that ran another team variant."""
     base_records: list[dict[str, Any]] | None = None
     if base is not None:
         try:
             base_records = read_trials(resolve_run(base))
+            base_variant = run_variant(base_records)
         except (ComparisonError, OSError) as error:
             typer.echo(f"FAIL {error}")
             raise typer.Exit(1) from error
+        if base_variant != variant:
+            typer.echo(f"FAIL the base ran {base_variant} and this run is {variant}")
+            raise typer.Exit(1)
     tasks = _discover(root, NIGHTLY_SUITE)
+    _check_variant(tasks, variant, reviewer_model)
     if not tasks:
         typer.echo(f"no tasks in suite {NIGHTLY_SUITE!r} under {root.name}/: nothing to run")
         return
@@ -289,6 +333,8 @@ def nightly(
         base_url=base_url,
         credential=LOCAL_CREDENTIAL,
         base=base,
+        variant=variant,
+        reviewer_model=reviewer_model,
     )
     typer.echo((target / "summary.md").read_text(encoding="utf-8"), nl=False)
     if base_records is None:

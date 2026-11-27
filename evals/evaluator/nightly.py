@@ -17,6 +17,7 @@ from evals.evaluator.metrics import Record, counted
 from evals.evaluator.report import read_trials, write_report
 from evals.evaluator.task import Task
 from evals.evaluator.trial import run_task
+from evals.evaluator.variant import DEFAULT_VARIANT
 
 LOCAL_PROVIDER = "local"
 LOCAL_MODEL = "qwen3.6-35b-a3b"
@@ -107,9 +108,11 @@ def run_suite(
     credential: str = "",
     credential_env: Mapping[str, str] | None = None,
     base: str | None = None,
+    variant: str = DEFAULT_VARIANT,
+    reviewer_model: str = "",
 ) -> list[dict[str, Any]]:
-    """Run each task for *epochs* epochs into `out/trials.jsonl`, write the summary beside it and
-    return the run's records. A key reaches the trial only through *credential_env*."""
+    """Run each task for *epochs* epochs under *variant* into `out/trials.jsonl`, write the summary
+    beside it and return the run's records. A key reaches the trial only through *credential_env*."""
     for task in tasks:
         run_task(
             task,
@@ -121,6 +124,8 @@ def run_suite(
             base_url=base_url,
             credential=credential,
             credential_env=credential_env,
+            variant=variant,
+            reviewer_model=reviewer_model,
         )
     records = read_trials(out)
     write_report(out, records, base)

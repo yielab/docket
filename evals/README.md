@@ -76,6 +76,26 @@ for a hosted or custom endpoint), runs each task for `--epochs` trials and write
 with `--base` it exits 1 naming a task that regressed. `compare` pairs a run with a base by
 `task@version` and prints the difference; it exits 1 if a run is missing.
 
+## Run a suite under another team
+
+`run` and `nightly` take `--variant`, so the same suite measures the roles themselves:
+
+```bash
+uv run python -m evals.evaluator.run nightly --variant solo-gate --out evals-out/solo
+uv run python -m evals.evaluator.run nightly --variant team --out evals-out/team
+uv run python -m evals.evaluator.run run regression --provider NAME --model ID --epochs 3 \
+  --variant team-cross --reviewer-model OTHER-ID
+uv run python -m evals.evaluator.run compare --base evals-out/team --head evals-out/solo --across-variants
+```
+
+`team` is the default team. `solo-gate` is one Implementer step with the task's own `verify:`
+(or the Implementer's own check), no Lead and no Reviewer, and it refuses, before any trial, a
+task it cannot express (a `reviewer` case has no Implementer step). `team-cross` is `team` with the
+Reviewer on `--reviewer-model`, a second model of the same provider. Each record names its
+`variant`; a record with none ran `team`. `compare` and `nightly --base` refuse two variants;
+`compare --across-variants` pairs them and prints the paired pass@1 and counted-token differences.
+The rules are in the spec, "Team variants".
+
 ## Watch production, and turn a real failure into a task
 
 ```bash

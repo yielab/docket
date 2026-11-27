@@ -231,3 +231,143 @@ def test_run_refuses_a_remote_key_variable_that_is_not_set(
 
     assert done.exit_code == 1 and "EVAL_TEST_KEY" in done.output
     assert not out.exists()
+
+
+TODAYS_RECORD_KEYS = {
+    "task", "suite", "model", "docket_commit", "epoch", "prompt_hashes", "graders",
+    "failure_class", "tokens", "wall_s", "asks", "denials", "trace_skeleton",
+    "transcript_path", "verifier", "status", "reason", "passed", "schema",
+}  # fmt: skip
+
+DONE = {"required": ["outcome.hidden_tests", {"outcome.task_status": {"status": "done"}}]}
+
+
+def _run_variant(
+    root: Path, out: Path, base_url: str, *flags: str
+) -> tuple[Any, list[dict[str, Any]]]:
+    done = runner.invoke(
+        app,
+        [
+            *("run", "regression", "--root", str(root), "--provider", "lab", "--model", "m"),
+            *("--epochs", "1", "--out", str(out), "--base-url", base_url, *flags),
+        ],
+    )
+    found = out / "trials.jsonl"
+    lines = found.read_text(encoding="utf-8").splitlines() if found.is_file() else []
+    return done, [json.loads(line) for line in lines]
+
+
+def _fixing_script() -> dict[str, list[Step]]:
+    return {
+        "lead": [say("Plan: fix add().")],
+        "implementer": [write_file("calc.py", FIXED), say("add() adds.")],
+        "reviewer": [say("APPROVE")],
+    }
+
+
+def test_a_suite_under_solo_gate_runs_one_hop_per_task_and_the_record_names_it(
+    make_task: TaskBuilder, tmp_path: Path
+) -> None:
+    root = _tree(lambda: make_task(graders=DONE))
+    with FakeModel(script=_fixing_script()) as model:
+        done, (record,) = _run_variant(
+            root, tmp_path / "out", model.base_url, "--variant", "solo-gate"
+        )
+
+    assert done.exit_code == 0, done.output
+    assert record["variant"] == "solo-gate" and "reviewer_model" not in record
+    assert record["passed"] is True and record["status"] == "done"
+    hops = [step for step in record["trace_skeleton"] if step[0] == "hop_started"]
+    assert [step[1] for step in hops] == ["implementer"]
+    assert model.by_role("lead") == [] and model.by_role("reviewer") == []
+
+
+def test_a_suite_under_team_is_todays_record_plus_the_variant_key(
+    make_task: TaskBuilder, tmp_path: Path
+) -> None:
+    root = _tree(lambda: make_task(graders=DONE))
+    with FakeModel(script=_fixing_script()) as model:
+        _, (named,) = _run_variant(root, tmp_path / "a", model.base_url, "--variant", "team")
+    with FakeModel(script=_fixing_script()) as model:
+        _, (bare,) = _run_variant(root, tmp_path / "b", model.base_url)
+
+    for record in (named, bare):
+        assert set(record) == TODAYS_RECORD_KEYS | {"variant"}
+        assert record["variant"] == "team"
+        hops = [step[1] for step in record["trace_skeleton"] if step[0] == "hop_started"]
+        assert hops == ["lead", "implementer", "reviewer"]
+
+
+def test_team_cross_pins_the_reviewer_to_the_named_model_and_records_it(
+    make_task: TaskBuilder, tmp_path: Path
+) -> None:
+    root = _tree(lambda: make_task(graders=DONE))
+    flags = ["--variant", "team-cross", "--reviewer-model", "second"]
+    with FakeModel(script=_fixing_script(), models=("m", "second")) as model:
+        done, (record,) = _run_variant(root, tmp_path / "out", model.base_url, *flags)
+
+    assert done.exit_code == 0, done.output
+    assert (record["variant"], record["reviewer_model"], record["model"]) == (
+        "team-cross",
+        "second",
+        "lab/m",
+    )
+    served = {role: {r.body["model"] for r in model.by_role(role)} for role in _fixing_script()}
+    assert served == {"lead": {"m"}, "implementer": {"m"}, "reviewer": {"second"}}
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [
+        ["--variant", "duo"],
+        ["--variant", "team-cross"],
+        ["--variant", "team", "--reviewer-model", "second"],
+    ],
+    ids=["unknown", "cross-without-model", "model-without-cross"],
+)
+def test_a_variant_the_flags_do_not_make_is_refused_before_any_trial(
+    make_task: TaskBuilder, tmp_path: Path, flags: list[str]
+) -> None:
+    root = _tree(make_task)
+    done, lines = _run_variant(root, tmp_path / "out", "http://127.0.0.1:9/v1", *flags)
+
+    assert done.exit_code == 1 and done.output.startswith("FAIL"), done.output
+    assert lines == [] and not (tmp_path / "out").exists()
+
+
+def test_solo_gate_refuses_the_whole_run_naming_a_task_it_cannot_express(
+    make_task: TaskBuilder, tmp_path: Path
+) -> None:
+    root = _tree(make_task)
+    judge = make_task("judge", pipeline="pipeline.yaml")
+    (judge / "pipeline.yaml").write_text(
+        "name: j\nsteps:\n  - review: reviewer\n    verdict: [APPROVE, REQUEST-CHANGES]\n",
+        encoding="utf-8",
+    )
+    done, lines = _run_variant(
+        root, tmp_path / "out", "http://127.0.0.1:9/v1", "--variant", "solo-gate"
+    )
+
+    assert done.exit_code == 1 and "judge" in done.output, done.output
+    assert lines == [] and not (tmp_path / "out").exists()
+
+
+def test_nightly_refuses_a_base_of_another_variant_before_running(
+    make_task: TaskBuilder, tmp_path: Path
+) -> None:
+    root = _tree(make_task)
+    base = write_run(
+        tmp_path / "base", [{**line, "variant": "solo-gate"} for line in tasks({"fix-add@1": 3})]
+    )
+    out = tmp_path / "out"
+
+    done = runner.invoke(
+        app,
+        [
+            *("nightly", "--root", str(root), "--base", str(base), "--out", str(out)),
+            *("--base-url", "http://127.0.0.1:9/v1"),
+        ],
+    )
+
+    assert done.exit_code == 1 and "solo-gate" in done.output and "team" in done.output
+    assert not out.exists()
