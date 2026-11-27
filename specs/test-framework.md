@@ -1,8 +1,8 @@
 # Test Framework
 
-**Version**: 5.6.3
+**Version**: 5.7.0
 **Status**: Active
-**Last Updated**: 2026-11-15
+**Last Updated**: 2026-11-26
 
 ## Overview
 
@@ -327,6 +327,40 @@ A trial record **MUST** carry: `task@version`, suite, model id, docket commit, t
 each role (read from the hop manifest), epoch, each grader's result, the failure class, tokens by
 role, wall seconds, approvals and questions asked, denials, the trace skeleton, and the transcript
 path. The record carries a schema version.
+
+#### Team variants
+
+`run` and `nightly` take `--variant`, so one suite can be measured under three teams. The same
+tasks, hidden checks and graders run under each; only the team changes.
+
+| Variant | The team |
+| --- | --- |
+| `team` | the default, and the value when `--variant` is not given: the task's own `pipeline` if it names one, else the blueprint's. Every role runs the model the run names |
+| `team-cross` | `team`, with the Reviewer pinned (`docket setup model set reviewer`) to the second model `--reviewer-model ID` names, served by the run's provider and endpoint; the flag is required here and refused under any other variant |
+| `solo-gate` | one Implementer step and nothing else: no Lead, no Reviewer. Its gate is the task's own check, run as docket runs any `verify:` step |
+
+1. The variant **MUST** be one of those three names; anything else is refused before a trial runs.
+2. `solo-gate` replaces the pod's pipeline with `name: solo-gate` and one step, `implement:
+   implementer`, carrying a `verify:` value. The value is the `verify:` of the first Implementer step
+   of the task's own `pipeline` when that step has one, copied as written; otherwise it is `true`,
+   which defers to the Implementer's own `verifyCmd`, the gate the default team's Implementer step
+   has. The step carries no `until`, `max` or `on`, so the only difference from the default team's
+   Implementer step is the roles around it. A task with no `verifyCmd` and no own `verify:` has no
+   check to carry, and docket records the gate as skipped, as it does under `team`.
+3. A task that names its own `pipeline` keeps it under `team` and `team-cross`; under `solo-gate` the
+   pipeline is replaced as rule 2 says. A task `solo-gate` cannot express is refused for the whole
+   run before any trial starts, naming the task: one whose blueprint is not `build`, or whose own
+   pipeline has no top-level Implementer step (a `reviewer` case is one).
+4. The trial record carries `variant`. Under `team-cross` it also carries `reviewer_model`, the id the
+   flag named; under the other variants that key is absent, so a `team` record is today's record plus
+   `variant`. A record with no `variant` key was written before the variant existed and is read as
+   `team`; `evals/evaluator/variant.py::variant_of` is the one place that says so.
+5. A run holds one variant. `compare` reads each run's variant, refuses to pair two different ones
+   (exit 1, naming both) unless `--across-variants` is given, and then prints both variants and, with
+   the paired pass@1 difference, the paired difference in counted tokens: per task the mean of input
+   plus output tokens over its counted trials, all roles, then head minus base over the paired tasks.
+   `nightly --base` refuses a base of another variant and has no flag to allow it. Two `team-cross`
+   runs pair even when their reviewer models differ; `reviewer_model` is what tells them apart.
 
 #### Graders
 
