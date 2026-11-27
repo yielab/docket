@@ -17,6 +17,22 @@ longer written. Routines are unchanged. `docket pod validate` now refuses any `s
 
 ### Added
 
+- **A Linear client that polls (D-93, Phase 75).** `packages/docket-linear/` is a separate, standard-library
+  package that speaks to docket only over API 6: an issue with the trigger label and a listed user's `/start`
+  becomes a task, a parked question becomes one comment, and `/answer <n>` or `/stop` from a listed user answers or
+  cancels. It writes states and ids under `privacy = "minimal"` and adds questions, options and hop verdicts under
+  `"actions"`; never code, a diff or a prompt. An approval of an outward action is decided in docket, never from a
+  comment. Proven against a fake Linear server and a real `docket start`; not yet run on a real workspace.
+- **Three guides.** `docs/UNATTENDED-RUNS.md` (the five things that go wrong when nobody is watching, with the
+  command and the setting for each), `docs/DELEGATING.md` (queueing and answering work from a coding assistant over
+  MCP or from the chat bot) and `docs/contracts/operator-v2/README.md` (the loop a plan-of-record client runs on
+  API 6, with a fixture-backed body per step). `docs/CONFIGURATION.md` gains "One home per client".
+- **A task's commit is named after its objective.** The commit that pins a hop's tree takes its subject from the
+  task's `objective` when the request carries one, and from the first line of the description otherwise, so a plan
+  of record that sends a profile's instructions first no longer gets one subject for every task.
+- **The `none` network's loopback is stated.** On Landlock and Seatbelt a jailed command with network `none` cannot
+  open a TCP or UDP socket, loopback included; Docker's `none` keeps the container's own loopback. The spec says so,
+  tests pin it, and `docs/troubleshooting.md` gives the three ways out for a test that opens a local port.
 - **`docket start` leaves the service to the operating system (D-92, Phase 73).** It writes a systemd user
   unit (a LaunchAgent on macOS), enables it, waits for `/health` and returns, saying where the log is and
   how to keep it across a reboot. The service survives a closed terminal, a crash and a login; `docket

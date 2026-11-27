@@ -128,7 +128,7 @@ from `main`.
 
 ### P75-1 — A task's commit takes its subject from the task's objective
 
-**Status:** IN-PROGRESS (@p75-1) · **Model:** Sonnet · **Size:** S
+**Status:** DONE 2026-11-26 · **Model:** Sonnet · **Size:** S
 - **Trigger (deterministic, gap C):** `teams/workspace/worktree.py::_pin_hop_tree` (line 87) builds the subject
   from the first line of `description`. A plan of record that sends a profile's instructions first and the work in
   `task.objective` (`tasks/domain/request.py:24`) gets one subject for every task: four items, four identical
@@ -151,7 +151,7 @@ from `main`.
 
 ### P75-2 — The jail's `none` network has no loopback on Landlock: stated, tested, with its way out
 
-**Status:** IN-PROGRESS (@p75-2) · **Model:** Sonnet · **Size:** S
+**Status:** DONE 2026-11-26 · **Model:** Sonnet · **Size:** S
 - **Trigger (read in code, gap D):** on Landlock the `none` network is a seccomp filter that denies
   `socket(AF_INET)` and `socket(AF_INET6)` (`sandbox/landlock.py:56,161-162`), so a test that binds `127.0.0.1`
   fails the gate inside the jail and passes outside it (Tack's recorded demo of 2026-11-14). Docker's
@@ -175,7 +175,7 @@ from `main`.
 
 ### P75-3 — Two guides written from a walk: a first unattended run, and delegating from a conversation
 
-**Status:** IN-PROGRESS (@p75-3) · **Model:** Sonnet · **Size:** M
+**Status:** DONE 2026-11-26 · **Model:** Sonnet · **Size:** M
 - **Trigger (gaps E and F):** the pieces exist and no guide joins them. `interfaces/cli/commands/service_unit.py:63,85`
   restarts the service on failure; `docket inbox --since` (`interfaces/cli/commands/inbox.py:227`) shows what
   finished, failed and waits; `docket pod check` judges every tool with the live gate; `docket start --mcp`
@@ -196,7 +196,7 @@ from `main`.
 
 ### P75-4 — Two guides written from the contract: a plan-of-record client, and one home per client
 
-**Status:** IN-PROGRESS (@p75-4) · **Model:** Sonnet · **Size:** M
+**Status:** DONE 2026-11-26 · **Model:** Sonnet · **Size:** M
 - **Trigger (gaps G and L):** `docs/contracts/operator-v2/` holds six schemas and no text; Tack's runner is the
   only client and its shape is unwritten here. A consultancy's "one client, one home" is what the single-operator
   design gives and no document says so.
@@ -216,7 +216,7 @@ from `main`.
 
 ### P75-5 — Three measurements from records that already exist (gaps I, M and J)
 
-**Status:** IN-PROGRESS (@p75-5) · **Model:** Sonnet · **Size:** M
+**Status:** DONE 2026-11-26 · **Model:** Sonnet · **Size:** M
 - **Trigger:** ROADMAP §5.2 schedules nothing for I, M or J on a reading of documents; each needs its number.
 - **Goal:** one report, `internal-docs/baselines/phase-75/measurements.md` (gitignored), with method, sample
   sizes and the files read: (I) in the live home, the tasks with a settled escalation, by kind, and for each
@@ -259,7 +259,7 @@ from `main`.
 
 ### P75-7 — A Linear client that polls: issues become tasks, questions become comments
 
-**Status:** IN-PROGRESS (@p75-7) · **Model:** Sonnet · **Size:** XL
+**Status:** DONE 2026-11-26 · **Model:** Sonnet · **Size:** XL
 - **Trigger (gap G, D-93 choices 2 to 4):** nothing but Tack drives API 6. The design is ROADMAP §5.3.
 - **Goal:** `packages/docket-linear/`, a standard-library-only Python package (`docket_linear`, run as
   `python -m docket_linear --config <file.toml>`) that imports nothing from `docket.*` and speaks to docket only
