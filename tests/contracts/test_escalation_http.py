@@ -16,7 +16,10 @@ import os
 import re
 import urllib.error
 import urllib.request
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import AbstractContextManager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +28,8 @@ from tests.support.e2e import Service, World
 from tests.support.model_server import FakeModel, call, say
 
 SUBJECT = "docket.interfaces.http.routes.escalations"
+
+Serve = Callable[[World], AbstractContextManager[Service]]
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "operator-v2"
 PIPELINE = "name: ask\nsteps:\n  - implement: implementer\n"
@@ -74,40 +79,112 @@ def check(name: str, view: Any, names: dict[str, str]) -> None:
     assert actual == recorded(name, actual), name
 
 
-def park(root: Path, model: FakeModel, pipeline: str) -> tuple[World, str]:
-    """A world whose one task is parked by a real run of *pipeline*; its task id."""
-    w = World(root / "world", model)
-    w.make_pod(pipeline)
+def consult_script(*questions: dict[str, Any]) -> dict[str, list[Any]]:
+    """The implementer asks *questions* in one call and then finishes."""
+    return {"implementer": [call("consult", "k1", questions=list(questions)), say("done")]}
+
+
+@dataclass(frozen=True)
+class Scenario:
+    """What a real run parks: the model's script, the pipeline it runs and the status it ends at."""
+
+    script: dict[str, list[Any]]
+    pipeline: str
+    status: str
+
+
+SCENARIOS = {
+    # Read by every test that only reads (``shared_parked``).
+    "consult": Scenario(consult_script(QUESTION), PIPELINE, "waiting_input"),
+    # One world each for the two tests that settle or expire the record.
+    "resolves": Scenario(consult_script(QUESTION), PIPELINE, "waiting_input"),
+    "expires": Scenario(consult_script(QUESTION), PIPELINE, "waiting_input"),
+    "two questions": Scenario(
+        consult_script(QUESTION, {**QUESTION, "message": "Which queue should the service use?"}),
+        PIPELINE,
+        "waiting_input",
+    ),
+    "approval": Scenario(
+        {"implementer": [call("bash", "c1", command=GATED), say("done")]},
+        PIPELINE,
+        "waiting_approval",
+    ),
+    "input": Scenario({"lead": [say("the plan")]}, ASKS_INPUT, "waiting_input"),
+}
+
+
+def park(root: Path, model: FakeModel, scenario: Scenario) -> tuple[World, str]:
+    """A world whose one task a real run of the scenario's pipeline parks; its task id."""
+    w = World(root, model)
+    w.make_pod(scenario.pipeline)
     task_id = w.add_task("Add a cache to the service")
     w.docket("run", "--pipeline", str(w.pipeline), "--timeout", "30")
+    assert w.task(task_id)["task"]["status"] == scenario.status
     return w, task_id
 
 
+class Worlds:
+    """The parked world of every scenario, built side by side when the first is asked for.
+
+    Each is taken by one test, or by the tests that only read it, from a directory of its own."""
+
+    def __init__(self, root: Path, served: Serve) -> None:
+        self.served = served
+        self._models: list[FakeModel] = []
+        self._pool = ThreadPoolExecutor(max_workers=len(SCENARIOS))
+        self._built = {
+            name: self._pool.submit(self._build, root / name.replace(" ", "-"), scenario)
+            for name, scenario in SCENARIOS.items()
+        }
+
+    def _build(self, root: Path, scenario: Scenario) -> tuple[World, str]:
+        model = FakeModel(script=scenario.script).start()
+        self._models.append(model)
+        return park(root, model, scenario)
+
+    def take(self, name: str) -> tuple[World, str]:
+        return self._built[name].result()
+
+    @contextlib.contextmanager
+    def serving(self, name: str) -> Iterator[tuple[Service, str]]:
+        """A service over the task the scenario *name* parked."""
+        w, task_id = self.take(name)
+        with self.served(w) as service:
+            yield service, task_id
+
+    def close(self) -> None:
+        self._pool.shutdown(wait=True)
+        for model in self._models:
+            model.stop()
+
+
+@pytest.fixture(scope="module")
+def worlds(tmp_path_factory: pytest.TempPathFactory, served: Serve) -> Iterator[Worlds]:
+    built = Worlds(tmp_path_factory.mktemp("parked"), served)
+    try:
+        yield built
+    finally:
+        built.close()
+
+
+@pytest.fixture(scope="module")
+def shared_parked(worlds: Worlds) -> Iterator[tuple[Service, str]]:
+    """One service over a parked consult for the tests that only read it."""
+    with worlds.serving("consult") as shared:
+        yield shared
+
+
 @pytest.fixture()
-def parked(tmp_path: Path, fake_model: Any) -> Iterator[tuple[Service, str]]:
-    """A service over a task parked on a consult."""
-    model: FakeModel = fake_model(
-        script={"implementer": [call("consult", "k1", questions=[QUESTION]), say("done")]}
-    )
-    w, task_id = park(tmp_path, model, PIPELINE)
-    assert w.task(task_id)["task"]["status"] == "waiting_input"
-    with w.service() as service:
-        yield service, task_id
+def parked(worlds: Worlds) -> Iterator[tuple[Service, str]]:
+    """A service over a task parked on a consult, for a test that settles it."""
+    with worlds.serving("resolves") as own:
+        yield own
 
 
-@contextlib.contextmanager
-def serving(
-    root: Path, model: FakeModel, pipeline: str, status: str
-) -> Iterator[tuple[Service, str]]:
-    """A service over a task a real run of *pipeline* parked at *status*."""
-    w, task_id = park(root, model, pipeline)
-    assert w.task(task_id)["task"]["status"] == status
-    with w.service() as service:
-        yield service, task_id
-
-
-def test_the_escalations_route_serves_the_recorded_shape(parked: tuple[Service, str]) -> None:
-    service, task_id = parked
+def test_the_escalations_route_serves_the_recorded_shape(
+    shared_parked: tuple[Service, str],
+) -> None:
+    service, task_id = shared_parked
 
     status, body = service.get("/escalations")
 
@@ -123,13 +200,9 @@ def test_the_escalations_route_serves_the_recorded_shape(parked: tuple[Service, 
 
 
 def test_a_call_that_asks_several_questions_is_one_escalation_per_question(
-    tmp_path: Path, fake_model: Any
+    worlds: Worlds,
 ) -> None:
-    second = {**QUESTION, "message": "Which queue should the service use?"}
-    model: FakeModel = fake_model(
-        script={"implementer": [call("consult", "k1", questions=[QUESTION, second]), say("done")]}
-    )
-    with serving(tmp_path, model, PIPELINE, "waiting_input") as (service, task_id):
+    with worlds.serving("two questions") as (service, task_id):
         status, body = service.get("/escalations")
 
         assert status == 200
@@ -144,9 +217,9 @@ def test_a_call_that_asks_several_questions_is_one_escalation_per_question(
 
 
 def test_the_inbox_carries_the_same_escalation_and_names_it_on_the_task_that_needs_you(
-    parked: tuple[Service, str],
+    shared_parked: tuple[Service, str],
 ) -> None:
-    service, task_id = parked
+    service, task_id = shared_parked
     _, escalations = service.get("/escalations")
 
     status, inbox = service.get("/inbox")
@@ -164,8 +237,8 @@ def test_the_inbox_carries_the_same_escalation_and_names_it_on_the_task_that_nee
     check("inbox-consult", inbox, {view["id"]: "<escalation-id>", task_id: "<task-id>"})
 
 
-def test_a_cursor_pod_and_task_narrow_the_list(parked: tuple[Service, str]) -> None:
-    service, task_id = parked
+def test_a_cursor_pod_and_task_narrow_the_list(shared_parked: tuple[Service, str]) -> None:
+    service, task_id = shared_parked
     _, body = service.get("/escalations")
     seq = body["next"]
 
@@ -178,15 +251,15 @@ def test_a_cursor_pod_and_task_narrow_the_list(parked: tuple[Service, str]) -> N
 
 @pytest.mark.parametrize("since", ["abc", "-1", "1.5"])
 def test_a_cursor_that_is_not_a_sequence_number_is_refused(
-    parked: tuple[Service, str], since: str
+    shared_parked: tuple[Service, str], since: str
 ) -> None:
-    status, body = parked[0].get(f"/escalations?since={since}")
+    status, body = shared_parked[0].get(f"/escalations?since={since}")
 
     assert status == 400 and body["ok"] is False
 
 
-def test_the_route_needs_the_bearer_token(parked: tuple[Service, str]) -> None:
-    service, _ = parked
+def test_the_route_needs_the_bearer_token(shared_parked: tuple[Service, str]) -> None:
+    service, _ = shared_parked
 
     with pytest.raises(urllib.error.HTTPError) as refused:
         urllib.request.urlopen(service.url + "/escalations", timeout=10)
@@ -194,14 +267,8 @@ def test_the_route_needs_the_bearer_token(parked: tuple[Service, str]) -> None:
     assert refused.value.code == 401
 
 
-def test_a_parked_approval_is_served_with_no_token_anywhere(
-    tmp_path: Path, fake_model: Any
-) -> None:
-    model: FakeModel = fake_model(
-        script={"implementer": [call("bash", "c1", command=GATED), say("done")]}
-    )
-
-    with serving(tmp_path, model, PIPELINE, "waiting_approval") as (service, task_id):
+def test_a_parked_approval_is_served_with_no_token_anywhere(worlds: Worlds) -> None:
+    with worlds.serving("approval") as (service, task_id):
         _, body = service.get("/escalations")
         (view,) = body["escalations"]
         _, inbox = service.get("/inbox")
@@ -216,12 +283,8 @@ def test_a_parked_approval_is_served_with_no_token_anywhere(
         check("inbox-approval", inbox, names)
 
 
-def test_a_parked_input_is_served_as_an_escalation_the_task_names(
-    tmp_path: Path, fake_model: Any
-) -> None:
-    model: FakeModel = fake_model(script={"lead": [say("the plan")]})
-
-    with serving(tmp_path, model, ASKS_INPUT, "waiting_input") as (service, task_id):
+def test_a_parked_input_is_served_as_an_escalation_the_task_names(worlds: Worlds) -> None:
+    with worlds.serving("input") as (service, task_id):
         _, body = service.get("/escalations")
         (view,) = body["escalations"]
         _, inbox = service.get("/inbox")
@@ -252,20 +315,15 @@ def test_a_cursor_sees_a_record_that_resolves_after_it_was_read(
     assert service.get(f"/escalations?since={after['next']}")[1]["escalations"] == []
 
 
-def test_a_cursor_sees_a_record_that_expires_after_it_was_read(
-    tmp_path: Path, fake_model: Any
-) -> None:
-    model: FakeModel = fake_model(
-        script={"implementer": [call("consult", "k1", questions=[QUESTION]), say("done")]}
-    )
-    w, _ = park(tmp_path, model, PIPELINE)
-    with w.service() as service:
+def test_a_cursor_sees_a_record_that_expires_after_it_was_read(worlds: Worlds) -> None:
+    w, _ = worlds.take("expires")
+    with worlds.served(w) as service:
         _, body = service.get("/escalations?since=0")
         (pending,) = body["escalations"]
         cursor = body["next"]
 
     w.env["DOCKET_CLOCK_OFFSET_S"] = str(10 * 86400)
-    with w.service() as service:
+    with worlds.served(w) as service:
         w.wait_for(
             lambda: service.get(f"/escalations?since={cursor}")[1]["escalations"],
             what="the question to expire",

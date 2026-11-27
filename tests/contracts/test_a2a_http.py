@@ -15,6 +15,8 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +35,8 @@ from tests.support.model_server import FakeModel, call, say
 from docket import __version__
 
 SUBJECT = "docket.interfaces.http.routes.a2a"
+
+Serve = Callable[[World], AbstractContextManager[Service]]
 
 FIXTURES = Path(__file__).parent / "a2a"
 PIPELINE = "name: ask\nsteps:\n  - implement: implementer\n"
@@ -57,11 +61,13 @@ def recorded(name: str, actual: Any) -> Any:
     return json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
 
 
-def parked_world(root: Path, make_model: Callable[..., FakeModel]) -> tuple[World, str]:
+def consult_script() -> dict[str, list[Any]]:
+    """The implementer asks one question and then finishes."""
+    return {"implementer": [call("consult", "k1", questions=[CONSULT]), say("done")]}
+
+
+def parked_world(root: Path, model: FakeModel) -> tuple[World, str]:
     """A world whose one task is parked on a consult; its task id."""
-    model = make_model(
-        script={"implementer": [call("consult", "k1", questions=[CONSULT]), say("done")]}
-    )
     w = World(root / "world", model)
     w.make_pod(PIPELINE)
     task_id = w.add_task("Add a cache to the service")
@@ -70,15 +76,84 @@ def parked_world(root: Path, make_model: Callable[..., FakeModel]) -> tuple[Worl
     return w, task_id
 
 
+def exchange_context(
+    service: Service, task_id: str
+) -> tuple[Service, A2AClient, str, dict[str, str]]:
+    """What a test needs of a parked service: a client of its own (its request ids start at 1,
+    which the recorded exchanges carry), the task and the placeholders of the escalation."""
+    _, page = service.get("/escalations")
+    names = {task_id: "<task-id>", page["escalations"][0]["id"]: "<escalation-id>"}
+    return service, A2AClient(service), task_id, names
+
+
+# The tests that create, answer, cancel or store each own a parked world and a service.
+OWN_WORLDS = 5
+
+
+class SpareWorlds:
+    """Parked worlds built side by side, one for each test that mutates (a world costs seconds)."""
+
+    def __init__(self, root: Path) -> None:
+        self._models: list[FakeModel] = []
+        self._pool = ThreadPoolExecutor(max_workers=OWN_WORLDS)
+        self._worlds = [
+            self._pool.submit(self._build, root / f"own-{n}") for n in range(OWN_WORLDS)
+        ]
+
+    def _build(self, root: Path) -> tuple[World, str]:
+        model = FakeModel(script=consult_script()).start()
+        self._models.append(model)
+        return parked_world(root, model)
+
+    def take(self) -> tuple[World, str]:
+        """A world no other test has taken or will take."""
+        return self._worlds.pop().result()
+
+    def close(self) -> None:
+        self._pool.shutdown(wait=True)
+        for model in self._models:
+            model.stop()
+
+
+@pytest.fixture(scope="module")
+def spare_worlds(tmp_path_factory: pytest.TempPathFactory) -> Iterator[SpareWorlds]:
+    spares = SpareWorlds(tmp_path_factory.mktemp("own-worlds"))
+    try:
+        yield spares
+    finally:
+        spares.close()
+
+
 @pytest.fixture()
 def parked(
-    tmp_path: Path, fake_model: Any
+    spare_worlds: SpareWorlds, served: Serve
 ) -> Iterator[tuple[Service, A2AClient, str, dict[str, str]]]:
-    w, task_id = parked_world(tmp_path, fake_model)
-    with w.service() as service:
-        _, page = service.get("/escalations")
-        names = {task_id: "<task-id>", page["escalations"][0]["id"]: "<escalation-id>"}
-        yield service, A2AClient(service), task_id, names
+    """A service over a parked consult, for a test that creates, answers, cancels or stores."""
+    w, task_id = spare_worlds.take()
+    with served(w) as service:
+        yield exchange_context(service, task_id)
+
+
+@pytest.fixture(scope="module")
+def shared_world(
+    tmp_path_factory: pytest.TempPathFactory, served: Serve
+) -> Iterator[tuple[Service, str]]:
+    """One service over a parked consult for the tests that only read it (``read_parked``)."""
+    model = FakeModel(script=consult_script()).start()
+    try:
+        w, task_id = parked_world(tmp_path_factory.mktemp("shared-parked"), model)
+        with served(w) as service:
+            yield service, task_id
+    finally:
+        model.stop()
+
+
+@pytest.fixture()
+def read_parked(
+    shared_world: tuple[Service, str],
+) -> tuple[Service, A2AClient, str, dict[str, str]]:
+    """The shared service with a client of this test's own."""
+    return exchange_context(*shared_world)
 
 
 def test_a_sent_text_creates_a_submitted_task_and_a_retry_finds_the_same_one(
@@ -106,9 +181,9 @@ def test_a_sent_text_creates_a_submitted_task_and_a_retry_finds_the_same_one(
 
 
 def test_a_parked_consult_reads_input_required_with_the_escalation_as_a_data_part(
-    parked: tuple[Service, A2AClient, str, dict[str, str]],
+    read_parked: tuple[Service, A2AClient, str, dict[str, str]],
 ) -> None:
-    _, client, task_id, names = parked
+    _, client, task_id, names = read_parked
     request = client.request("tasks/get", {"id": task_id})
 
     response = client.send(request)
@@ -124,9 +199,9 @@ def test_a_parked_consult_reads_input_required_with_the_escalation_as_a_data_par
 
 
 def test_the_agent_card_names_the_pods_the_capabilities_and_the_extension(
-    parked: tuple[Service, A2AClient, str, dict[str, str]],
+    read_parked: tuple[Service, A2AClient, str, dict[str, str]],
 ) -> None:
-    service, _, _, _ = parked
+    service, _, _, _ = read_parked
 
     status, card = agent_card(service, service.token)
 
@@ -138,9 +213,9 @@ def test_the_agent_card_names_the_pods_the_capabilities_and_the_extension(
 
 
 def test_the_card_and_the_endpoint_need_the_bearer_token(
-    parked: tuple[Service, A2AClient, str, dict[str, str]],
+    read_parked: tuple[Service, A2AClient, str, dict[str, str]],
 ) -> None:
-    service, _, _, _ = parked
+    service, _, _, _ = read_parked
 
     assert agent_card(service, None)[0] == 401
     post = urllib.request.Request(service.url + "/a2a", data=b"{}", method="POST")
@@ -230,13 +305,13 @@ def test_a_push_config_is_stored_and_read_back_for_the_task(
     ],
 )
 def test_a_refusal_is_a_json_rpc_error_object(
-    parked: tuple[Service, A2AClient, str, dict[str, str]],
+    read_parked: tuple[Service, A2AClient, str, dict[str, str]],
     name: str,
     method: str,
     params: dict[str, Any],
     code: int,
 ) -> None:
-    _, client, task_id, names = parked
+    _, client, task_id, names = read_parked
     request = client.request(
         method, {k: task_id if v == "<task>" else v for k, v in params.items()}
     )
@@ -248,9 +323,9 @@ def test_a_refusal_is_a_json_rpc_error_object(
 
 
 def test_a_body_that_is_not_json_is_a_parse_error_and_a_wrong_answer_names_the_option(
-    parked: tuple[Service, A2AClient, str, dict[str, str]],
+    read_parked: tuple[Service, A2AClient, str, dict[str, str]],
 ) -> None:
-    service, client, task_id, _ = parked
+    service, client, task_id, _ = read_parked
     raw = urllib.request.Request(service.url + "/a2a", data=b"{nope", method="POST")
     raw.add_header("Authorization", f"Bearer {service.token}")
     with urllib.request.urlopen(raw, timeout=10) as reply:
@@ -291,13 +366,13 @@ def test_a_message_that_cannot_make_or_answer_a_task_is_refused_and_creates_noth
 
 
 def test_a_push_reaches_a_local_listener_when_the_task_parks_and_when_it_completes(
-    tmp_path: Path, fake_model: Any
+    tmp_path: Path, fake_model: Any, served: Serve
 ) -> None:
     replies = [call("consult", "k1", questions=[CONSULT]), say("done"), say("done too")]
     w = World(tmp_path / "world", fake_model(script={"implementer": replies}))
     w.make_pod(PIPELINE)
     w.docket("pod", "set", "pipeline", str(w.pipeline))
-    with push_listener() as listener, w.service() as service:
+    with push_listener() as listener, served(w) as service:
         client = A2AClient(service)
         task = client.send_text(
             "Add a cache to the service",
