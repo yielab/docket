@@ -18,6 +18,11 @@
 >
 > ## ▶ ACTIVE BOARD — WAVE 75-A · Phase 75 (D-93, the direction of ROADMAP §5; ten cards) opened 2026-11-26 · Phase 74 (six cards, the documentation audit's code defects) closed 2026-11-23; Phase 73 (D-92, three cards) closed 2026-11-11; Phase 72 (D-76 amended, two cards) closed 2026-11-09; Phase 71 (triage, 15 of 16 cards) closed 2026-11-08; Phases 69 (D-90) and 70 (D-91) closed 2026-11-07; Phases 67 (D-88) and 68 (D-89) closed 2026-11-06, Phase 66 (D-87) closed 2026-11-05
 >
+> **Phase 76 opened 2026-11-27** (the maintainer's request after the console audit of that day; no new decision):
+> the console voice. One card wrote the rules (a wordmark, six colour roles, text that fits the terminal) and seven
+> applied them by file owner; a second wave the same day (P76-11 to P76-16) gave a screen four zones in one order and
+> a few drawings. P76-1 to P76-8 and P76-11 to P76-16 are done in the working tree, **not committed**. P76-9 waits for
+> a choice and P76-10 (an approval's recorded deadline) is ready. Its cards are the second active section below.
 > **Phase 75 opened 2026-11-26** (D-93, accepted by the maintainer the same day): the gaps of ROADMAP §5.2
 > that this repository can close now, as cards below; the ones that wait for a release, a credential or a go are
 > cards with `BLOCKED` and what they need.
@@ -420,6 +425,618 @@ integrator · **Size:** M
 - **Acceptance:** the two lines agree with `render_health()` on a fresh home apart from the shortened list;
   `bash scripts/validate-specs.sh` passes.
 - **Gate:** `bash scripts/validate-specs.sh`; `tests/guards/test_cli_invocations_true.py`.
+
+## ▶ PHASE 76 ACTIVE — WAVES 76-A to 76-C · the console voice: one brand, text that fits, no noise (sixteen cards)
+
+> **Trigger:** the maintainer's request of 2026-11-27 (apply every recommendation of the console audit of that day,
+> with a brand and a colour and text discipline of docket's own). The audit ran a new operator's journey in a
+> throwaway home under a 100-column pseudo-terminal, two real runs included, and recorded eighteen findings (H-1 to
+> H-18) with a capture each; the cards below quote the observed output they change. No new ADR and no contract
+> version bump: `--json` shapes, exit codes and HTTP API 6 stay byte for byte, only human text moves.
+> **The rules every card applies** are written once, by P76-1, in `specs/api/cli-interface.spec.md` "The console
+> voice": the wordmark, six colour roles, one header form, one key/value form, one table, short ids, relative
+> paths, counted nouns, one token format, local clock times, `—` for an unset value, and text that wraps at the
+> terminal's width on a terminal and never when piped.
+> **Waves by file contention:** wave 76-A is P76-1 alone (every other card calls what it adds). Wave 76-B is P76-2 to
+> P76-8 in parallel, no source file in common. All of them amend `specs/api/cli-interface.spec.md`, each only the
+> section of its own commands and never the version or date lines: the integrator moves the version once.
+> **Wave 76-C** (the maintainer's review of 76-B the same day: still saturated, priorities mixed, and room for some
+> drawing): P76-11 alone gives a screen its four zones and `ui` its drawings, then P76-12 to P76-16 in parallel, no
+> source file in common, apply them.
+> **Integrator-owned:** `tests/golden/cases/` (regenerated once, after wave 76-B, with a reviewed diff),
+> `docs/commands.md` (generated), `tests/guards/console_voice_baseline.txt` (shrinks only), `TODO.md`, `ROADMAP.md`,
+> `README.md`, `CHANGELOG.md`, `docs/assets/`. Workers: Sonnet, each in a worktree made by hand from `develop`'s
+> head, own `DOCKET_HOME` and temp directory; none calls a model endpoint.
+> **A worker's check of what a person sees:** plain mode is what the tests and goldens read, so every card also runs
+> its commands once under a pseudo-terminal (`script -qefc "stty cols 100; uv run docket <cmd>" /dev/null`) in a
+> throwaway home and reads the result at 100 columns: no line cut mid-word, no absolute path where a relative one
+> says the same, no full UUID.
+
+### P76-1 — The console voice: a wordmark, six colour roles, text that fits the terminal
+
+**Status:** DONE 2026-11-27 (27e76580; a Sonnet worker) · **Model:** Sonnet · **Size:** L · **Wave:** 76-A (alone)
+- **Done:** `ui` gained the `brand` role, one `header`, `fields`, `note`, `styled`, `unset`, a `guide` that knows whether
+  setup is done, and a console that wraps at the terminal's width only on a terminal; `render/text.py` holds the seven
+  value formatters; `contract.ask` answers no on end of input. The integrator moved the three colour reads of the
+  environment to `kernel/terminal.py` (the kernel-adoption ratchet and the generated environment table both hold), made
+  `text.short` cut a run id like a task id, and moved the prompt tests to `test_contract.py`.
+- **Trigger (observed, audit H-11, H-14, H-17, H-18):** `ui.console` is built with `width=10_000` and `soft_wrap=True`
+  (`interfaces/cli/render/ui.py:22-28`), so on a 100-column terminal the terminal cuts long lines mid-word (`pod show`,
+  `log`, `task show`, `run`). `ui.table` styles every cell of a column bold (`:128`, `style="bold"` on the column), so
+  the whole `docket setup` table is bold. `header` prints `docket · Pod x` with a name and a bare bold title without
+  one, so screens carry the name four different ways. `is_plain` ignores `FORCE_COLOR` and `TERM=dumb`. There is no
+  shared formatter for a count, a token figure, a duration, a time, a path or an unset value, so each command
+  improvises (`task(s)`, `9.6k` against `9.2K`, `None`, absolute paths).
+- **Goal:** `ui` and a new pure module `render/text.py` are the only places that decide how docket looks and words a
+  value, and the spec section says so in rules a worker can apply without asking.
+  1. **Brand.** A sixth colour role `brand` (bold `#8470ff`, which Rich downgrades on a 16-colour terminal) used only
+     for the wordmark `docket`: in `header`, in the tagline of `guide`, nowhere else. `accent` (cyan) stays for what a
+     person can type or copy (a command, an id, a pod name); green, red and yellow stay for outcomes; `dim` for
+     context (labels, paths, times, defaults).
+  2. **One header.** `header(noun, name="")` always prints a blank line and `docket · <noun>[ <name>]`, wordmark in
+     `brand`, name in `accent`; the bare bold form is deleted. Callers pass lowercase nouns (their cards fix them).
+  3. **Width.** On a terminal every `ui.console.print` wraps at word boundaries at the terminal's width, with no
+     change at the call sites; when stdout is not a terminal nothing wraps (a pipe and the goldens read whole lines),
+     and that holds under `FORCE_COLOR`.
+  4. **Plain mode.** Plain when `NO_COLOR` is set (it wins), or `TERM=dumb`, or stdout is not a terminal and
+     `FORCE_COLOR` is unset or `0`.
+  5. **`fields(rows, *, indent=2)`**: the one key/value block. Labels as given (callers pass lowercase, no colon), in
+     `dim`, values aligned in one column and wrapped inside it on a terminal; an empty value prints the unset mark.
+  6. **`table`**: header cells bold, body cells unstyled; everything else as today.
+  7. **`note(text)`**: one `dim` line led by the detail symbol, for a remark that is neither outcome nor next step.
+  8. **`UNSET`**: `—`, `-` in plain mode, through `ui.unset()`.
+  9. **`guide(lines, *, ready)`**: the wordmark in `brand`; the last line `Not set up yet? docket setup` only when
+     `ready` is false. `interfaces/cli/app/__init__.py:68` passes `readiness().endpoint.ok`.
+  10. **`render/text.py`**, pure functions, no Rich: `count(n, noun, plural=None)` (`1 task`, `2 tasks`, `0 tasks`);
+      `tokens(n)` (`316`, `9.2k`, `1.2M`: lowercase `k`, one decimal, no trailing `.0`); `duration(seconds)` (`0.4s`,
+      `9s`, `1m 32s`, `2h 05m`); `clock(iso, *, now=None)` (local time, `19:34:25` on the same day, `Nov 26 19:34`
+      otherwise, the input unchanged when it does not parse); `path(p, *, cwd=None, home=None)` (`.` for the cwd,
+      `./x` under it, `~/x` under the home, else absolute); `short(ref)` (a `<kind>-<uuid>` reference cut to the form
+      `tasks/domain/refs.py::short_id` gives a task, the same length for a run id, anything else unchanged);
+      `value(v)` (`None`, `""` and an empty list or tuple give `""` for `fields` to mark unset; a bool gives `true` or
+      `false`; a list gives its items joined by `, `).
+  11. **`contract.ask(question, *, default)`** in `commands/contract.py`: one optional yes/no on a terminal; Enter
+      takes the default; end of input or Ctrl-C answers no, prints a newline and never raises; off a terminal it
+      returns `default` without reading. `contract.confirm` treats end of input as a refusal instead of a traceback
+      or `Aborted.`.
+- **Non-goals:** any command's own output (wave 76-B), the progress view, `--json`, the help renderer
+  (`render/help.py`), the symbols.
+- **Files:** `src/docket/interfaces/cli/render/ui.py`; `src/docket/interfaces/cli/render/text.py` (new);
+  `src/docket/interfaces/cli/commands/contract.py:24-35`; `src/docket/interfaces/cli/app/__init__.py:68`;
+  `specs/api/cli-interface.spec.md` "The console voice" (`:1059-1081`), "Table Output Format", the `NO_COLOR` row of
+  "Environment Variables" (`:1114`, add `FORCE_COLOR` and `TERM`), "Confirmation Prompts" (`:1168`);
+  `tests/unit/interfaces/cli/render/test_ui.py`; `tests/unit/interfaces/cli/render/test_text.py` (new);
+  `tests/integration/interfaces/test_bare_docket_guide.py`.
+- **Acceptance:** with stdout a pseudo-terminal 60 columns wide, a 200-character sentence printed through
+  `ui.console.print` comes out in lines of at most 60 columns broken at spaces; the same call with stdout a pipe is
+  one line; `FORCE_COLOR=1` with a pipe gives colour and one line; `NO_COLOR=1 FORCE_COLOR=1` gives plain. `header`
+  with and without a name both start with the wordmark. A `table` body cell carries no bold escape. `ask` returns
+  false on `EOFError` and on `KeyboardInterrupt`. Every `text.py` function has a table-driven unit test with the
+  examples above. `docket` in a home whose endpoint resolves prints no `Not set up yet?` line.
+- **RED test:** `test_ui.py`: the 60-column wrap case and the unbolded body cell fail on today's `ui`; `test_text.py`
+  fails on import.
+- **Gate:** the per-commit checks; `timeout 120 uv run pytest tests/unit/interfaces/cli/render
+  tests/integration/interfaces/test_bare_docket_guide.py tests/guards/test_console_voice.py tests/architecture`;
+  `bash scripts/validate-specs.sh`; `uv run python scripts/maint/comment_lint.py --check` on the touched files. The
+  goldens are expected to move only where a header had no name; the integrator regenerates them.
+
+### P76-2 — `docket init` turns the sandbox on before it asks anything, and an unanswered question is a no
+
+**Status:** DONE 2026-11-27 (27e76580; a Sonnet worker) · **Model:** Sonnet · **Size:** M · **Wave:** 76-B
+- **Done:** isolation is turned on right after provisioning and the desktop offer is the last step, through
+  `contract.ask`; end of input or Ctrl-C there exits 0 with isolation recorded on (shown under a pseudo-terminal: `docket
+  status` then says `Sandbox on (landlock, network none)`). The integrator deleted `pod.py`'s per-member line, which
+  listed the members a second time above the table.
+- **Trigger (deterministic defect, audit H-1):** on a terminal `docket init` prints `Pod 'demo-app' created with 2
+  members!`, then asks `Enable desktop notifications now? [Y/n]:` with a bare `input()`
+  (`interfaces/cli/commands/agents.py:444`). Ctrl-D or Ctrl-C there prints `Aborted.`, exits 1 with the pod already
+  created, and skips `_setup_sandbox.turn_on_where_detected()` on the next line (`:410-412`). Measured: the same `init`
+  off a terminal leaves `Sandbox on (landlock, network none)`; on a terminal with Ctrl-D, `docket status` says `Sandbox
+  off. The agent's commands run with your user's permissions.` That contradicts D-67.
+- **Goal:** `run_init` turns isolation on where detected before any question; the desktop offer is the last thing it
+  does, asked through `contract.ask(..., default=True)`, and no answer means no channel, exit 0 and the full summary.
+  The summary follows the voice: `header("pod", name)`, members as a `table` (member, role, model), no exclamation
+  mark, counted nouns, the two follow-up commands, the `This machine` block, then at most one `→ Next:` line. The
+  `Allow them?` question (`:256`) uses `contract.ask(default=False)`.
+- **Non-goals:** what `init` provisions, `--from`, the review of a repository's commands, the wording of
+  `unreached_warning` (`operator/channel.py`, also served over HTTP).
+- **Files:** `src/docket/interfaces/cli/commands/agents.py` (`run_init` `:297-430`, `_offer_desktop_channel`
+  `:432-449`, `:256`); `specs/api/cli-interface.spec.md` "docket init" (`:144-259`); the unit or integration test
+  file whose `SUBJECT` is `docket.interfaces.cli.commands.agents`.
+- **Acceptance:** in a fresh home with a detected backend faked on, `init` on a terminal whose stdin ends at the
+  desktop question exits 0, and the home's recorded isolation is on; the same with `KeyboardInterrupt`. Off a
+  terminal the output carries no question. The pod, its members and the audit lines are the same as before.
+- **RED test:** the end-of-input case: today exit 1 and isolation unrecorded.
+- **Gate:** the per-commit checks; the card's test file and `tests/architecture` under `timeout 120`; one pseudo-terminal
+  read of `docket init` in a throwaway home.
+
+### P76-3 — `docket run` closes each hop, says once how the run ended, and names an approval nobody answered
+
+**Status:** DONE 2026-11-27 (27e76580; a Sonnet worker) · **Model:** Sonnet · **Size:** L · **Wave:** 76-B
+- **Done:** `hop_finished` closes each hop with its time and tokens, an approval is three lines, a task has one ending
+  and the run one total, and the notify remark is one line before `Next:` only when something waits or failed. A real
+  run on the local model showed each of them. The reason of a failed task is `task_render.failure_reason`, the one
+  function `task show` and `inbox` also call (the integrator merged three wordings). Open: the `denies in` figure,
+  P76-10.
+- **Trigger (observed, audit H-2, H-6, H-9, H-10):** a real run printed `▶ lead …` and `▶ implementer …` and never
+  closed them; then three endings (`■ task-… finished — status=done`, `✓   [task-<full uuid>] done — 2 hop(s)`, `✓ 1
+  done · 0 failed · 9.6k tokens`) and an unstyled `verification skipped — verifyCmd not set for …` between them. An
+  approval rendered as one 200-character line (`⏸ implementer wants: tool call 'bash': 'rm' is not on the curated
+  allowlist; call=bash command="rm -f README.md" · esc-… · denies in 899s · docket task answer …`). The five-line
+  `Only console is on…` block printed after `→ Next:` on every run, done or failed. A task that waited on three
+  unanswered approvals failed with `exceeded wall_clock_timeout_s=300.0 (source: pod; raise turnTimeoutS)`, which
+  sends the operator to the wrong setting. The spec says "There is no hop-end line: nothing in the trace marks a
+  hop's end" (`specs/api/cli-interface.spec.md:1209`), and the trace has had `hop_finished` (`ok`, `verdict`,
+  `usage`, `durationMs`; `observability/trace.py:96`) since Phase 49.
+- **Goal:**
+  1. `hop_finished` renders `  ✓ <hop> <duration> · <tokens>` (or `✗` when not ok, with the verdict when it has one),
+     through `text.duration` and `text.tokens`.
+  2. An approval renders on three short lines: `⏸ <role> wants to run: <command or call>`, then indented `why:
+     <reason>` and `answer: docket task answer <esc-id> --option approve_once · denies in <duration>`.
+  3. One ending per task (`✓ <short id> done · 2 hops · 31s` or `✗ <short id> failed · <reason>`) and one total line
+     (`1 done · 0 failed · 9.6k tokens (9.2k in · 316 out)`); the `■ … finished` line is deleted; the verify remark goes
+     through `ui.note`.
+  4. A failed task that had approvals asked and not answered says so before the limit: `✗ <short id> failed · 3
+     approvals waited unanswered (docket task show <short id>); the turn then ran out of time (300s, turnTimeoutS)`.
+  5. The notification remark is one `⚠` line, printed before `→ Next:`, and only when the run leaves a task that
+     waits for the operator or failed.
+  6. `--dry-run` prints `header("run plan", pod)`, the plan as P76-4 renders it, and `text.count`.
+  7. The `Allow the new version?` question (`run.py:64`) uses `contract.ask(default=False)`.
+- **Non-goals:** the in-place approval prompt's keys, what dispatch does, the trace's events, `render_plan` (P76-4).
+- **Files:** `src/docket/interfaces/cli/render/progress.py` (`render_event` `:94-124`, `_remaining_label` `:71`);
+  `src/docket/interfaces/cli/commands/run.py` (`_tokens_label` `:153`, `_flush_notify_after_dispatch` `:164-179`,
+  `_render_result` `:181`, `_summary` `:194`, `_dry_run` `:347`, `:64`); `specs/api/cli-interface.spec.md`
+  "Foreground dispatch progress" (`:1186-1234`) and "docket run" (`:426-450`);
+  `tests/unit/interfaces/cli/render/test_progress.py` and the test file whose `SUBJECT` is the run command.
+- **Acceptance:** fed the recorded events of a two-hop task, `render_event` returns a start and an end line per hop
+  and none for `session_end`; a `hop_finished` with `ok: false` renders `✗`. Without a terminal and without
+  `--progress`, stdout and stderr stay byte-identical to a build with no progress view (the existing oracle). A run
+  whose task failed on the time limit with one unanswered approval escalation names the approval first. A run where
+  every task is done prints no notification remark.
+- **RED test:** the `hop_finished` line (today `None`) and the unanswered-approval reason.
+- **Gate:** the per-commit checks; the two test files and `tests/architecture` under `timeout 120`; `uv run pytest
+  tests/e2e -n 4 -q` once (the run's summary is read there).
+
+### P76-4 — The plan reads as steps a person follows, and `pod check` needs no role for a command
+
+**Status:** DONE 2026-11-27 (27e76580; a Sonnet worker) · **Model:** Sonnet · **Size:** M · **Wave:** 76-B
+- **Done:** `render_plan` prints numbered steps with gate words, and a step with no member says the command that adds
+  it and no gate; `pod check TEXT` picks the first role that holds the tool and says `checked as <role>`.
+- **Trigger (observed, audit H-12, H-16):** `docket pod plan` and `docket run --dry-run` print
+  `[lead] role=lead -> demo-app-lead [gate: none]` and `(skipped — role not in pod) [reviewer] role=reviewer ->
+  (unresolved) [gate: verdict(approve, rework->implementer)]` (`pipeline/domain/plan.py:237-270`). `docket pod check
+  'git push --force origin main'` refuses with `Give TEXT and --role, or --posture`
+  (`interfaces/cli/commands/pod_config.py:490`), although a command is checked the same way for every role that has
+  `bash`.
+- **Goal:** `render_plan` gives one numbered line per step: `1. lead        demo-app-lead`, `2. implementer
+  demo-app-implementer   gate: its verify command`, and for a step with no member `-  reviewer     not in this pod
+  (docket pod add reviewer)   gate: approve or send back to implementer`; a parallel group is one numbered line with
+  its children indented. Gate words: `none` prints nothing, `mechanical(verifyCmd)` is `its verify command`,
+  `verdict(...)` is `approve or send back to <step>`, `exit code` stays. `cmd_plan` prints `header("plan", pod)`, the
+  source, the plan, then `Limits` through `ui.fields` with `text.duration` and `text.tokens`. `pod check TEXT` with
+  no `--role` checks as the pod's first member that holds `bash` and says which role it used.
+- **Non-goals:** `build_plan`, what a gate does, `pod check --posture`, `--json`.
+- **Files:** `src/docket/pipeline/domain/plan.py` (`render_plan`, `_render_unit` `:237-275`);
+  `src/docket/interfaces/cli/commands/pod_config.py` (`cmd_plan` `:334-405`, `cmd_check` `:463-505`);
+  `specs/api/cli-interface.spec.md` "docket pod" (the `plan` and `check` verbs, `:451-646`); the unit file whose
+  `SUBJECT` is `docket.pipeline.domain.plan` and the test file of `pod check`.
+- **Acceptance:** the blueprint `build` on a pod without a reviewer renders the three lines above, none containing
+  `role=`, `->`, `(unresolved)` or `[gate:`; `pod check 'git push --force origin main'` in a `build` pod exits 0 with
+  `Result: ask` and names the role it checked as; `--role` still wins.
+- **RED test:** the three-line rendering and the role-less check (today exit 2).
+- **Gate:** the per-commit checks; the two test files, `tests/architecture` and `rg -n "render_plan" tests` callers
+  under `timeout 120`.
+
+### P76-5 — A task's views: short ids, the reason it failed, what it asked, and a trace a person can read
+
+**Status:** DONE 2026-11-27 (27e76580; a Sonnet worker) · **Model:** Sonnet · **Size:** L · **Wave:** 76-B
+- **Done:** short ids everywhere but the `id` field; `task list` without a path; `task show` with `why` first for a
+  failed task, an `Asked` section and `docket task diff`; `task trace` as the steps a person follows (the tool with its
+  argument, the model call, asked and expired), every event under `--all` (`task_trace_render.py`). The forecast's mode
+  line is worded in `task_render.mode_line`, since the `mode` item's text is also in `--json`. Left: a task with a
+  worktree still shows its full id inside the branch name and the path, which are the real names.
+- **Trigger (observed, audit H-2, H-4, H-5, H-8):** `task add` prints the full UUID and `task list` the short id. The
+  `WORKTREE` column of `task list` held an absolute path folded over seven lines for one row. `task show` printed a
+  `diff:` line of over 250 characters (`GIT_DIR=… GIT_COMMON_DIR=… GIT_WORK_TREE=… git diff`,
+  `interfaces/cli/commands/task_render.py:47`) although `docket task diff <id>` exists; for a failed task it gave the
+  reason only inside `Runs`, cut by the terminal, listed none of the three approvals the task had asked, and said
+  `parked approvals expire after 24h` (`hops/application/interruptions.py:151`) while `run` had said `denies in 899s`.
+  `task trace` printed 37 lines for a two-hop task: `request_fit status=unknown_window` five times, `context_composed`,
+  `prompt_composed`, and `tool_call tool=bash` without the command.
+- **Goal:**
+  1. Every human line names a task or run by `text.short`; the full id appears once, in `task show`'s `id` field.
+  2. `task list`: columns `ID, STATUS, PRI, TASK`; no worktree column (the path is in `task show`).
+  3. `task show`: `header("task", short id)`, a `ui.fields` block (`pod, id, status, priority, task`), and for a
+     failed task a `why` field first in the block: the failure reason, led by the unanswered approvals when there are
+     any. `Hops` as today with `text.tokens`. `Runs` one line each through `text.clock`, no `source=` or `created=`
+     keys. `Worktree` as fields with `text.path`, `diff: docket task diff <short id>`, `merge: git merge <branch>`.
+     A section `Asked` lists every escalation the task raised with what it asked and how it ended (answered, denied,
+     expired, still waiting), newest last.
+  4. The forecast's mode line says what applies to the resolved mode: under `wait`, how long a foreground run waits
+     for an answer; under `park`, the expiry in hours.
+  5. `task trace`: one line per step a person cares about: `19:34:41  implementer  read calc.py`, `… bash python -c
+     "…"  0.2s`, `… model qwen3-30b-a3b  1.8k in · 21 out  7.1s`, `… asked: rm -f README.md`, hop starts and ends as
+     rules. Arguments are cut at 80 characters with `…`. `--all` prints every event as today's lines do; `--json` is
+     unchanged.
+- **Non-goals:** the trace's events and what they record, `task answer|retry|cancel|prune|pregrant`, the JSON shapes,
+  the escalation records.
+- **Files:** `src/docket/interfaces/cli/commands/task.py` (`cmd_add` `:134-209`, `cmd_list` `:211`, `cmd_show` `:252`,
+  `cmd_trace` `:306`, `_interruption_summary` `:95`); `src/docket/interfaces/cli/commands/task_render.py` (all of it:
+  `_worktree` `:36`, `_run_lines` `:87`, `_render_forecast` `:105`, `_render_show` `:203`, `_event_line` `:269`);
+  `src/docket/hops/application/interruptions.py:140-156` (the mode line only); `specs/api/cli-interface.spec.md`
+  "docket task" (`:309-425`); the test files whose `SUBJECT` is one of the three modules.
+- **Acceptance:** from a task record fixture (`tests/fixtures/task-records`) of a failed task with three approval
+  escalations, `task show` prints `why` naming them and an `Asked` section of three lines, and no line holds
+  `GIT_DIR=` or the full UUID outside the `id` field; `task list` has no path; `task trace` of a recorded two-hop
+  trace prints no `request_fit`, `context_composed` or `prompt_composed` line and shows the argument of each `bash`
+  call; `task trace --all` prints one line per event; `--json` of each is byte-identical to before.
+- **RED test:** the `why` and `Asked` case, and the trace filter.
+- **Gate:** the per-commit checks; the card's test files and `tests/architecture` under `timeout 120`; one
+  pseudo-terminal read of `task list`, `task show` and `task trace` on a fixture home.
+
+### P76-6 — `status`, `inbox` and `log` say where things stand in the fewest words
+
+**Status:** DONE 2026-11-27 (27e76580; a Sonnet worker) · **Model:** Sonnet · **Size:** L · **Wave:** 76-B
+- **Done:** `status` is a header, a lowercase field block with only the non-zero counts, then the sandbox lines; `inbox`
+  names tasks by short id and gives a failed one its `why`; `log` is a table with local times. The integrator made a
+  pod's path print in its home form (`~/x`), never as `.`, and deleted `teams/utils.py`, whose only function the new
+  token format left without a caller.
+- **Trigger (observed, audit H-2, H-4, H-5, H-10, H-17, H-18):** `docket status` prints the sandbox block before its
+  header and two blank lines, `Path:` as an absolute path, `Tokens: 9.2K in / 316 out` (capital `K`; `run` says
+  `9.6k`), `Last run: run-<full uuid> succeeded`, and `docket start: not running` as a label. `status --all` folds an
+  absolute path over three lines. `docket inbox` names tasks by full UUID twice per item and gives a failed task
+  `next: docket task retry …` with no reason, so a task that failed on unanswered approvals reads like any other.
+  `docket log` prints `2026-11-27T19:33:11.917Z` and a 300-character `models.preset` line, and its header reads `log
+  last 20 change(s)`; `log --summary` gives `4017 counted` with the definition two lines below.
+- **Goal:**
+  1. `status`: `header("pod", name)`, then `ui.fields` with lowercase labels: `path` (`text.path`), `status`,
+     `members`, `models`, `tasks` (only the non-zero counts, `text.count`; `none queued` when all are zero), `tokens`
+     (`9.2k in · 316 out`), `finished` (`1 done · 1 failed`, latency through `text.duration`), `last run` (short id,
+     outcome, `text.clock`), `service` (`running on :7399` or `off · docket start`). The sandbox line comes after the
+     block; when isolation is off it stays the two-line warning it is today.
+  2. `status --all`: columns `POD, STATUS, MEMBERS, TASKS, PATH` with `text.path` and the same task wording.
+  3. `inbox`: `header("inbox")`; each item is `<short id>  <pod>  <task text>`; a failed item carries `why: <reason>`
+     (the unanswered approvals first, as P76-5 words it) and `next:` with the short id; `Nothing needs you.` stays.
+  4. `log`: `header("log", "last 20 changes")`; a `ui.table` of `WHEN` (`text.clock`), `WHO`, `WHAT`, `DETAIL`, so a
+     long detail wraps inside its column; the footer names the file with `text.path`. `log --summary`: `ui.fields`
+     with `tokens per finished task` and `cache hits`, the definition as one `ui.note`.
+  5. `status --history`: `text.tokens` in both columns (already a table).
+- **Non-goals:** `--json` of any of them, the inbox cursor, `log verify`, what `status` measures.
+- **Files:** `src/docket/interfaces/cli/commands/status.py` (`_render_current` `:287-342`, `_render_all` `:344`,
+  `_history` `:366`, `_seconds` `:245`); `src/docket/interfaces/cli/commands/inbox.py` (`_render_item` `:194`,
+  `_render_pause` `:162`, `_state_and_command` `:66`); `src/docket/interfaces/cli/commands/log.py` (`show_log` `:43`,
+  `show_summary` `:73`); `specs/api/cli-interface.spec.md` "docket status", "docket inbox", "docket log"
+  (`:260-308`, `:647-663`); the test files whose `SUBJECT` is one of the three modules.
+- **Acceptance:** `status` of a pod with one done and one failed task prints the header first, no `0 pending`, no
+  uppercase `K`, no full UUID; `inbox` of a home with a task failed after an unanswered approval prints a `why:` line
+  naming it; `log` of a home with a 300-character detail, read at 100 columns on a pseudo-terminal, has no line over
+  100 columns; `--json` of each is byte-identical to before.
+- **RED test:** the `status` field block, the inbox `why:` line and the log table.
+- **Gate:** the per-commit checks; the three modules' test files and `tests/architecture` under `timeout 120`; one
+  pseudo-terminal read of the three commands in a fixture home.
+
+### P76-7 — `pod show` prints what was set, and the library lists are real tables
+
+**Status:** DONE 2026-11-27 (27e76580; a Sonnet worker) · **Model:** Sonnet · **Size:** M · **Wave:** 76-B
+- **Done:** `pod show` lists only the settings that were set and counts the rest (`--all` lists every one); `Dispatch`
+  is a field block with its command on its own line; the three library lists are `ui.table`s with whole cells and no
+  `print(` is left in the module. Left: `render_member` keeps its `_kv` lines, which tests pin by exact text.
+- **Trigger (observed, audit H-7, H-14, H-17):** `docket pod show` on a new pod prints 22 settings, every one
+  `default`, with Python's `None` and `False`, `none` and empty cells side by side, and a `Search:` line of 190
+  characters. `pod roles`, `pod recipes` and `pod policies` build their tables with `print(f"{name:<18} …")`
+  (`interfaces/cli/commands/pod_config_library.py:78-85` and the two like it), which bypasses `ui`: a name longer
+  than its column shifts the row (`cross-family-review`, `strong-plan-cheap-edit`, `secure-build`), `pod roles` cuts
+  descriptions at 40 characters (`read-only veto on the work of the step b`) and `pod policies` cuts
+  `require_approv`. Their headers are `Recipe Library`, `Role Archetypes`, `Guardrail Policies`.
+- **Goal:** `pod show`: `header("pod", name)`; `Members` as today; `Settings` lists only the settings whose source
+  is not `default`, values through `text.value`, and ends with one `ui.note` (`19 more at their defaults: docket pod
+  show --all`); `--all` lists every one, unset values as the unset mark. `Dispatch` becomes a `ui.fields` block
+  (`approval`, `pipeline`, `network`, `web`, `search`) whose values state the fact and whose command, when one helps,
+  is on its own indented line. The three library lists print `header("recipes")`, `header("roles")`,
+  `header("policies")` and one `ui.table` each with whole cells; no `print(` is left in the module.
+- **Non-goals:** `--json`, `pod show <member>`, `recipes show`, `roles show`, `policies show`, what a setting means.
+- **Files:** `src/docket/interfaces/cli/commands/pod_show.py` (`render_pod` `:16-55`);
+  `src/docket/interfaces/cli/commands/pod.py` (the `show` verb's options only, for `--all`);
+  `src/docket/interfaces/cli/commands/pod_config_library.py` (`_recipes_list` `:71`, `_roles_list` `:151`,
+  `_policies_list` `:257`, `_render_plugins` `:246`); `specs/api/cli-interface.spec.md` "docket pod" (the `show`,
+  `recipes`, `roles`, `policies` verbs); the test files whose `SUBJECT` is one of the three modules.
+- **Acceptance:** `pod show` of a new `build` pod prints no `None`, no `False` and at most three settings lines;
+  after `docket pod set maxReworkCycles 2` it lists that setting with its source; `--all` lists every setting.
+  `pod recipes` printed at 100 columns has every `SCOPE` cell starting in the same column and every description
+  whole; `rg -n "^\s+print\(" src/docket/interfaces/cli/commands/pod_config_library.py` finds nothing.
+- **RED test:** the settings filter and the alignment of a 22-character recipe name.
+- **Gate:** the per-commit checks; the three modules' test files and `tests/architecture` under `timeout 120`.
+
+### P76-8 — `docket setup` reports in plain words, its groups show their state, and a question can be left
+
+**Status:** DONE 2026-11-27 (27e76580; a Sonnet worker) · **Model:** Sonnet · **Size:** L · **Wave:** 76-B
+- **Done:** bare `setup provider` lists and exits 0; `provider add` names the other served models by base name in a
+  note and the moved roles in a table; `setup model` prints one rank when the three agree; the report colours its
+  states and says `no key for anthropic (ANTHROPIC_API_KEY)`; a question left unanswered ends the flow with the
+  report's exit code. Left: a long URL in `provider list` still folds mid-word inside its column.
+- **Trigger (observed, audit H-13, H-15, H-18):** `docket setup provider` with no verb prints the help and exits 2,
+  while `setup model` and `setup sandbox` with no verb print their state. `setup provider add local <url>` prints, as
+  a warning, `endpoint also advertises: /mnt/…/<file>.gguf` (`models/provider_lifecycle.py:150`): the server's own
+  file path, which is no problem to act on. `setup model` prints `rank anchors  local/x -> local/x -> local/x`
+  (`interfaces/cli/commands/setup_model.py:309`) when one model holds all three ranks. The first-run report's
+  `DETAIL` cell reads `lead -> anthropic/claude-haiku-5-5: ANTHROPIC_API_KEY is required for the resolved endpoint`,
+  and the flow's questions are bare `input()` calls (`setup.py:246-278`): end of input at `Provider [local]:` prints
+  `Aborted.`.
+- **Goal:**
+  1. `setup provider` with no verb lists the providers (what `provider list` prints) and exits 0.
+  2. `provider add`: `✓ Provider local · <url>`; the models the endpoint serves beyond the chosen one are one
+     `ui.note` naming them by base name (no directory); the roles it moved are a `ui.table` (`POD, ROLE, WAS, NOW`)
+     under one `⚠ Moved 2 agents in 1 pod to this provider's models` line, with the `--no-preset` way out.
+  3. `setup model`: `header("models")`; the table as today; `default` and the ranks through `ui.fields`; the ranks
+     print one value when all three are the same model.
+  4. `setup` (the report): `header("setup")`; the table's `DETAIL` says the fact in a person's words (`no key for
+     anthropic (ANTHROPIC_API_KEY)`), states are coloured by role (missing in `error`, optional in `dim`, ok in
+     `success`); the questions go through `contract.ask` or a small `_ask_text` that returns the default on end of
+     input, so leaving a question ends the flow with the report's exit code and no `Aborted.`.
+  5. `setup sandbox`: `header("sandbox")`, then `ui.fields` (`tool-call gate`, `backend`, `isolation`, `network`).
+- **Non-goals:** what a provider add probes or stores, the presets, `setup notify|export|mcp|secret|service|search`,
+  `print_sandbox_block`'s two-line warning text (other commands print it), `--json`.
+- **Files:** `src/docket/interfaces/cli/commands/setup.py` (`_report` `:232`, `_ask` `:244`, `_ask_endpoint` `:256`,
+  `_ask_telegram` `:274`, `_endpoint_piece` `:70`); `src/docket/interfaces/cli/commands/setup_model.py`
+  (`model_list` `:281-313`, the provider group's callback); `src/docket/interfaces/cli/commands/setup_model_provider.py`
+  (`report_repoints` `:169`, `_register` `:247`, `add_provider` `:299`);
+  `src/docket/interfaces/cli/commands/setup_sandbox.py` (`status` `:148-169` only);
+  `src/docket/models/provider_lifecycle.py:140-155` (the advertised-models message: return the names, let the CLI word
+  it); `specs/api/cli-interface.spec.md` "docket setup" (`:664-918`); the test files whose `SUBJECT` is one of these
+  modules.
+- **Acceptance:** `docket setup provider` exits 0 and lists; `provider add` against the recording HTTP fake that
+  advertises `/srv/models/big.gguf` and `small` prints `big.gguf`, never `/srv/models`; `setup model` with one model
+  on three ranks prints that model once; `docket setup` on a terminal whose stdin ends at the first question exits
+  with the report's code and prints no `Aborted.`; `--json` of each is byte-identical to before.
+- **RED test:** the bare `setup provider` exit code, the base-name note and the end-of-input case.
+- **Gate:** the per-commit checks; the modules' test files and `tests/architecture` under `timeout 120`; one
+  pseudo-terminal read of `docket setup`, `setup model` and `setup sandbox` in a throwaway home.
+
+### P76-11 — A screen has four zones, in one order, and the voice can draw
+
+**Status:** DONE 2026-11-27 (27e76580; a Sonnet worker) · **Model:** Sonnet · **Size:** L · **Wave:** 76-C (alone, first)
+- **Done:** `ui` has `Notice`/`attention`, hanging continuation lines, `flow`, `bar`, `spark`, `checklist`, `banner` with the
+  four-row `WORDMARK`, and a sixth symbol `open`; `commands/notices.py` words the three standing conditions once. The
+  integrator added `ui.sep()` and made `bar` escape its plain form, which Rich otherwise read as a tag.
+- **Trigger (the maintainer's review of wave 76-B, 2026-11-27):** "better, but still saturated, and priorities are mixed
+  between notifications, warnings, and descriptions of a process or of a command's result"; and a request for some
+  ANSI art at certain commands or moments, without saturating or slowing anything. Observed in the wave's captures:
+  `docket init` prints a result, two tips, a five-line notification warning, a `This machine` block, a second warning,
+  a question and a next step, each with the same weight; `ui.warn` is called wherever a command happens to be, so a
+  warning lands above, inside or below the result; a wrapped `✓`/`⚠`/`✗` line continues at column zero.
+- **Goal:** `ui` gives every command the same four zones and the means to draw, and the spec says the order.
+  1. **The order of a screen** (spec, "The console voice"): the title (`header`), the answer (what the command did or
+     what the state is: fields, a table, progress), the attention zone, then at most one `→ Next:`. Nothing a command
+     prints as a warning sits above or inside the answer. A process line is `dim`; a result is plain with its symbol; a
+     tip is a `note` and a screen carries at most two.
+  2. **`Notice(level, text, command="")`** (a frozen dataclass; `level` is `"error"` or `"warn"`) and
+     **`attention(notices, *, limit=3, more="docket setup")`**: nothing when empty; else a blank line and one line per
+     notice, errors first, as `✗|⚠ <text> · <command>` (the command in `accent`, the `·` in `dim`); past `limit`, one
+     `note` `<n> more: <more>`. On stdout, like the rest of a report.
+  3. **Hanging lines:** `success`, `warn`, `error`, `fail`, `info`, `hint` and `note` wrap on a terminal with their
+     continuation aligned under the text, not under the symbol.
+  4. **`flow(steps, *, missing=())`** returns one line: `lead ─▶ implementer ┄▶ reviewer`, a missing step `dim` after a
+     dashed arrow; plain mode `lead -> implementer -> (reviewer)`.
+  5. **`bar(fraction, *, width=20)`** returns `████████░░░░░░░░░░░░` clamped to 0..1, in `success` below 0.8, `warn`
+     from 0.8, `error` from 1.0; plain mode `[########............]`. **`spark(values)`** returns one of `▁▂▃▄▅▆▇█` per
+     value scaled to the largest, `""` in plain mode or for no values.
+  6. **`checklist(rows)`**, rows of `(state, label, detail, command)` with `state` one of `ok`, `missing`, `optional`: a
+     table without header whose first cell is `✓` (success), `✗` (error) or `○` (dim; a sixth symbol `open`, `-` in
+     plain mode), the label plain, the detail plain for `missing` and `dim` otherwise, the command in `accent` for
+     `missing` and `dim` otherwise.
+  7. **`banner(subtitle="")`**: the wordmark drawn in four rows, in `brand`, the subtitle `dim` beside its last row;
+     drawn only on a terminal at least 60 columns wide and never in plain mode, where it prints `docket <subtitle>` on
+     one line. The drawing is the constant `WORDMARK` below, byte for byte. `guide` opens with `banner()` in place of
+     the tagline's wordmark and keeps the tagline as its next line.
+
+     ```text
+        _         _       _
+      _| |___ ___| |_ ___| |_
+     | . | . |  _| '_| -_|  _|
+     |___|___|___|_,_|___|_|
+     ```
+  8. **`commands/notices.py`** (new): the three standing conditions, each worded once and one line long, as functions
+     that return a `Notice` or `None`: `no_endpoint()` (error: `No model endpoint` · `docket setup provider add <name>`),
+     `sandbox_off()` (warn: `Sandbox off: agent commands run with your permissions` · `docket setup sandbox on`),
+     `console_only()` (warn: `Nothing notifies you beyond this console` · `docket setup notify enable desktop`), and
+     `standing()` for the ones that hold, most severe first. They read what `setup.readiness()`,
+     `setup_sandbox.sandbox_state()` and `operator.unreached_warning` already report.
+- **Non-goals:** any command's own output (the cards below), `operator/channel.py`'s `unreached_warning` text (served
+  over HTTP), `print_sandbox_block` (its callers move off it in their own cards), `--json`, the help renderer.
+- **Files:** `src/docket/interfaces/cli/render/ui.py`; `src/docket/interfaces/cli/commands/notices.py` (new);
+  `specs/api/cli-interface.spec.md` "The console voice"; `tests/unit/interfaces/cli/render/test_ui.py`;
+  `tests/unit/interfaces/cli/commands/test_notices.py` (new); `tests/integration/interfaces/test_bare_docket_guide.py`.
+- **Acceptance:** `attention` given one warn and one error prints the error first and nothing for an empty list; five
+  notices with `limit=3` print three lines and `2 more`. On a 40-column pseudo-terminal a 90-character `warn` wraps with
+  every continuation line starting two columns in. `flow(["lead", "implementer"], missing=["reviewer"])` in plain mode
+  is `lead -> implementer -> (reviewer)`. `bar(0.5, width=10)` in plain mode is `[#####.....]`; `spark([])` is `""`.
+  `banner()` in plain mode prints one line and no drawing; on an 80-column terminal it prints the four rows of
+  `WORDMARK`. Piped `docket` output still starts with the tagline line the golden reads (the integrator regenerates
+  the golden only if the first line changes). `notices.standing()` in a fresh home with isolation off returns the
+  endpoint error first.
+- **RED test:** the hanging-indent case and `attention`'s ordering (both fail on import today).
+- **Gate:** the per-commit checks; `timeout 120 uv run pytest tests/unit/interfaces/cli/render
+  tests/unit/interfaces/cli/commands/test_notices.py tests/integration/interfaces/test_bare_docket_guide.py
+  tests/guards tests/architecture -n 4`; `bash scripts/validate-specs.sh`; `comment_lint --check` on the touched files.
+
+### P76-12 — `init`, the first `setup` and `provider add` say the result, then what needs you
+
+**Status:** DONE 2026-11-27 (27e76580; a Sonnet worker) · **Model:** Sonnet · **Size:** L · **Wave:** 76-C
+- **Done:** `init` prints the header, one result line that names the sandbox, the team's flow, the member table, the
+  attention zone and one note, with the question last; the first `setup` opens with the wordmark and is a checklist;
+  `provider add` lists the moved roles once. The flow is the blueprint's default pipeline, so a lean pod shows `reviewer`
+  as missing. Left: a recipe with several needs prints one note for each.
+- **Trigger (observed after wave 76-B):** `docket init` prints, in this order, `→ Provisioning…`, the header, `✓ Pod
+  created`, a table, two tips as fields, a five-line `⚠ Only console is on…` block, `This machine`, `Sandbox on (…)`,
+  `⚠ No model endpoint yet`, a question and `→ Next:`. The first `docket setup` prints a table whose `STATE` column is
+  a word, then a 14-name provider list, then a question. `setup provider add` prints a result, a note, a warning, a
+  table, a note, and `✓ lead -> local/x, implementer -> local/x`, which repeats the table.
+- **Goal:**
+  1. `init`: `header("pod", name)`; one result line `✓ Pod created · 2 members · sandbox on (landlock, network none)`
+     (or `· sandbox off` when no backend); the team as `ui.flow` (the blueprint's steps, a step with no member as
+     missing); the member table; `ui.attention(notices.standing())`; one `note` with the two follow-up commands; the
+     desktop question; `→ Next:`. The `Provisioning…` line, the `This machine` block and the five-line block are gone.
+  2. `setup` with no verb: on a terminal and with the endpoint missing, `ui.banner("setup")`, otherwise
+     `header("setup")`; the report as `ui.checklist`, missing rows first; the provider question names three providers
+     and says `docket setup provider list` shows the rest; the closing `✗ Model endpoint missing…` stays the last line.
+  3. `provider add`: `✓ Provider local · <url> · model <id>`; when it moved roles, the `⚠ Moved…` line, the table and
+     one `note` (`also served: <names>` and the `--no-preset` way out, each only when it applies); the trailing
+     `✓ lead -> …` line prints only when no table did.
+- **Non-goals:** what `init` provisions or `provider add` stores, `--from`, `--json`, the other `setup` verbs.
+- **Files:** `src/docket/interfaces/cli/commands/agents.py` (`run_init` after provisioning);
+  `src/docket/interfaces/cli/commands/setup.py` (`_report`, `_ask_endpoint`);
+  `src/docket/interfaces/cli/commands/setup_model_provider.py` (`_register`, `report_repoints`, `add_provider`);
+  `specs/api/cli-interface.spec.md` "docket init" and the report and `provider add` of "docket setup"; the test files
+  whose `SUBJECT` is one of the three modules.
+- **Acceptance:** in a fresh home with a backend faked on, `init` output has, in this order and once each: the header,
+  the `✓ Pod created` line naming the sandbox, the flow line, the table, at most three attention lines, a note, `Next`;
+  it has no line starting `This machine`, `Sandbox` or `Before running`. The isolation and end-of-input behaviour of
+  P76-2 holds (its tests stay). `setup` off a terminal prints no drawing. `provider add` that moves roles prints the
+  role pairs once.
+- **RED test:** the order of `init`'s zones and the single role listing.
+- **Gate:** the per-commit checks; the three modules' test files, `tests/guards` and `tests/architecture` under `timeout
+  120`; one pseudo-terminal read of the three commands.
+
+### P76-13 — `docket run` shows a hop once: its start is replaced by its end
+
+**Status:** DONE 2026-11-27 (27e76580; a Sonnet worker) · **Model:** Sonnet · **Size:** M · **Wave:** 76-C
+- **Done:** on a terminal a hop's start line is erased and replaced by its end line (`\x1b[1A\x1b[2K`), never when
+  anything was printed in between, the start line is as wide as the terminal, or stderr is not one; the banner is one
+  dim line with the flow; the total names only non-zero counts; what needs the operator is the attention zone. Shown
+  by a real run on the local model.
+- **Trigger (observed after wave 76-B):** a two-hop run prints `▶ lead …` and then `✓ lead 13s · 1.4k` as two lines per
+  hop, a banner `→ Running 1 pending task through: lead → implementer` in the weight of a next step, `· verification
+  skipped — verifyCmd not set for demo-implementer` between the hops and the result, and `✓ 1 done · 0 failed`.
+- **Goal:** on a terminal a hop's start line is drawn `dim` and, when its `hop_finished` arrives with nothing printed
+  since, erased and replaced by the end line (cursor up, clear line); with `--progress` off a terminal both lines print
+  as today. The end line reads `✓ <hop> <duration> · <tokens> tokens`. The banner is one `dim` line: `▶ 1 pending task ·
+  <ui.flow of the plan>`. The verify remark is a `note` under its task's line. The total names only the counts that are
+  not zero (`✓ 1 done · 9.8k tokens (9.3k in · 427 out)`; `✗ 1 failed · …` when nothing is done). What needs the
+  operator after the run is `ui.attention` (`notices.console_only()` when a task waits or failed), then `→ Next:`.
+- **Non-goals:** the approval lines and the in-place prompt, what is recorded, `--dry-run`.
+- **Files:** `src/docket/interfaces/cli/render/progress.py` (`render_event`, `dispatch_with_progress`'s sink);
+  `src/docket/interfaces/cli/commands/run.py` (`_pod_dispatch`'s banner, `_render_result`, `_summary`,
+  `_flush_notify_after_dispatch`); `specs/api/cli-interface.spec.md` "Foreground dispatch progress" and "docket run";
+  `tests/unit/interfaces/cli/render/test_progress.py`, `tests/unit/interfaces/cli/commands/test_run.py`.
+- **Acceptance:** the sink fed start then end of a hop on a fake terminal writes the erase sequence between them and
+  none when an approval line came in between; off a terminal it writes no escape sequence; the no-progress oracle
+  (`TestNoTtyNoChangePath`) holds; a run of one done task prints no `0 failed`.
+- **RED test:** the erase between a hop's two lines and the total without zero counts.
+- **Gate:** the per-commit checks; the two test files, `tests/guards` and `tests/architecture` under `timeout 120`;
+  `uv run pytest tests/e2e -n 4 -q` once.
+
+### P76-14 — `status` and `inbox`: state as fields, what needs you in one place, and two small drawings
+
+**Status:** DONE 2026-11-27 (27e76580; a Sonnet worker) · **Model:** Sonnet · **Size:** M · **Wave:** 76-C
+- **Done:** `sandbox` and `budget` are fields, a failed or waiting count is coloured, the attention zone follows the
+  fields, `status --history` adds a `trend` row on a terminal, and an inbox title wraps under itself with `Needs you`
+  and `Failed` first. The budget's counted figure is `report.pod_summary`'s, the one the gate uses.
+- **Trigger (observed after wave 76-B):** `docket status` ends with a free-standing `Sandbox   on (…)` line (or a
+  two-line warning) outside its field block; a failed count reads in the same weight as a member count; a pod with a
+  token budget shows two numbers to compare by eye; `status --history` is a column of figures; an inbox item's long
+  title wraps to column zero.
+- **Goal:** `status`: `sandbox` is a field (`on (landlock, network none)` or `off` in `error`); a failed or waiting
+  count is in `error` or `warn` inside the `tasks` field; with a budget set, a `budget` field `<ui.bar> 41% · 205k of
+  500k`; after the fields, `ui.attention` with `notices.sandbox_off()`, `notices.no_endpoint()` and, when a task waits
+  or failed, `notices.console_only()`. `status --all` does the same after its table. `status --history` adds a `TREND`
+  line: `ui.spark` over the days' input tokens. `inbox`: an item's title wraps under itself, and `Needs you` and
+  `Failed` come before `Running` and `Done`.
+- **Non-goals:** `--json`, what `status` measures, the inbox cursor, `log`.
+- **Files:** `src/docket/interfaces/cli/commands/status.py` (`_render_current`, `_render_all`, `_history`);
+  `src/docket/interfaces/cli/commands/inbox.py` (`_render_item`, `_say`/`_block`);
+  `specs/api/cli-interface.spec.md` "docket status" and "docket inbox"; the two modules' test files.
+- **Acceptance:** `status` of a pod with isolation off prints `sandbox` among the fields and one attention line for
+  it, and no line starting `Sandbox`; with `budgetTokens` 1000 and 500 counted the `budget` field holds a ten-of-twenty
+  bar in plain mode and `50%`; with no budget there is no `budget` field; `status --json` is byte-identical to before.
+- **RED test:** the sandbox field with its attention line, and the budget field.
+- **Gate:** the per-commit checks; the two test files, `tests/guards` and `tests/architecture` under `timeout 120`;
+  `uv run pytest tests/e2e -n 4 -q` once (status and inbox are read there).
+
+### P76-15 — A task's views lead with what happened and drop what no longer applies
+
+**Status:** DONE 2026-11-27 (27e76580; a Sonnet worker) · **Model:** Sonnet · **Size:** M · **Wave:** 76-C
+- **Done:** `task show` puts `Asked` right after the fields and prints the forecast only for a task that has not
+  finished, in at most three lines and a note that names `docket setup sandbox classes` and `docket setup notify list`
+  (the `Always enforced` and `Will notify` blocks are now only in `--json`); `task add` is a result, the text, one
+  note and `Next`.
+- **Trigger (observed after wave 76-B):** `task show` of a finished task ends with a `May ask you` forecast of twelve
+  lines (policies, `Always enforced`, `Will notify`), which describes a future the task no longer has; for a failed
+  task the `Asked` section, which is the cause, comes after `Hops`, `Runs` and `Worktree`; `task add` prints `✓ Queued
+  for pod 'x': [task-…] <text>` and `May ask you: 1 policy -- see: …` in the weight of a result.
+- **Goal:** `task show`: the forecast prints only for a task that has not finished (pending, running or waiting), as
+  at most three lines and a `note` to `docket pod check --posture` for the rest; `Asked` comes right after the field
+  block; a failed status is in `error` and a done one in `success`. `task add`: `✓ Queued <short id> for <pod>`, the
+  task text `dim` on the next line when it is longer than 60 characters, one `note` (`may ask you: 1 policy · docket
+  task show <short id>`) and `→ Next:`. `task list`: the status cell coloured by `status_cell`, which exists.
+- **Non-goals:** `task trace`, `--json`, the forecast's content, `task answer|retry|cancel`.
+- **Files:** `src/docket/interfaces/cli/commands/task.py` (`cmd_add`, `cmd_list`);
+  `src/docket/interfaces/cli/commands/task_render.py` (`_render_show`, `_render_forecast`);
+  `specs/api/cli-interface.spec.md` "docket task"; the two modules' test files.
+- **Acceptance:** `task show` of a done task prints no `May ask you`; of a pending task it does, in at most four lines;
+  of a failed task `Asked` precedes `Hops`; `task add --json` is byte-identical to before.
+- **RED test:** the forecast's absence for a done task and the section order.
+- **Gate:** the per-commit checks; the two test files, `tests/guards` and `tests/architecture` under `timeout 120`.
+
+### P76-16 — `pod show` states facts; its advice is a note
+
+**Status:** DONE 2026-11-27 (27e76580; a Sonnet worker) · **Model:** Sonnet · **Size:** S · **Wave:** 76-C
+- **Done:** each `Dispatch` row is a fact with its command dim on the same row; the search advice is one note and
+  only for a pod with a role that searches; a pod with isolation off ends with the sandbox notice.
+- **Trigger (observed after wave 76-B):** `pod show`'s `Dispatch` block mixes a fact (`web  no host is allowed`) with
+  advice of two lines (`search  no search service: SearXNG is free and runs in Docker, or use a Brave Search API key
+  (…)` and a command), for a `build` pod that has no role that searches.
+- **Goal:** each `Dispatch` value is the fact in a few words (`search  none`, `web  no host allowed`); a command that
+  changes it is one `dim` suffix on the same row; the long advice prints, as one `note` after the block, only when
+  the pod has a role whose tools include search or fetch. A pod with isolation off ends with
+  `ui.attention([notices.sandbox_off()])`.
+- **Non-goals:** `--json`, the report builder, `pod show <member>`, the library lists.
+- **Files:** `src/docket/interfaces/cli/commands/pod_show.py` (`render_pod`); `specs/api/cli-interface.spec.md` (the
+  `show` verb); `tests/integration/interfaces/test_pod_show.py`, `tests/unit/interfaces/cli/commands/test_pod_show.py`,
+  `tests/integration/teams/test_researcher_needs_web.py` (it reads the advice).
+- **Acceptance:** `pod show` of a new `build` pod has no line containing `SearXNG`; a pod with a researcher has it once,
+  after the block; `pod show --json` is byte-identical to before.
+- **RED test:** the `build` pod without the advice.
+- **Gate:** the per-commit checks; the three test files, `tests/guards` and `tests/architecture` under `timeout 120`.
+
+### P76-10 — An in-turn approval records the deadline it is really denied at
+
+**Status:** TODO · **Model:** Sonnet · **Size:** M
+- **Trigger (deterministic defect, found by the wave's real runs):** in `wait` mode `dispatch_tool` blocks for
+  `Home.tool_approval_timeout` (120 s) and then denies the call (`governance/approval.py:616-640`), while the approval's
+  record is created with `expiresAt` 900 s ahead (`:265`, `Home.approval_timeout`; `ToolContext.approval_expires_at` is
+  `None` in this mode, `agent/tools/registry.py:89`). So `docket run` prints `denies in 14m 59s` and the trace shows
+  `expired, no answer` two minutes later; every reader of `expiresAt` (the inbox, the HTTP escalation routes, a plan of
+  record) is told the same wrong deadline. Observed twice on 2026-11-27. The same run showed a turn with `--timeout 100`
+  ending after 2m 13s: the in-turn wait is not bounded by the time the turn has left.
+- **Goal:** an approval asked in `wait` mode records `expiresAt` at the moment the waiter will deny it, and that moment
+  is no later than the turn's own deadline. The progress line and `task show` then read the record and need no change.
+- **Non-goals:** `park` mode (its expiry is the pod's `approvalExpiryHours`), the two settings' defaults, the escalation
+  record's shape.
+- **Files:** `src/docket/agent/tools/registry.py` (where the approval is created and awaited);
+  `src/docket/governance/approval.py:255-270`, `:616-640`; `src/docket/hops/application/driver.py:236`, `:284`;
+  `specs/functional/security-gates.spec.md` (the in-turn wait); the unit files whose `SUBJECT` is the registry and
+  `docket.governance.approval`.
+- **Acceptance:** a tool call that asks under `wait` with a 120 s wait leaves a record whose `expiresAt` is within a
+  second of the denial the waiter then writes; with 30 s left in the turn the wait ends with the turn; under `park` the
+  record's `expiresAt` is unchanged. This changes what the agent may do (how long a call can wait), so the card names its
+  eval suite and base first (AGENTS.md step 5).
+- **RED test:** the `wait` case: today `expiresAt` is 900 s ahead of a call denied at 120 s.
+- **Gate:** the per-commit checks; the two unit files and `tests/architecture` under `timeout 120`; `uv run pytest
+  tests/e2e -n 4 -q` (the escalation routes carry `expiresAt`).
+
+### P76-9 — A task's commit leaves out what the run itself generated
+
+**Status:** BLOCKED (needs the maintainer's choice of mechanism) · **Model:** Sonnet · **Size:** M
+- **Trigger (fired, second occurrence):** the audit's first real task committed `__pycache__/calc.cpython-311.pyc`
+  with its change, and `docket task diff` opens with it (audit H-3); the role measurement of 2026-11-27 saw the same
+  and its Reviewers rejected the task for it. `platform/git.py:656` and `:689` stage with `git add -A`, so whatever a
+  verify command or the agent's own `python` leaves in a repository without a `.gitignore` is committed.
+- **What needs a choice:** (a) the commit step skips a fixed list of generated paths (`__pycache__/`, `*.pyc`,
+  `.pytest_cache/`, `node_modules/`): simple, but docket then decides what a deliverable is; (b) docket writes those
+  patterns to the task worktree's `info/exclude`, which the agent's own `git status` then also honours; (c) the jail
+  sets `PYTHONDONTWRITEBYTECODE=1` and nothing else: changes the agent's environment, so it names an eval suite
+  first (AGENTS.md step 5); (d) nothing in docket, and `docket init` warns when the repository has no `.gitignore`.
+- **Non-goals until then:** any change to `platform/git.py`.
 
 ## ◇ FOLLOW-UPS WITH TRIGGERS (not cards; triage when a trigger fires)
 
