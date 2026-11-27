@@ -583,7 +583,17 @@ _ENV_VAR_ROWS: list[tuple[tuple[str, ...], str, str]] = [
         "`docket-cli`",
     ),
     (("DOCKET_NO_TRACE",), "Set to `1` to disable trace-store writes", "unset (tracing on)"),
-    (("NO_COLOR",), "Any value switches output to plain mode (no colour, ASCII symbols)", "unset"),
+    (
+        ("NO_COLOR",),
+        "Any value switches output to plain mode (no colour, ASCII symbols); wins over `FORCE_COLOR`",
+        "unset",
+    ),
+    (
+        ("FORCE_COLOR",),
+        "Any value but `0` keeps colour when stdout is not a terminal; output still does not wrap",
+        "unset",
+    ),
+    (("TERM",), "`dumb` switches output to plain mode", "(the terminal's)"),
     (
         ("DOCKET_POD",),
         "Pod a command acts on when `--pod` is not given",

@@ -417,4 +417,4 @@ class TestCommandSteps:
     def test_run_step_loads_and_renders_gate_as_exit_code(self) -> None:
         spec = PipelineSpec(name="p", steps=[Step(id="check", run="false")])
         plan = _orch.resolve_plan(spec, {}, registry=_archetypes.load_registry())
-        assert "run 'false' [gate: exit code]" in _orch.render_plan(plan)
+        assert "run 'false'   gate: exit code" in _orch.render_plan(plan)

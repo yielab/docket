@@ -1,11 +1,11 @@
 # Telegram Integration Specification
 
-**Version**: 5.0.0
+**Version**: 5.0.1
 **Status**: Implemented. `docket setup notify enable telegram --chat <id>` connects the channel in
 one operation, `bind`/`unbind` handle the per-pod exception, and `docket start --telegram`
 long-polls the Bot API and routes three verbs through docket's own answer and dispatch
 operations; every resolution through it is audited with `channel=telegram`.
-**Last Updated**: 2026-10-25
+**Last Updated**: 2026-11-27
 
 ## Purpose
 
@@ -258,25 +258,28 @@ docket start --telegram
 
 ```bash
 $ docket setup notify enable telegram --chat -1001234567890
-Telegram connected.
+ok Telegram connected.
   secrets.json     TELEGRAM_BOT_TOKEN
   channel catalog  actors -1001234567890
   fleet.json       mywebsite-lead
+-> Next: docket setup notify show telegram
 ```
 
 ### Binding one member to a group
 
 ```bash
 $ docket setup notify bind mywebsite-lead --chat -1001234567890
-Binding: mywebsite-lead <- telegram chat -1001234567890
+ok Binding: mywebsite-lead <- telegram chat -1001234567890
   This binding is the whole authorization story for that chat.
+-> Next: docket setup notify show telegram
 ```
 
 ### Removing a binding (revokes channel access immediately)
 
 ```bash
 $ docket setup notify unbind mywebsite-lead --yes
-Binding removed
+ok Binding removed
+-> Next: docket setup notify show telegram
 ```
 
 ### Starting the bot

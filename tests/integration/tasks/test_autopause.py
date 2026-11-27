@@ -393,8 +393,8 @@ class TestStatusShowsTokensOnly:
             result = CliRunner().invoke(_app, ["status", "--pod", "demo"])
 
             assert result.exit_code == 0, result.output
-            row = next(ln for ln in result.output.splitlines() if ln.lstrip().startswith("Tokens"))
-            assert "1.0M in / 1.0M out" in row
+            row = next(ln for ln in result.output.splitlines() if ln.lstrip().startswith("tokens"))
+            assert "1M in · 1M out" in row
             assert "$" not in row and "est." not in row
 
     def test_status_all_json_names_no_cost_key_on_any_agent(self, tmp_path: Path) -> None:

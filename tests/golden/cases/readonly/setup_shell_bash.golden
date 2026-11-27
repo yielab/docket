@@ -37,14 +37,14 @@ _docket_options() {
     "task list") echo "--json --pod --help" ;;
     "task show") echo "--json --pod --help" ;;
     "task diff") echo "--pod --json --help" ;;
-    "task trace") echo "--tail --export --json --pod --help" ;;
+    "task trace") echo "--tail --all --export --json --pod --help" ;;
     "task prune") echo "--dry-run --force --yes --traces --days --pod --help" ;;
     "task pregrant") echo "--tool --pod --help" ;;
     "task answer") echo "--option --field --decline --reason --pod --help" ;;
     "task retry") echo "--pod --help" ;;
     "task cancel") echo "--pod --help" ;;
     "pod") echo "--help" ;;
-    "pod show") echo "--json --pod --help" ;;
+    "pod show") echo "--json --all --pod --help" ;;
     "pod add") echo "--count --verify --pod --help" ;;
     "pod remove") echo "--yes --pod --help" ;;
     "pod reset") echo "--yes --pod --help" ;;
@@ -74,7 +74,7 @@ _docket_options() {
     "setup") echo "--json --fix --help" ;;
     "setup profile") echo "--help" ;;
     "setup shell") echo "--help" ;;
-    "setup provider") echo "--help" ;;
+    "setup provider") echo "--json --help" ;;
     "setup provider add") echo "--credential --model --ctx --max-tokens --no-preset --help" ;;
     "setup provider list") echo "--json --help" ;;
     "setup provider show") echo "--json --help" ;;

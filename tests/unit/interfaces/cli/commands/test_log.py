@@ -72,6 +72,57 @@ class TestLog:
         assert "scope" not in result.output
 
 
+class TestTable:
+    def test_the_header_names_the_count_and_the_columns_are_when_who_what_detail(
+        self, home: Path
+    ) -> None:
+        _record(2)
+        lines = runner.invoke(app, ["log"]).output.splitlines()
+        assert "docket - log last 20 changes" in lines
+        assert next(ln for ln in lines if ln.startswith("WHEN")).split() == [
+            "WHEN",
+            "WHO",
+            "WHAT",
+            "DETAIL",
+        ]
+
+    def test_one_change_is_singular(self, home: Path) -> None:
+        _record(1)
+        assert "last 1 change" in runner.invoke(app, ["log", "1"]).output
+
+    def test_the_time_is_a_clock_not_an_iso_stamp(self, home: Path) -> None:
+        _record(1)
+        out = runner.invoke(app, ["log"]).output
+        assert "T" not in next(ln for ln in out.splitlines() if "keys.add" in ln).split()[0]
+        assert "Z " not in out
+
+    def test_a_long_detail_is_printed_whole_and_a_whole_task_id_is_cut_short(
+        self, home: Path
+    ) -> None:
+        task = "task-72c18ef7-3d2d-445e-9607-77b03da61274"
+        detail = f"project=demo task={task} " + "roles:lead:a->b," * 20 + "[bold]kept[/bold]"
+        audit_log("task.enqueue", detail)
+        out = runner.invoke(app, ["log"]).output
+        assert detail.replace(task, task[:18]) in out
+        assert task not in out
+
+    def test_the_footer_names_the_file(self, home: Path) -> None:
+        _record(1)
+        out = runner.invoke(app, ["log"]).output
+        assert "docket log --json" in out and "audit.log" in out
+
+
+class TestSummary:
+    def test_the_figures_are_two_fields_and_the_definition_is_one_note(self, home: Path) -> None:
+        out = runner.invoke(app, ["log", "--summary"]).output
+        lines = out.splitlines()
+        assert "docket - log summary" in lines
+        assert any(ln.startswith("  tokens per finished task") for ln in lines)
+        assert any(ln.startswith("  cache hits") for ln in lines)
+        assert [ln for ln in lines if ln.startswith("- Counted tokens")]
+        assert "counted" not in out.replace("Counted tokens", "")
+
+
 class TestVerify:
     def test_a_clean_chain_exits_zero(self, home: Path) -> None:
         _record(3)

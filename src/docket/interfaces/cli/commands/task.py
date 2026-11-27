@@ -16,6 +16,7 @@ from rich.markup import escape
 from docket.hops.application import interruptions as _interruptions
 from docket.hops.application import report as _report
 from docket.interfaces.cli.commands import contract as _contract
+from docket.interfaces.cli.commands import task_trace_render as _tr
 from docket.interfaces.cli.commands.target import pod_option
 from docket.interfaces.cli.commands.task_approval import (
     _actor,
@@ -24,14 +25,13 @@ from docket.interfaces.cli.commands.task_approval import (
     _resume_hint,
 )
 from docket.interfaces.cli.commands.task_render import (
-    _event_line,
-    _follow,
     _list_item,
     _render_show,
     _say,
     _show_json,
     _trace_file,
     _worktree,
+    status_cell,
 )
 from docket.interfaces.cli.render import ui
 from docket.kernel import brief as _brief
@@ -93,16 +93,19 @@ def _ask_noun(kind: str, count: int) -> str:
 
 
 def _interruption_summary(task_id: str, project: str) -> str:
-    """One line for `task add`: what could pause this pod's next run before it starts."""
+    """What could pause this pod's next run before it starts, as ``may ask you: <n> <kind>, ...``;
+    empty when nothing would."""
     items = _interruptions.forecast(project, caller_default=_report.caller_default())
-    askers = [i for i in items if i.kind in _interruptions.ASK_KINDS]
-    if not askers:
-        return _interruptions.NOTHING_WILL_ASK
     counts: dict[str, int] = {}
-    for i in askers:
-        counts[i.kind] = counts.get(i.kind, 0) + 1
+    for i in items:
+        if i.kind in _interruptions.ASK_KINDS:
+            counts[i.kind] = counts.get(i.kind, 0) + 1
+    if not counts:
+        return ""
     parts = [f"{n} {_ask_noun(kind, n)}" for kind, n in sorted(counts.items())]
-    return f"May ask you: {', '.join(parts)} -- see: docket task show {short_id(task_id)}"
+    dot = ui.sep()
+    command = ui.styled("accent", f"docket task show {short_id(task_id)}")
+    return f"may ask you: {', '.join(parts)} {dot} {command}"
 
 
 def _load_brief(path: Path | None) -> dict[str, Any] | None:
@@ -200,10 +203,14 @@ def cmd_add(
         ui.error(str(ex))
         raise typer.Exit(1) from ex
     if not created:
-        ui.success(escape(f"already queued for pod '{project}': [{task.id}]"))
+        ui.success(escape(f"already queued for pod '{project}': [{short_id(task.id)}]"))
         return
-    ui.success(escape(f"Queued for pod '{project}': [{task.id}] {text}"))
-    ui.dim(f"  {_interruption_summary(task.id, project)}")
+    ui.success(
+        f"Queued {ui.styled('accent', short_id(task.id))} for {ui.styled('accent', project)}"
+    )
+    ui.fields([("", ui.styled("dim", text))], indent=0)
+    if summary := _interruption_summary(task.id, project):
+        ui.note(summary)
     _contract.next_step("docket run")
 
 
@@ -212,29 +219,28 @@ def cmd_list(
     json_out: bool = typer.Option(False, "--json", help="Emit JSON"),
     pod: str | None = pod_option(),
 ) -> None:
-    """The pod's task queue with status and the worktree path when one exists.
+    """The pod's task queue: short id, status, priority and what each task is.
 
     Example: docket task list --json
     """
     project = _contract.require_pod(pod)
-    items = [_list_item(project, t) for t in TaskRepository.for_pod(project).list()]
+    records = TaskRepository.for_pod(project).list()
     if json_out:
-        _contract.emit_json({"pod": project, "tasks": items})
+        _contract.emit_json({"pod": project, "tasks": [_list_item(project, t) for t in records]})
         return
-    if not items:
+    if not records:
         ui.warn(f"No tasks queued for pod '{project}'.")
         return
     rows = [
         [
-            short_id(i["id"]),
-            i["priority"],
-            i["status"],
-            escape(i["worktree"] or "-"),
-            escape(i["description"]),
+            ui.styled("accent", short_id(t.id)),
+            status_cell(str(t.status)),
+            escape(str(t.priority)),
+            escape(t.description),
         ]
-        for i in items
+        for t in records
     ]
-    ui.table(rows, ["ID", "PRI", "STATUS", "WORKTREE", "DESCRIPTION"])
+    ui.table(rows, ["ID", "STATUS", "PRI", "TASK"])
 
 
 def _task_of_escalation(ref: str) -> str:
@@ -306,11 +312,14 @@ def cmd_diff(
 def cmd_trace(
     ref: str = typer.Argument(..., help="Task id, short id, unique prefix or run id"),
     tail: bool = typer.Option(False, "--tail", help="Follow until the session ends"),
+    everything: bool = typer.Option(
+        False, "--all", help="Print every event, not only the steps a person follows"
+    ),
     export: bool = typer.Option(False, "--export", help="Print the raw JSONL"),
     json_out: bool = typer.Option(False, "--json", help="Emit the events as JSON"),
     pod: str | None = pod_option(),
 ) -> None:
-    """The task's trace: every tool call, model call, token usage and approval, in order.
+    """The task's trace: each tool call, model call and approval, in order.
 
     Example: docket task trace task-04ff --tail
     """
@@ -325,11 +334,11 @@ def cmd_trace(
         _contract.emit_json({"pod": found.project, "events": _trace.read_trace(path)})
     elif tail:
         ui.header("trace", short_id(found.task_id))
-        _follow(path)
+        _tr.follow(path, _say, everything=everything)
     else:
         ui.header("trace", short_id(found.task_id))
-        for r in _trace.read_trace(path):
-            _say(_event_line(r))
+        for line in _tr.trace_lines(_trace.read_trace(path), everything=everything):
+            _say(line)
 
 
 def _prune_worktrees(project: str, force: bool, dry_run: bool) -> None:

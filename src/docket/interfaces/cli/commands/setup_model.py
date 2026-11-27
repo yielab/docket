@@ -16,7 +16,6 @@ from docket.interfaces.cli.commands.setup_model_credentials import (
     credential_rotate,
 )
 from docket.interfaces.cli.commands.setup_model_provider import (
-    _say,
     add_provider,
     apply_preset,
     report_repoints,
@@ -30,7 +29,8 @@ from docket.teams import model_selection as _mp
 provider_app = typer.Typer(
     name="provider",
     help="Model endpoints and their credentials.",
-    no_args_is_help=True,
+    no_args_is_help=False,
+    invoke_without_command=True,
 )
 model_app = typer.Typer(
     name="model",
@@ -72,6 +72,19 @@ def provider_add(
     raise typer.Exit(rc)
 
 
+@provider_app.callback(invoke_without_command=True)
+def provider_callback(
+    ctx: typer.Context,
+    json_out: bool = typer.Option(False, "--json", help="Emit JSON"),
+) -> None:
+    """Model endpoints and their credentials (bare: list them).
+
+    Example: docket setup provider"""
+    if ctx.invoked_subcommand is not None:
+        return
+    provider_list(json_out)
+
+
 @provider_app.command("list")
 def provider_list(
     json_out: bool = typer.Option(False, "--json", help="Emit JSON"),
@@ -95,7 +108,7 @@ def provider_list(
     if json_out:
         _contract.emit_json(rows)
         return
-    ui.header("Providers")
+    ui.header("providers")
     ui.table(
         [[r["name"], r["scope"], r["dialect"], r["baseUrl"], r["credential"] or "-"] for r in rows],
         ["NAME", "SCOPE", "DIALECT", "BASE URL", "CREDENTIAL"],
@@ -124,7 +137,7 @@ def provider_show(
         ]
         _contract.emit_json({"scope": scope, **document})
         return
-    ui.header("Provider", f"{name} ({scope})")
+    ui.header("provider", f"{name} ({scope})")
     creds = f" ({', '.join(spec.auth.credentials)})" if spec.auth.credentials else ""
     rows = [
         ["dialect", spec.dialect],
@@ -299,16 +312,20 @@ def model_list(json_out: bool = typer.Option(False, "--json", help="Emit JSON"))
     if json_out:
         _contract.emit_json({"roles": rows, "default": default_model})
         return
-    ui.header("Role to model policy")
+    ui.header("models")
     ui.table(
         [[r["role"], r["model"], r["source"], r["why"]] for r in rows],
         ["ROLE", "MODEL", "SOURCE", "WHY"],
     )
-    _say(f"default  {default_model}")
-    _say(
-        f"rank anchors  {tiers.get('premium', '')} -> {tiers.get('standard', '')} -> {tiers.get('economy', '')}"
+    ranks = [tiers.get(rank, "") for rank in ("premium", "standard", "economy")]
+    chain = ranks[:1] if len(set(ranks)) == 1 else ranks
+    ui.fields(
+        [
+            ("default", ui.styled("accent", default_model)),
+            ("ranks", " -> ".join(ui.styled("accent", m) if m else ui.unset() for m in chain)),
+        ]
     )
-    ui.dim("Change: docket setup model set <role|default> <provider/model>")
+    ui.note("Change: docket setup model set <role|default> <provider/model>")
 
 
 @model_app.command("set")
@@ -360,7 +377,7 @@ def model_preset(
 
     Example: docket setup model preset local"""
     if name is None:
-        ui.header("Provider presets")
+        ui.header("provider presets")
         ui.table(_preset_rows(), ["PRESET", "KEY NEEDED", "NOTE"])
         return
     if name not in _mp.preset_table():

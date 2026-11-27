@@ -10,7 +10,7 @@ from docket.governance import policy as _policy
 from docket.interfaces.cli.commands import contract as _contract
 from docket.interfaces.cli.commands.pod_config import _fail, _scope_pod
 from docket.interfaces.cli.commands.target import pod_option
-from docket.interfaces.cli.render import ui
+from docket.interfaces.cli.render import text, ui
 from docket.interfaces.cli.render.apply import render_exporter_states
 from docket.kernel.home import current_home
 from docket.teams import builtin_roles as _builtin_roles
@@ -44,6 +44,16 @@ def _brings(summary: _recipes.RecipeSummary) -> str:
     return "+".join(parts) if parts else "nothing"
 
 
+def _brings_cell(summary: _recipes.RecipeSummary) -> str:
+    """The same parts as `_brings`, comma-separated so a table wraps between words."""
+    return _brings(summary).replace("+", ", ")
+
+
+def _raw(body: str) -> None:
+    """Print *body* as it is: no markup, no highlighting, no wrapping."""
+    ui.console.print(body, markup=False, highlight=False, emoji=False, soft_wrap=True)
+
+
 def _info_dict(
     name: str, scope: str, directory: str, summary: _recipes.RecipeSummary
 ) -> dict[str, object]:
@@ -75,16 +85,23 @@ def _recipes_list(json_out: bool) -> None:
             [_info_dict(i.name, i.scope, str(i.directory), i.summary) for i in infos]
         )
         return
-    ui.header("Recipe Library")
-    ui.console.print()
-    print(f"  {'NAME':<18} {'SCOPE':<9} {'BRINGS':<34} DESCRIPTION")
-    print(f"  {'-' * 100}")
-    for info in infos:
-        print(
-            f"  {info.name:<18} {info.scope:<9} {_brings(info.summary):<34} "
-            f"{info.summary.description}"
-        )
-    ui.console.print()
+    ui.header("recipes")
+    scopes = {info.scope for info in infos}
+    one_scope = len(scopes) == 1
+    ui.table(
+        [
+            [
+                ui.styled("accent", info.name),
+                *([] if one_scope else [escape(info.scope)]),
+                escape(_brings_cell(info.summary)),
+                escape(info.summary.description),
+            ]
+            for info in infos
+        ],
+        ["NAME", *([] if one_scope else ["SCOPE"]), "BRINGS", "DESCRIPTION"],
+    )
+    noun = f"{next(iter(scopes))} recipe" if one_scope else "recipe"
+    ui.note(f"{text.count(len(infos), noun)}: docket pod recipes <name> shows one")
 
 
 def _recipes_show(name_or_dir: str, json_out: bool) -> None:
@@ -103,7 +120,7 @@ def _recipes_show(name_or_dir: str, json_out: bool) -> None:
         payload["readme"] = body
         _contract.emit_json(payload)
         return
-    ui.header(directory.name)
+    ui.header("recipe", directory.name)
     if summary.description:
         ui.console.print(escape(summary.description))
     if scope:
@@ -154,19 +171,23 @@ def _roles_list(project: str, json_out: bool) -> None:
     if json_out:
         _contract.emit_json(rows)
         return
-    ui.header("Role Archetypes")
-    ui.console.print()
-    print(f"  {'NAME':<14} {'SOURCE':<10} {'SCOPE':<5} {'CLASS':<7} {'GATE':<11} DESCRIPTION")
-    print(f"  {'-' * 100}")
-    for row in rows:
-        print(
-            f"  {row['name']:<14} {row['source']:<10} {row['scope']:<5} {row['modelClass']:<7} "
-            f"{row['gate']:<11} {row['description'][:40]}"
-        )
-    ui.console.print()
-    ui.dim(f"  Built-in: {', '.join(_builtin_roles.BUILTIN_ROLE_ORDER)}")
-    ui.dim(f"  Starter library: {', '.join(_builtin_roles.STARTER_ROLE_ORDER)}")
-    ui.console.print()
+    ui.header("roles")
+    ui.table(
+        [
+            [
+                ui.styled("accent", row["name"]),
+                escape(row["source"]),
+                escape(row["scope"]),
+                escape(row["modelClass"]),
+                escape(row["gate"]),
+                escape(row["description"]),
+            ]
+            for row in rows
+        ],
+        ["NAME", "SOURCE", "SCOPE", "CLASS", "GATE", "DESCRIPTION"],
+    )
+    kinds = f"{len(_builtin_roles.BUILTIN_ROLE_ORDER)} built-in, {len(_builtin_roles.STARTER_ROLE_ORDER)} starter"
+    ui.note(f"{text.count(len(rows), 'role')} ({kinds}): docket pod roles <name> shows one")
 
 
 def _roles_show(project: str, name: str, json_out: bool) -> None:
@@ -181,13 +202,13 @@ def _roles_show(project: str, name: str, json_out: bool) -> None:
     try:
         import yaml as _yaml  # type: ignore[import-untyped]
 
-        text = _yaml.safe_dump(wire, sort_keys=False, allow_unicode=True)
+        body = _yaml.safe_dump(wire, sort_keys=False, allow_unicode=True)
     except ImportError:
-        text = _json.dumps(wire, indent=2)
-    ui.header(name)
+        body = _json.dumps(wire, indent=2)
+    ui.header("role", name)
     ui.dim(f"  source: {registry.source_of(name)}")
     ui.console.print()
-    print(text)
+    _raw(body)
 
 
 def cmd_roles(
@@ -246,12 +267,20 @@ def _plugin_rows(project: str) -> list[dict[str, str]]:
 def _render_plugins(rows: list[dict[str, str]]) -> None:
     ui.section("Predicate plugins")
     if not rows:
-        ui.dim("  No plugins applied.")
+        ui.note("No plugins applied")
         return
-    print(f"  {'NAME':<24} {'SCOPE':<12} {'FILE':<44} SHA256")
-    print(f"  {'-' * 100}")
-    for r in rows:
-        print(f"  {r['name']:<24} {r['scope']:<12} {r['file']:<44} {r['sha256']}")
+    ui.table(
+        [
+            [
+                ui.styled("accent", r["name"]),
+                escape(r["scope"]),
+                escape(text.path(r["file"])),
+                r["sha256"],
+            ]
+            for r in rows
+        ],
+        ["NAME", "SCOPE", "FILE", "SHA256"],
+    )
 
 
 def _policies_list(project: str, json_out: bool, with_plugins: bool) -> None:
@@ -260,20 +289,26 @@ def _policies_list(project: str, json_out: bool, with_plugins: bool) -> None:
     if json_out:
         _contract.emit_json({"policies": rows, "plugins": plugin_rows} if with_plugins else rows)
         return
-    ui.header("Guardrail Policies")
-    ui.console.print()
+    ui.header("policies")
     if not rows:
         ui.warn("No policies installed")
         ui.info("Run: docket setup")
     else:
-        print(f"  {'ID':<30} {'HOOK':<16} {'ACTION':<16} DESCRIPTION")
-        print(f"  {'-' * 80}")
-        for r in rows:
-            print(
-                f"  {r['id'][:28]:<30} {r['hook'][:14]:<16} {r['action'][:14]:<16} {r['description'][:45]}"
-            )
-        ui.dim(f"  Policy files in {current_home().policies_dir}")
-    ui.console.print()
+        ui.table(
+            [
+                [
+                    ui.styled("accent", r["id"]),
+                    escape(r["hook"]),
+                    escape(r["action"]),
+                    escape(r["description"]),
+                ]
+                for r in rows
+            ],
+            ["ID", "HOOK", "ACTION", "DESCRIPTION"],
+        )
+        where = escape(text.path(current_home().policies_dir))
+        ui.note(f"{text.count(len(rows), 'policy', 'policies')} in {where}")
+        ui.note("docket pod policies <id> shows one")
     if with_plugins:
         _render_plugins(plugin_rows)
 
@@ -285,7 +320,7 @@ def _policies_show(project: str, policy_id: str, json_out: bool) -> None:
         except Exception:
             continue
         if parsed.get("id", "") == policy_id:
-            print(_json.dumps(parsed, indent=4))
+            _raw(_json.dumps(parsed, indent=4))
             return
     _fail(f"Policy not found: {policy_id}", "List them with docket pod policies")
 

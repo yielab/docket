@@ -136,8 +136,7 @@ class TestInitTurnsIsolationOnWhereTheMachineCanJail:
         code = tmp_path / "code"
         code.mkdir()
         assert _agents.run_init(_agents.InitRequest(name="demo", location=str(code))) == 0
-        out = capsys.readouterr().out
-        return out[out.index("This machine") :]
+        return capsys.readouterr().out
 
     def test_a_detected_backend_turns_it_on_and_audits(
         self,
@@ -149,7 +148,7 @@ class TestInitTurnsIsolationOnWhereTheMachineCanJail:
             bind_launcher(landlock=True, seatbelt=False)
             tail = self._init(tmp_path, capsys)
             assert _fleet.get_isolation_state() == "on"
-            assert "Sandbox   on (landlock" in tail
+            assert "sandbox on (landlock, network none)" in tail
             assert any(e.get("action") == "gates.isolate" for e in read_audit())
 
     def test_the_declarative_form_turns_it_on_the_same_way(
@@ -178,7 +177,7 @@ class TestInitTurnsIsolationOnWhereTheMachineCanJail:
             bind_launcher(landlock=False, seatbelt=False)
             tail = self._init(tmp_path, capsys)
             assert _fleet.get_isolation_state() == "off (default)"
-            assert "Sandbox   not available" in tail
+            assert "sandbox off" in tail
 
     def test_a_recorded_off_is_kept(
         self,
@@ -191,7 +190,80 @@ class TestInitTurnsIsolationOnWhereTheMachineCanJail:
             _fleet.disable_workspace_isolation()
             tail = self._init(tmp_path, capsys)
             assert _fleet.get_isolation_state() == "off"
-            assert "Turn it on: docket setup sandbox on" in tail
+            assert "docket setup sandbox on" in tail
+
+
+class TestInitDesktopOfferComesLast:
+    """`init` turns isolation on before it asks anything, and an unanswered question is a no."""
+
+    @pytest.fixture
+    def terminal(self, monkeypatch: pytest.MonkeyPatch, fake_process: FakeProcess) -> None:
+        monkeypatch.setattr(_contract, "is_tty", lambda: True)
+        fake_process.desktop_notifications_available = lambda: True
+
+    @pytest.mark.parametrize("ending", [EOFError, KeyboardInterrupt])
+    def test_an_unanswered_offer_is_a_no_and_isolation_is_already_on(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+        bind_launcher: Callable[..., Launcher],
+        terminal: None,
+        ending: type[BaseException],
+    ) -> None:
+        def unanswered(_prompt: str = "") -> str:
+            raise ending
+
+        monkeypatch.setattr("builtins.input", unanswered)
+        with use_home(Home(tmp_path / "home")):
+            bind_launcher(landlock=True, seatbelt=False)
+            code = tmp_path / "code"
+            code.mkdir()
+            rc = _agents.run_init(_agents.InitRequest(name="demo", location=str(code)))
+            out = capsys.readouterr().out
+            assert rc == 0
+            assert _fleet.get_isolation_state() == "on"
+            assert "sandbox on (landlock, network none)" in out
+            assert "Channel enabled" not in out
+
+    def test_off_a_terminal_nothing_is_asked(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+        bind_launcher: Callable[..., Launcher],
+    ) -> None:
+        def never(_prompt: str = "") -> str:
+            raise AssertionError("asked off a terminal")
+
+        monkeypatch.setattr("builtins.input", never)
+        monkeypatch.setattr(_contract, "is_tty", lambda: False)
+        with use_home(Home(tmp_path / "home")):
+            bind_launcher(landlock=True, seatbelt=False)
+            code = tmp_path / "code"
+            code.mkdir()
+            assert _agents.run_init(_agents.InitRequest(name="demo", location=str(code))) == 0
+            assert "[Y/n]" not in capsys.readouterr().out
+
+    def test_the_summary_is_a_header_and_a_table_of_members(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+        bind_launcher: Callable[..., Launcher],
+    ) -> None:
+        with use_home(Home(tmp_path / "home")):
+            bind_launcher(landlock=True, seatbelt=False)
+            code = tmp_path / "code"
+            code.mkdir()
+            assert _agents.run_init(_agents.InitRequest(name="demo", location=str(code))) == 0
+            out = capsys.readouterr().out
+            assert "docket · pod demo" in out or "docket - pod demo" in out
+            assert "members!" not in out
+            assert "(s)" not in out
+            assert "MEMBER" in out and "ROLE" in out and "MODEL" in out
+            assert "demo-lead" in out and "demo-implementer" in out
+            assert "  - demo-lead" not in out
+            assert "2 members" in out
 
 
 def _repo(tmp_path: Path, step: str = "sh scripts/migrate.sh") -> Path:
@@ -205,6 +277,66 @@ def _repo(tmp_path: Path, step: str = "sh scripts/migrate.sh") -> Path:
 
 def _pod_exists() -> bool:
     return (current_home().projects_dir / "demo-lead").is_dir()
+
+
+class TestInitSaysTheResultThenWhatNeedsYou:
+    """cli-interface "docket init": one result line naming the sandbox, the team as a flow, the
+    member table, the standing conditions, one note and the question last."""
+
+    def _out(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+        bind_launcher: Callable[..., Launcher],
+        *,
+        landlock: bool = True,
+    ) -> list[str]:
+        with use_home(Home(tmp_path / "home")):
+            bind_launcher(landlock=landlock, seatbelt=False)
+            code = tmp_path / "code"
+            code.mkdir()
+            assert _agents.run_init(_agents.InitRequest(name="demo", location=str(code))) == 0
+            return capsys.readouterr().out.splitlines()
+
+    @staticmethod
+    def _at(lines: list[str], text: str) -> int:
+        hits = [i for i, ln in enumerate(lines) if text in ln]
+        assert len(hits) == 1, (text, hits, lines)
+        return hits[0]
+
+    def test_the_zones_come_in_one_order_once_each(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+        bind_launcher: Callable[..., Launcher],
+    ) -> None:
+        lines = self._out(tmp_path, capsys, bind_launcher)
+
+        order = [
+            self._at(lines, "docket - pod demo"),
+            self._at(lines, "Pod created"),
+            self._at(lines, "lead -> implementer"),
+            self._at(lines, "MEMBER"),
+            self._at(lines, "No model endpoint"),
+            self._at(lines, "next steps:"),
+        ]
+        assert order == sorted(order)
+        assert "sandbox on (landlock, network none)" in lines[order[1]]
+        assert lines[order[2]].strip() == "lead -> implementer -> (reviewer)"
+        assert not [ln for ln in lines if ln.startswith(("This machine", "Sandbox", "Before"))]
+        assert "Provisioning" not in "\n".join(lines)
+
+    def test_at_most_three_lines_ask_for_attention(
+        self,
+        tmp_path: Path,
+        capsys: pytest.CaptureFixture[str],
+        bind_launcher: Callable[..., Launcher],
+    ) -> None:
+        lines = self._out(tmp_path, capsys, bind_launcher, landlock=False)
+
+        flagged = [ln for ln in lines if ln.startswith(("x ", "! "))]
+        assert 1 <= len(flagged) <= 3
+        assert "sandbox off" in lines[self._at(lines, "Pod created")]
 
 
 class TestInitAsksBeforeApplyingRepositoryCommands:

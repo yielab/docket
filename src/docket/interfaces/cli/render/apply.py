@@ -18,7 +18,7 @@ from docket.teams.apply import review as _review
 
 def render_apply_header(project: str, directory: Path, summary: _recipes.RecipeSummary) -> None:
     """Print the apply header: the recipe's description when set, then its derived summary."""
-    ui.header("Apply plan", f"{project} <- {directory}")
+    ui.header("apply plan", f"{project} <- {directory}")
     if summary.description:
         ui.console.print(escape(summary.description))
     ui.console.print(f"  {escape(summary.render())}")

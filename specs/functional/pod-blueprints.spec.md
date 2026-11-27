@@ -1,8 +1,8 @@
 # Pod Blueprints Specification
 
-**Version**: 4.16.0
+**Version**: 4.16.2
 **Status**: Implemented
-**Last Updated**: 2026-11-15
+**Last Updated**: 2026-11-27
 
 ## Purpose
 
@@ -546,8 +546,9 @@ overlay, policies, members, pipeline binding, settings) into one command.
     is a recorded key (requirement 1 of "Pod settings: set and unset"): `docket pod set needs` and a
     `pod.yaml` `settings.needs` are refused, and `docket pod export` does not write it back. After the
     plan is applied, `docket pod update <dir>` (after its result line) and `docket init
-    --recipe`/a discovered `.docket/` (at the end of its output, after init has recorded isolation
-    on where a backend is detected, so the line is never stale) **MUST** print, from one function,
+    --recipe`/a discovered `.docket/` (as one note each after the attention lines and before the
+    `next steps` note, once init has recorded isolation on where a backend is detected, so the
+    line is never stale) **MUST** print, from one function,
     one line per declared need and nothing for a recipe that declares none, computed from `fetch_reach` (`teams/network_posture.py`: the machine's list plus the
     pod's `fetchDomains`, else open read) and `jail_enforces`, never re-derived:
     - `needs fetch-hosts: ready (<n> hosts)` for a declared list, `needs fetch-hosts: ready (any
@@ -812,7 +813,23 @@ that widens its roster (`--pod full`) reaches it. The `records` recipe adds `rou
 
 ```bash
 $ docket init my-market-scan /home/user/work/my-market-scan --blueprint respond
--> Provisioning 'respond' pod 'my-market-scan' (lead, researcher, writer, reviewer, actor)...
+docket - pod my-market-scan
+ok Pod created · 5 members · sandbox on (landlock, network none)
+
+  lead -> researcher -> writer -> reviewer -> actor
+
+MEMBER                     ROLE        MODEL
+my-market-scan-lead        lead        anthropic/claude-haiku-5-5
+my-market-scan-reviewer    reviewer    anthropic/claude-sonnet-5-5
+my-market-scan-researcher  researcher  anthropic/claude-sonnet-5-5
+my-market-scan-writer      writer      anthropic/claude-haiku-5-5
+my-market-scan-actor       actor       anthropic/claude-sonnet-5-5
+
+x No model endpoint - docket setup provider add <name>
+! Nothing notifies you beyond this console - docket setup notify enable desktop
+- needs fetch-hosts: ready (any public host)
+- next steps: docket pod show · docket pod add reviewer
+-> Next: docket setup
 ```
 
 ### Provisioning a workdir pod declaratively
@@ -842,6 +859,9 @@ x Error: unknown blueprint 'wizard-pod'; valid blueprints: build, respond, opera
 
 ```bash
 $ docket pod update secure-build --dry-run
+
+docket - apply plan myapp <- .../templates/recipes/secure-build
+A read-only security vetter gates the Implementer's change behind an explicit APPROVE, with one bounded rework cycle.
   roles 1 · policies 1 · members 1 · pipeline secure-build · plugins 0 · skills 1 · settings 0
   [add] role: security-vetter
   [add] policy: require-approval-secret-writes.yaml

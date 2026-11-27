@@ -15,14 +15,16 @@ from docket.hops.application import steps as _steps
 from docket.hops.application import sweep as _sweep
 from docket.hops.application.usage import aggregate_usage, pod_counted_tokens
 from docket.interfaces.cli.commands import contract as _contract
+from docket.interfaces.cli.commands import notices as _notices
+from docket.interfaces.cli.commands import task_render as _task_render
 from docket.interfaces.cli.commands.setup import readiness
 from docket.interfaces.cli.commands.target import pod_option
 from docket.interfaces.cli.render import progress as _progress
-from docket.interfaces.cli.render import ui
+from docket.interfaces.cli.render import text, ui
 from docket.interfaces.cli.render.apply import run_item_label
 from docket.kernel import clock as _clock
 from docket.kernel.errors import CanonicalFormRefused, DispatchError
-from docket.operator import flush, load_catalog, unreached_warning
+from docket.operator import escalation_views, flush, load_catalog
 from docket.pipeline.domain import plan as _orch
 from docket.pipeline.domain import spec as _pipeline
 from docket.tasks.application import lifecycle as _lifecycle
@@ -61,7 +63,7 @@ def _ask_changed_commands(changes: _pod_apply.RepoChanges) -> bool:
         ui.console.print(f"  {escape(run_item_label(change.item))}")
         ui.console.print(f"    before: {escape(change.before or '(not allowed before)')}")
         ui.console.print(f"    now:    {escape(change.item.runs)}")
-    if input("Allow the new version? [y/N] ").strip().lower() in ("y", "yes"):
+    if _contract.ask("Allow the new version?", default=False):
         return True
     ui.info(f"Running with the version you allowed{when}.")
     return False
@@ -126,32 +128,35 @@ def _load_spec(path: Path, project: str) -> _pipeline.PipelineSpec:
     return result.spec
 
 
-def _plan_roles(plan: _orch.ExecutionPlan) -> str:
-    """The runnable steps of *plan* as ``role -> role``; a parallel group reads ``(a | b)``."""
-    parts: list[str] = []
+def _plan_flow(plan: _orch.ExecutionPlan) -> str:
+    """The runnable steps of *plan* as ``ui.flow`` draws them, a parallel group as ``(a | b)``
+    and a role the pod lacks after a dashed arrow."""
+    steps: list[str] = []
     for node in plan.runnable_nodes():
         if isinstance(node, _orch.PlannedGroup):
-            parts.append(
+            steps.append(
                 "(" + " | ".join(c.role or c.agent or c.step_id for c in node.children) + ")"
             )
         else:
-            parts.append(node.role or node.agent or node.step_id)
-    return " → ".join(parts)
+            steps.append(node.role or node.agent or node.step_id)
+    missing = [
+        node.role or node.step_id
+        for node in plan.nodes
+        if isinstance(node, _orch.PlannedUnit) and node.skipped
+    ]
+    return ui.flow(steps, missing=missing)
 
 
-def _pod_tokens(project: str) -> int:
-    """The pod's measured tokens so far."""
+def _pod_usage(project: str) -> tuple[int, int]:
+    """The pod's measured input and output tokens so far."""
 
     ids = [a.id for a in _fleet.list_agents()]
-    tokens = 0
+    tokens_in = tokens_out = 0
     for mid, _role, _idx in _pod_core.members_of(ids, project):
         totals = aggregate_usage(mid)
-        tokens += totals.input_tokens + totals.output_tokens
-    return tokens
-
-
-def _tokens_label(n: int) -> str:
-    return str(n) if n < 1000 else f"{n / 1000:.1f}k"
+        tokens_in += totals.input_tokens
+        tokens_out += totals.output_tokens
+    return tokens_in, tokens_out
 
 
 def _clear_pause(project: str) -> None:
@@ -162,49 +167,71 @@ def _clear_pause(project: str) -> None:
 
 
 def _flush_notify_after_dispatch() -> None:
-    """One notify flush over every channel after the run summary.
-
-    Silent unless a delivery failed or nothing beyond the console delivers."""
+    """One notify flush after the tasks' lines, before ``Next:``. Silent unless a delivery
+    failed."""
 
     now = _clock.stamp()
     report = flush(list(load_catalog().entries.values()), _bootstrap.sink_for, now=now)
     if report.error:
-        ui.warn(escape(f"  notify: {report.error}"))
+        ui.warn(escape(f"notify: {report.error}"))
     if report.failed:
-        ui.warn(f"  notify: {report.failed} delivery failure(s) — see channels-health.json")
-    if report.events:
-        unreached = unreached_warning(load_catalog().delivering())
-        if unreached:
-            ui.warn(f"  {unreached}")
+        ui.warn(f"notify: {report.failed} delivery failure(s) — see channels-health.json")
 
 
-def _render_result(res: Any) -> None:
+_NEEDS_OPERATOR = ("waiting_approval", "waiting_input", "blocked")
+
+
+def _failure_reason(res: Any, project: str, short: str) -> str:
+    """Why *res* failed, in the words ``task show`` uses and pointing at it when approvals went
+    unanswered, since the time limit that then ended the turn is the wrong setting to raise."""
+    views = escalation_views(pod=project, task=res.task_id)
+    reason = _task_render.failure_reason(str(res.reason), views, brief=True)
+    if not any(_task_render.unanswered(view) for view in views):
+        return reason
+    return f"{reason} · docket task show {short}"
+
+
+def _task_window(hops: list[Any]) -> float | None:
+    """Seconds from the first hop's start to the last hop's end, or ``None`` when no hop kept both."""
+    starts = [t for h in hops if (t := _clock.parse_iso(h.started_at)) is not None]
+    ends = [t for h in hops if (t := _clock.parse_iso(h.finished_at)) is not None]
+    return (max(ends) - min(starts)).total_seconds() if starts and ends else None
+
+
+def _render_result(res: Any, project: str) -> None:
     """One line per task; ids and model-written reasons are data, never Rich markup."""
+    short = text.short(res.task_id)
+    if res.status == "done":
+        parts = [short + " done", text.count(len(res.hops), "hop")]
+        window = _task_window(res.hops)
+        if window is not None:
+            parts.append(text.duration(window))
+        ui.success(escape(" · ".join(parts)))
+    elif res.status in _NEEDS_OPERATOR:
+        ui.warn(escape(f"{short} {res.status.replace('_', ' ')} · {res.reason}"))
+    else:
+        reason = _failure_reason(res, project, short) if res.status == "failed" else res.reason
+        ui.fail(escape(f"{short} {res.status} · {reason}"))
     for hop in res.hops:
         if hop.verification_skipped:
-            ui.dim(escape(f"verification skipped — verifyCmd not set for {hop.member_id}"))
-    if res.status == "done":
-        ui.success(escape(f"  [{res.task_id}] done — {len(res.hops)} hop(s)"))
-    elif res.status == "blocked" or res.status in ("waiting_approval", "waiting_input"):
-        ui.warn(escape(f"  [{res.task_id}] {res.status} — {res.reason}"))
-    else:
-        ui.fail(escape(f"  [{res.task_id}] {res.status} — {res.reason}"))
+            ui.note(escape(f"no verify command for {hop.member_id}: the gate was skipped"))
 
 
-def _summary(results: list[Any], tokens: int) -> None:
+def _summary(results: list[Any], tokens_in: int, tokens_out: int) -> bool:
+    """The one total line, naming only the counts that are not zero; whether the run leaves a
+    task for the operator (failed, waiting or blocked)."""
     done = sum(1 for r in results if r.status == "done")
     waiting = sum(1 for r in results if r.status in ("waiting_approval", "waiting_input"))
     blocked = sum(1 for r in results if r.status == "blocked")
     failed = len(results) - done - waiting - blocked
-    parts = [f"{done} done", f"{failed} failed"]
-    if waiting:
-        parts.append(f"{waiting} waiting")
-    if blocked:
-        parts.append(f"{blocked} blocked")
-    parts.append(f"{_tokens_label(tokens)} tokens")
-    line = " · ".join(parts)
-    (ui.fail if failed else ui.success)(line)
-    _contract.next_step("docket inbox" if (failed or waiting or blocked) else "docket status")
+    counts = [(done, "done"), (failed, "failed"), (waiting, "waiting"), (blocked, "blocked")]
+    parts = [f"{n} {word}" for n, word in counts if n] or ["0 done"]
+    spent = f"{text.tokens(tokens_in + tokens_out)} tokens"
+    if tokens_in + tokens_out:
+        spent += f" ({text.tokens(tokens_in)} in · {text.tokens(tokens_out)} out)"
+    parts.append(spent)
+    (ui.fail if failed else ui.success)(" · ".join(parts))
+    return bool(failed or waiting or blocked)
 
 
 def _pod_dispatch(
@@ -244,17 +271,20 @@ def _pod_dispatch(
             f"No pending tasks in pod '{project}'. Queue one: docket task add \"<description>\""
         )
         return
-    count = f"{len(pending)} pending"
+    count = text.count(len(pending), "pending task")
     if resume:
         count += f", {len(resumable)} resumable"
         if running:
             count += f", {len(running)} running (reclaimed only if the claim is stale)"
-    ui.info(f"Running {count} task(s) through: {_plan_roles(plan)}")
+    ui.dim(f"▶ {count} · {_plan_flow(plan)}")
     if cap is not None:
-        ui.dim(f"  Pod budget cap: {cap} tokens ({pod_counted_tokens(project)} counted so far)")
+        ui.note(
+            f"pod budget: {text.tokens(cap)} tokens, "
+            f"{text.tokens(pod_counted_tokens(project))} counted so far"
+        )
 
     record = _runs.create_run("cli", project)
-    tokens_before = _pod_tokens(project)
+    usage_before = _pod_usage(project)
 
     def _fn() -> list[Any]:
         default: Literal["wait", "park"] = _report.caller_default()
@@ -282,9 +312,15 @@ def _pod_dispatch(
         ui.error(f"Run failed: {error}", f"See docket log for run {record['id']}")
         raise typer.Exit(1)
     for res in results:
-        _render_result(res)
-    _summary(results, max(_pod_tokens(project) - tokens_before, 0))
+        _render_result(res, project)
+    after = _pod_usage(project)
+    needs_operator = _summary(
+        results, max(after[0] - usage_before[0], 0), max(after[1] - usage_before[1], 0)
+    )
     _flush_notify_after_dispatch()
+    if needs_operator and (notice := _notices.console_only()) is not None:
+        ui.attention([notice])
+    _contract.next_step("docket inbox" if needs_operator else "docket status")
     final = _runs.get_run(record["id"])
     if final is not None and final.get("state") == "failed":
         raise typer.Exit(1)
@@ -356,8 +392,8 @@ def _dry_run(project: str, spec: _pipeline.PipelineSpec | None) -> None:
         ui.error(str(ex))
         raise typer.Exit(1) from ex
     pending = sum(1 for t in TaskRepository.for_pod(project).list() if t.status == Status.pending)
-    ui.header("Run plan", project)
+    ui.header("run plan", project)
     ui.console.print()
     ui.console.print(_orch.render_plan(plan), markup=False)
     ui.console.print()
-    ui.dim(f"  {pending} pending task(s) would run; nothing was started")
+    ui.note(f"{text.count(pending, 'pending task')} would run; nothing was started")

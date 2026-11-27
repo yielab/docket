@@ -12,7 +12,6 @@ from __future__ import annotations
 from collections.abc import Callable
 
 import typer
-from rich.markup import escape
 
 from docket.hops.application import report as _report
 from docket.interfaces.cli.commands import contract as _contract
@@ -65,13 +64,6 @@ def pod_roles(full: bool, with_roles: str) -> tuple[str, ...]:
     return (*pod.DEFAULT_POD_ROLES, *extras)
 
 
-def _render_created(members: list[_pp.ProvisionedMember]) -> list[str]:
-    """Render each provisioned member's success line."""
-    for m in members:
-        ui.success(escape(f"  {m.member_id}  [{m.role}]  {m.model}"))
-    return [m.member_id for m in members]
-
-
 def build_pod_from_blueprint(
     project: str,
     blueprint_name: str,
@@ -106,13 +98,16 @@ def build_pod_from_blueprint(
     except _pp.PodProvisionError as exc:
         ui.warn(f"  pod provisioning failed: {exc}")
         return []
-    return _render_created(result.members)
+    return [m.member_id for m in result.members]
 
 
 @pod_app.command("show")
 def cmd_show(
     member: str | None = typer.Argument(None, help="A member id, for its full configuration"),
     json_out: bool = typer.Option(False, "--json", help="Emit JSON"),
+    show_all: bool = typer.Option(
+        False, "--all", help="List every setting, not only those set away from their default"
+    ),
     pod_name: str | None = pod_option(),
 ) -> None:
     """The pod: members, settings and the approval mode dispatch will use, with sources.
@@ -134,7 +129,7 @@ def cmd_show(
     elif member:
         _show.render_member(report)
     else:
-        _show.render_pod(report)
+        _show.render_pod(report, show_all=show_all)
 
 
 @pod_app.command("add")

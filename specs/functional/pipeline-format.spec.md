@@ -1,10 +1,10 @@
 # Pipeline Format Specification
 
-**Version**: 4.8.0
+**Version**: 4.9.0
 **Status**: Implemented. The document format, its validation, variable resolution, `${var}`
 interpolation of step instructions, the short form, outcome routing, command, conditional and
 operator-input and wait steps and the external gate are all live. Running a pipeline is `pod-dispatch.spec.md`.
-**Last Updated**: 2026-11-03
+**Last Updated**: 2026-11-27
 
 ## Purpose
 
@@ -411,7 +411,7 @@ step expands to; the canonical spelling of that model (a step with an `id:` key,
    successor and every `on` target, and never continues past a `fail`/`stop` terminal; a step's
    default successor edge is not followed when its `on` map names every outcome that would
    advance it (`pass` and `fail` for a mechanical gate, every `passValues` entry for a verdict gate,
-   `pass` for an external gate). `docket pod plan` renders every step's routes beside its gate.
+   `pass` for an external gate). `docket pod plan` renders every step's routes (`on <LABEL>: <step>`) beside its gate.
 4. The one recognized single-bounded-backward-edge shorthand ("Short form") **MUST** keep
    normalizing to the canonical `rework:` edge, never to `on`, so every rework-based document and
    the shipped recipes stay byte-identical.
@@ -469,7 +469,7 @@ step expands to; the canonical spelling of that model (a step with an `id:` key,
 2. `input.from` **MUST** be the id of a *top-level* step that precedes this one in the pipeline; a
    forward or self reference, or an id that is not a top-level step id, is a validation error
    naming the step id and the bad source.
-3. `docket pod plan` renders an `input` step as `asks the operator (from <source-step-id>)`; the
+3. `docket pod plan` renders an `input` step as `asks the operator (from <source-step-id>)` on its own numbered line; the
    plan only describes the step, it never asks.
 4. Execution — parking the task in `waiting_input` and resuming from an operator's answer — is
    `pod-dispatch.spec.md`, "Operator input steps and answers" and "Task status vocabulary".
@@ -504,9 +504,9 @@ step expands to; the canonical spelling of that model (a step with an `id:` key,
 4. The short form of a wait step is the mapping form `- hold: {wait: "72h", until: {...}, on: {...}}`
    (`on` is written as in a `run` step); a mapping that carries `until` but no `wait` is refused,
    naming the step.
-5. `docket pod plan` renders a wait step as `waits <duration>` or, with `until`, `waits up to
-   <duration>, probing '<command>' every <duration>`; the plan only describes the step, it never
-   waits.
+5. `docket pod plan` renders a wait step, on its own numbered line, as `waits <duration>` or, with
+   `until`, `waits up to <duration>, probing '<command>' every <duration>`; the plan only describes
+   the step, it never waits.
 6. Execution - the pause, the probe, the wake-up and `timeout` - is `pod-dispatch.spec.md`, "Wait
    steps". The `until.run` command is run as a `run:` step's command is (its classification, its
    jail), so a plan review lists it among the commands a pod would run.

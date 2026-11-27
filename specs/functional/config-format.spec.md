@@ -1,8 +1,8 @@
 # Configuration Document Format Specification
 
-**Version**: 2.14.0
+**Version**: 2.14.1
 **Status**: Implemented
-**Last Updated**: 2026-11-15
+**Last Updated**: 2026-11-27
 
 ## Purpose
 
@@ -469,14 +469,14 @@ Output below is the piped (plain) form.
 
 ```bash
 $ docket pod validate policies/broken.yaml
-x policies/broken.yaml:1 kind: unknown kind 'banana' (valid: role, pipeline, policy, pod, provider, exporter, channel, mcp-server, autonomy)
+x policies/broken.yaml:1 kind: unknown kind 'banana' (valid: role, pipeline, policy, pod, provider, exporter, channel, mcp-server, autonomy, prompt, routine, service, records)
 ```
 
 ### A directory with one good role and one invalid file
 
 ```bash
 $ docket pod validate .docket
-x .docket/roles/bad.yaml:1 kind: unknown kind 'banana' (valid: role, pipeline, policy, pod, provider, exporter, channel, mcp-server, autonomy)
+x .docket/roles/bad.yaml:1 kind: unknown kind 'banana' (valid: role, pipeline, policy, pod, provider, exporter, channel, mcp-server, autonomy, prompt, routine, service, records)
 ok .docket/roles/good.yaml (role security-vetter)
   roles 2 · policies 0 · members 0 · pipeline none · plugins 0 · skills 0 · settings 0
 ```

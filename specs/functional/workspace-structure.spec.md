@@ -1,13 +1,13 @@
 # Workspace Structure Specification
 
-**Version**: 4.3.0
+**Version**: 4.3.1
 **Status**: Complete. `DOCKET_HOME` is the only root, split into `config/` (authored) and
 `state/` (written while running). Agent workspaces live under `~/.docket/state/workspaces/projects/`;
 a pod's runtime resources and learned memory live under `~/.docket/state/workspaces/pods/<pod>/`
 and its configuration overlay under `~/.docket/config/pods/<pod>/`. `docket init` provisions pods
 and refuses a home that keeps any of those entries at its top level; there is one layout and no
 migration.
-**Last Updated**: 2026-11-03
+**Last Updated**: 2026-11-27
 
 ## Purpose
 
@@ -410,7 +410,7 @@ Where the names above live today; the only section that names source paths.
 - `src/docket/tasks/application/lifecycle.py`: `finalize_task` calls `record_task_memory`
 - `src/docket/teams/apply/plan.py`: `resolve_recipe`
 - `src/docket/governance/policy.py`: `install_policies`
-- `src/docket/teams/utils.py`: `project_ids`
+- `src/docket/teams/fleet.py`: `project_ids`
 - `src/docket/interfaces/cli/commands/pod.py`: `reset_member`, the `memory` sub-group, `_regenerate_member_tools`
 - `src/docket/interfaces/cli/commands/pod_config.py`: `cmd_update`, `_sync`
 - `src/docket/interfaces/cli/commands/setup.py` and `src/docket/interfaces/cli/commands/setup_check.py`: `docket setup --fix`

@@ -33,4 +33,3 @@ docket.teams.models
 docket.teams.pod_provisioning
 docket.teams.roles
 docket.teams.task_worktrees
-docket.teams.utils

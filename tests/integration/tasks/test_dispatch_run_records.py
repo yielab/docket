@@ -33,6 +33,7 @@ from docket.tasks.application import queue as _queue
 from docket.tasks.application import runs as _runs
 from docket.tasks.application.repository import TaskRepository
 from docket.tasks.domain import task as _task
+from docket.tasks.domain.refs import short_id
 
 SUBJECT = "docket.tasks.application.runs"
 
@@ -311,7 +312,7 @@ class TestCliDispatchPath:
                 _run._pod_dispatch("demo")
             assert excinfo.value.exit_code == 1
             assert _runs.list_runs("demo")[0]["state"] == "failed"
-            assert f"[task-x] failed — {reason}" in capsys.readouterr().err
+            assert f"task-x failed · {reason}" in capsys.readouterr().err
 
     @pytest.mark.parametrize("status", ["done", "blocked", "waiting_approval"])
     def test_non_failed_outcomes_exit_zero_and_print_the_task_id(
@@ -332,7 +333,7 @@ class TestCliDispatchPath:
 
             _run._pod_dispatch("demo")
 
-            assert f"[task-x] {status}" in capsys.readouterr().out
+            assert f"task-x {status.replace('_', ' ')}" in capsys.readouterr().out
 
     def test_task_add_prints_the_queued_task_id_and_description_literally(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
@@ -348,7 +349,8 @@ class TestCliDispatchPath:
             )
 
             task_id = TaskRepository.for_pod("demo").list()[0].id
-            assert f"[{task_id}] Fix [/bold] parsing in [red] mode" in result.output
+            assert f"Queued {short_id(task_id)} for demo" in result.output
+            assert "Fix [/bold] parsing in [red] mode" in result.output
 
     def test_exception_is_recorded_and_cli_exits_nonzero(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

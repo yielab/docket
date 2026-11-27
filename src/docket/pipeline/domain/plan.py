@@ -235,40 +235,75 @@ def resolve_plan(
 
 
 def render_plan(plan: ExecutionPlan) -> str:
-    """Human-readable rendering of *plan* — the one and only ``docket pod
-    plan`` renderer (no second pretty-printer; the CLI just prints this)."""
+    """The one ``docket pod plan`` renderer: a numbered line per step (``-`` when the pod cannot
+    run it) with its id column, what it does and ``gate: <words>``; a parallel group's children
+    are indented under its line."""
+    mark_width = len(f"{len(plan.runnable_nodes())}.")
+    nested = 2
+    widths = [len(n.step_id) for n in plan.nodes]
+    widths += [
+        len(c.step_id) + nested
+        for n in plan.nodes
+        if isinstance(n, PlannedGroup)
+        for c in n.children
+    ]
+    width = max(widths, default=0)
     lines = [f"Pipeline: {plan.pipeline_name}"]
+    position = 0
     for node in plan.nodes:
         if isinstance(node, PlannedGroup):
-            lines.append(f"  [{node.step_id}] parallel:")
+            position += 1
+            lines.append(_row(f"{position}.", node.step_id, "in parallel", mark_width, width))
             for child in node.children:
-                lines.append(f"    - {_render_unit(child)}")
+                lines.append(
+                    _row(
+                        "",
+                        " " * nested + child.step_id,
+                        _render_unit(child),
+                        mark_width,
+                        width,
+                    )
+                )
+            continue
+        if node.skipped:
+            mark = "-"
         else:
-            prefix = "  (skipped — role not in pod) " if node.skipped else "  "
-            lines.append(f"{prefix}[{node.step_id}] {_render_unit(node)}")
+            position += 1
+            mark = f"{position}."
+        lines.append(_row(mark, node.step_id, _render_unit(node), mark_width, width))
     return "\n".join(lines)
 
 
+def _row(mark: str, step_id: str, what: str, mark_width: int, width: int) -> str:
+    return f"  {mark:<{mark_width}} {step_id:<{width}} {what}".rstrip()
+
+
 def _render_unit(unit: PlannedUnit) -> str:
+    gate = _gate_words(unit.gate)
     if unit.run is not None:
-        base = f"run {unit.run!r} [gate: exit code]"
+        base = f"run {unit.run!r}"
+        gate = "exit code"
     elif unit.input is not None:
         base = f"asks the operator (from {unit.input.from_})"
     elif unit.wait is not None and unit.until is not None:
         base = f"waits up to {unit.wait}, probing {unit.until.run!r} every {unit.until.every}"
     elif unit.wait is not None:
         base = f"waits {unit.wait}"
+    elif unit.skipped:
+        base = f"not in this pod: docket pod add {unit.role}"
+        gate = ""
+    elif unit.agent is not None:
+        base = f"{unit.agent} (pinned agent)"
     else:
-        target = unit.agent if unit.agent is not None else f"role={unit.role}"
-        who = unit.member_id or "(unresolved)"
-        gate_label = _gate_label(unit.gate)
-        base = f"{target} -> {who} [gate: {gate_label}]"
+        base = unit.member_id or ""
+        if unit.role != unit.step_id:
+            base += f" (role {unit.role})"
     base += _render_on_suffix(unit.on)
     if unit.model:
-        base += f" model={unit.model}"
+        base += f" model {unit.model}"
     if unit.when:
         base += f" when {_render_when(unit.when)}"
-    return base
+    return f"{base}   gate: {gate}" if gate else base
 
 
 def _render_when(when: dict[str, Any]) -> str:
@@ -288,22 +323,25 @@ def _render_on_suffix(on: dict[str, Any] | None) -> str:
     parts = []
     for label, route in on.items():
         target = route.get("goto", "?") if isinstance(route, dict) else route
-        parts.append(f"{str(label).upper()}->{target}")
+        parts.append(f"{str(label).upper()}: {target}")
     return " on " + ", ".join(parts)
 
 
-def _gate_label(gate: _gates.Gate | None) -> str:
+def _gate_words(gate: _gates.Gate | None) -> str:
+    """A gate in the words a person says it in; ``""`` for no gate."""
     if gate is None:
-        return "none"
+        return ""
     if isinstance(gate, _gates.MechanicalGate):
-        return f"mechanical({gate.command or 'verifyCmd'})"
+        return f"{gate.command!r}" if gate.command else "its verify command"
     if isinstance(gate, _gates.VerdictGate):
-        rework = f", rework->{gate.rework.to}" if gate.rework else ""
-        return f"verdict({'|'.join(gate.pass_values)}{rework})"
+        passing = " or ".join(gate.pass_values)
+        if gate.rework:
+            return f"{passing} or send back to {gate.rework.to}"
+        return f"{passing}"
     if isinstance(gate, _gates.ApprovalGate):
-        return "approval"
+        return "operator approval"
     if isinstance(gate, _gates.ExternalGate):
-        return f"external({gate.command})"
+        return f"external check {gate.command!r}"
     return "unknown"  # pragma: no cover - Gate is a closed discriminated union
 
 

@@ -91,3 +91,55 @@ def test_require_pod_refuses_with_exit_1_naming_what_was_looked_for(
         _contract.require_pod(None)
     assert exc.value.exit_code == 1
     assert "--pod" in capsys.readouterr().err
+
+
+def _typing(monkeypatch: pytest.MonkeyPatch, reply: object, *, tty: bool = True) -> None:
+    def read(_prompt: str = "") -> str:
+        if isinstance(reply, BaseException):
+            raise reply
+        return str(reply)
+
+    monkeypatch.setattr(_contract, "is_tty", lambda: tty)
+    monkeypatch.setattr("builtins.input", read)
+
+
+@pytest.mark.parametrize(
+    ("reply", "default", "expected"),
+    [
+        ("", True, True),
+        ("", False, False),
+        ("y", False, True),
+        ("YES", False, True),
+        ("n", True, False),
+        ("maybe", True, False),
+        (EOFError(), True, False),
+        (KeyboardInterrupt(), True, False),
+    ],
+)
+def test_ask_takes_the_default_on_enter_and_no_on_a_closed_prompt(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    reply: object,
+    default: bool,
+    expected: bool,
+) -> None:
+    _typing(monkeypatch, reply)
+    assert _contract.ask("Open it?", default=default) is expected
+    assert capsys.readouterr().out == ("\n" if isinstance(reply, BaseException) else "")
+
+
+def test_ask_off_a_terminal_returns_the_default_without_reading(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _typing(monkeypatch, EOFError(), tty=False)
+    assert _contract.ask("Open it?", default=True) is True
+    assert _contract.ask("Open it?", default=False) is False
+
+
+@pytest.mark.parametrize("error", [EOFError(), KeyboardInterrupt()])
+def test_confirm_treats_a_closed_prompt_as_a_refusal(
+    monkeypatch: pytest.MonkeyPatch, error: BaseException
+) -> None:
+    _typing(monkeypatch, error)
+    assert _contract.confirm("delete pod x", yes=False) is False
+    assert _contract.confirm("delete pod x", yes=False, typed="x") is False

@@ -1,10 +1,10 @@
 # Audit Log Specification
 
-**Version**: 3.5.1
+**Version**: 3.5.2
 **Status**: Implemented. Recording, the hash chain, rotation continuation, the head sidecar and
 `docket log` / `docket log verify` are live; the log is `$DOCKET_HOME/audit.log`. Requirement 1
 lists every action the code writes; Requirement 2 says what the log cannot see.
-**Last Updated**: 2026-11-07
+**Last Updated**: 2026-11-27
 
 ## Purpose
 
@@ -235,8 +235,11 @@ policy (see security-gates.spec.md), or token accounting (see cost-tracking.spec
 
 ### Viewing and verifying (docket log)
 
-1. `docket log [N]` **MUST** print the last N entries (default 20) as a human-readable table of
-   timestamp, user, action and detail. A leading all-digit argument is the count; `0` falls back
+1. `docket log [N]` **MUST** print the last N entries (default 20) as a table headed `docket ·
+   log last <n> changes` with the columns `WHEN` (local time: `19:34:25` on the day it happened,
+   `Nov 26 19:34` otherwise), `WHO`, `WHAT` (the action) and `DETAIL` (a whole task or run id
+   shortened, the rest verbatim), and a last note line naming `docket log --json` and the file.
+   A leading all-digit argument is the count; `0` falls back
    to the default. Any other argument is an unknown subcommand and exits 2.
 2. `docket log --json` **MUST** emit the raw JSONL unmodified (stable for scripting); with no log
    it prints nothing and exits 0.
@@ -316,8 +319,14 @@ $ docket setup sandbox network open
 $ docket setup sandbox network none
 
 $ docket log 2
-  2026-07-30T08:00:00.041Z  alice       gates.network     open
-  2026-07-30T08:00:11.902Z  alice       gates.network     none
+
+docket - log last 2 changes
+
+WHEN      WHO    WHAT           DETAIL
+08:00:00  alice  gates.network  open
+08:00:11  alice  gates.network  none
+
+- every line, raw: docket log --json · file ~/.docket/state/audit.log
 ```
 
 ### Verifying the chain

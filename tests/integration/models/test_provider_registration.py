@@ -106,6 +106,20 @@ class TestVerifyEndpointClassification:
         assert verification.reachable is False
         assert verification.warning == "refused"
 
+    def test_a_clean_200_returns_the_extra_ids_and_no_warning(self) -> None:
+        spec = _prov.ProviderSpec(
+            name="served",
+            dialect="openai-chat",
+            base_url="http://127.0.0.1:1/v1",
+            auth=_prov.AuthSpec(type="none"),
+            models=[_prov.ModelRow(id="known")],
+        )
+        verification = _provider_lifecycle.verify_endpoint(
+            spec, ProbeResult(status=200, model_ids=["known", "/srv/big.gguf"])
+        )
+        assert verification.warning == ""
+        assert verification.advertised == ("/srv/big.gguf",)
+
     def test_401_without_a_credential_registers_reachable_and_names_it(self) -> None:
         spec = _prov.ProviderSpec(
             name="hosted",

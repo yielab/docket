@@ -38,7 +38,7 @@ STATUS_AFTER = {"ask": "waiting_approval", "deny": "failed"}
 def dry_run(world: World, command: str) -> str:
     """The decision ``docket pod check`` gives *command* for the Implementer: allow, ask or deny."""
     shown = world.docket("pod", "check", command, "--role", "implementer").out
-    found = re.search(r"Result:\s+(\w+)", shown)
+    found = re.search(r"result\s+(\w+)", shown)
     assert found, f"no decision in:\n{shown}"
     return found.group(1)
 

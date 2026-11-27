@@ -435,7 +435,7 @@ def run_check(json_out: bool = False, do_fix: bool = False) -> int:
         print(_json.dumps(report, indent=2))
         return 0 if report.get("healthy") else 1
 
-    ui.header("Setup check")
+    ui.header("setup check")
     ui.console.print()
     was_recording = ui.console.record
     ui.console.record = True

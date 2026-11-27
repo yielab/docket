@@ -8,6 +8,7 @@ import sys
 from enum import StrEnum
 
 import typer
+from rich.markup import escape
 
 from docket.governance import security as _sec
 from docket.governance.audit import audit_log
@@ -106,12 +107,6 @@ def sandbox_lines() -> list[str]:
     ]
 
 
-def print_sandbox_block() -> None:
-    """Print the ``Sandbox`` lines plain, so every command shows them the same way."""
-    for line in sandbox_lines():
-        ui.console.print(line, markup=False, highlight=False)
-
-
 def sandbox_state() -> dict[str, object]:
     """Isolation state, network mode and the per-platform probe, without writing anything."""
     avail = _jail.sandbox_availability()
@@ -137,12 +132,32 @@ def sandbox_state() -> dict[str, object]:
 def _backend_report(state: dict[str, object]) -> str:
     backend = state["backend"]
     if backend == "none":
-        return f"Backend: none found. Needs {state['missing']}"
+        return f"{ui.styled('error', 'none found')}. Needs {escape(str(state['missing']))}"
     if backend == "landlock" and state["kernel"]:
-        return f"Backend: landlock (kernel {state['kernel']})"
+        return f"landlock (kernel {state['kernel']})"
     if backend == "docker" and _fleet.get_sandbox_backend() == "docker":
-        return "Backend: docker (chosen; docket setup sandbox backend auto to go back)"
-    return f"Backend: {backend}"
+        return "docker (chosen; docket setup sandbox backend auto to go back)"
+    return str(backend)
+
+
+def _isolation_report() -> str:
+    """The ``Sandbox`` line and its hint as one value, the line in the colour of its state."""
+    line, *hints = (text.strip() for text in sandbox_lines())
+    on = _fleet.get_isolation_enabled() and _jail.sandbox_availability().backend != "none"
+    out = ui.styled("success" if on else "warn", line.removeprefix("Sandbox").strip())
+    for hint in hints:
+        label, _, command = hint.partition(": ")
+        out += f" {escape(label)}: {ui.styled('accent', command)}"
+    return out
+
+
+def _network_report() -> str:
+    posture = _np.global_posture()
+    if posture.enforced:
+        return ui.styled("success", posture.line)
+    if posture.mode == "none":
+        return ui.styled("warn" if posture.scope == "global" else "dim", posture.line)
+    return ui.styled("dim", f"{posture.line} (a pod's network none still narrows it)")
 
 
 def status(json_out: bool = False) -> int:
@@ -151,20 +166,20 @@ def status(json_out: bool = False) -> int:
     if json_out:
         _contract.emit_json(state)
         return 0
-    ui.header("Sandbox")
-    ui.success("Tool-call gate: always active (policy engine + high-risk command classifier)")
-    ui.dim(_backend_report(state))
-    print_sandbox_block()
-    posture = _np.global_posture()
-    if posture.enforced:
-        ui.success(f"Network: {posture.line}")
-    elif posture.mode == "none":
-        report = ui.warn if posture.scope == "global" else ui.dim
-        report(f"Network: {posture.line}")
-    else:
-        ui.dim(f"Network: {posture.line} (a pod's network none still narrows it)")
-    for path in state["readOnly"]:  # type: ignore[attr-defined]
-        ui.dim(f"Read-only: {path}")
+    ui.header("sandbox")
+    rows = [
+        (
+            "tool-call gate",
+            f"{ui.styled('success', 'always active')} (policy engine + high-risk command classifier)",
+        ),
+        ("backend", _backend_report(state)),
+        ("isolation", _isolation_report()),
+        ("network", _network_report()),
+    ]
+    read_only = [str(path) for path in state["readOnly"]]  # type: ignore[attr-defined]
+    if read_only:
+        rows.append(("read-only", escape(", ".join(read_only))))
+    ui.fields(rows)
     return 0
 
 
@@ -258,7 +273,7 @@ def read_remove(path: str) -> int:
 
 def classes() -> int:
     """List the built-in high-risk action classes."""
-    ui.header("High-risk action classes")
+    ui.header("high-risk action classes")
     rows = []
     for cls in _sec.HIGH_RISK_PATTERNS:
         bins = ", ".join(cls.bins) if cls.bins else "none allowlisted; always asks"

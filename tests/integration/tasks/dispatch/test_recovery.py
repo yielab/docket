@@ -488,7 +488,7 @@ class TestBlockedStaysBlocked:
 
 
 class TestRunCliPrologue:
-    """The "Dispatching N pending task(s) through: <roles>" prologue must name the pod's
+    """The "▶ N pending task · <roles>" banner must name the pod's
     own resolved pipeline, not the legacy four-role ``PIPELINE_ORDER`` filter a
     non-``build`` pod never matches past "lead"."""
 
@@ -512,4 +512,7 @@ class TestRunCliPrologue:
             _endpoint_ready(monkeypatch)
             result = CliRunner().invoke(app, ["run", "--pod", "rsch"])
 
-            assert "through: lead → researcher → writer → reviewer → actor" in result.output
+            assert (
+                "1 pending task · lead -> researcher -> writer -> reviewer -> actor"
+                in result.output
+            )

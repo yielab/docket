@@ -20,6 +20,7 @@ from docket.hops.domain import budget as _budget
 from docket.interfaces.cli.commands import agents as _agents
 from docket.interfaces.cli.commands import contract as _contract
 from docket.interfaces.cli.commands.target import TargetError, pod_option
+from docket.interfaces.cli.render import text as _text
 from docket.interfaces.cli.render import ui
 from docket.interfaces.cli.render.apply import (
     _render_items,
@@ -40,6 +41,7 @@ from docket.teams import pod_provisioning as _pp
 from docket.teams import pod_settings as _pod_settings
 from docket.teams import posture as _posture
 from docket.teams import records as _records
+from docket.teams import role_composer as _role_composer
 from docket.teams import role_schema as _role_schema
 from docket.teams import roles as _arch
 from docket.teams import settings as _settings
@@ -207,7 +209,7 @@ def _apply_file(project: str, path: Path, dry_run: bool, json_out: bool) -> None
     if json_out:
         _contract.emit_json({"items": [asdict(item)]})
     else:
-        ui.header("Apply plan", f"{project} <- {path}")
+        ui.header("apply plan", f"{project} <- {path}")
         _render_items((item,))
     if dry_run:
         return
@@ -375,16 +377,17 @@ def cmd_plan(
             }
         )
         return
-    ui.header("Pipeline plan", project)
-    ui.console.print(f"Source: {source}")
+    ui.header("plan", project)
+    ui.fields([("source", source)])
     ui.console.print()
     ui.console.print(_orch.render_plan(plan), markup=False)
     ui.console.print()
-    lines = ["Limits"]
-    lines += [f"  {sid}  {c.value}s ({c.source})" for sid, c in clocks]
-    lines += [f"  {name}  {g.value} ({g.source})" for name, g in guards.items()]
-    lines.append(f"  budgetTokens  {cap if cap is not None else 'none'}")
-    ui.console.print("\n".join(lines), markup=False)
+    rows = [(f"{sid} clock", f"{_text.duration(c.value)} ({c.source})") for sid, c in clocks]
+    labels = {"rounds": "rounds", "toolCalls": "tool calls"}
+    rows += [(labels[name], f"{g.value} ({g.source})") for name, g in guards.items()]
+    rows.append(("token budget", _text.tokens(cap) if cap is not None else "none"))
+    ui.console.print(ui.styled("dim", "Limits"))
+    ui.fields(rows)
     ui.console.print()
 
 
@@ -460,9 +463,39 @@ def _call_args(pairs: list[str] | None) -> dict[str, str]:
     return out
 
 
+def _role_holding(project: str, tool: str) -> str:
+    """The role a role-less ``pod check`` runs as: the first member of *project* (pipeline order,
+    then roster order) whose role still holds *tool* after the archetype and the pod narrow it."""
+    roster = _pod_core.pod_full_roster(project) if project else {}
+    try:
+        ordered = [role for role, _ in _pod_core.pod_pipeline(project)]
+    except DispatchError:
+        ordered = []
+    candidates = list(dict.fromkeys([*ordered, *roster]))
+    base = _builtin_tools.builtin_registry(project)
+    for role in candidates:
+        if tool in _role_composer.registry_for_role(base, role, project).names():
+            return role
+    if candidates:
+        _fail(
+            f"No role in pod '{project}' holds the {tool} tool (roles: {', '.join(candidates)})",
+            "Pass --role to check as a role anyway",
+            2,
+        )
+    _fail(
+        "Give --role: there is no pod here to pick one from",
+        "Example: docket pod check TEXT --role implementer",
+        2,
+    )
+
+
 def cmd_check(
     text: str | None = typer.Argument(None, help="The command, input or output text to judge"),
-    role: str | None = typer.Option(None, "--role", help="Role the call would run as"),
+    role: str | None = typer.Option(
+        None,
+        "--role",
+        help="Role the call would run as (default: the first member that holds the tool)",
+    ),
     hook: str = typer.Option("pre_tool_call", "--hook", help=" | ".join(_HOOKS)),
     tool: str = typer.Option("bash", "--tool", help="Built-in tool simulated at pre_tool_call"),
     arg: list[str] | None = typer.Option(None, "--arg", help="key=value for a rule's when:"),
@@ -478,28 +511,35 @@ def cmd_check(
     The tool goes through the same gate function a live call does: the command classifier
     for an exec tool, the high-risk classes for any other tool that acts, an ask for a tool
     that acts outside the machine, and the policy hook for all. TEXT is the tool's first
-    required argument. With --posture, no text or role: it prints the three powers the pod
-    holds and warns when it holds all three.
+    required argument. Without --role it checks as the pod's first member that holds the tool and
+    says which role that was. With --posture, no text or role: it prints the three powers the
+    pod holds and warns when it holds all three.
 
     Example: docket pod check "git push origin production" --role implementer"""
     if posture:
         project = _scope_pod(pod)
         render_posture(project, _posture.powers(project))
         return
-    if text is None or role is None:
-        _fail("Give TEXT and --role, or --posture", "Example: docket pod check --posture", 2)
+    if text is None:
+        _fail("Give TEXT, or --posture", "Example: docket pod check --posture", 2)
     if hook not in _HOOKS:
         _fail(f"Unknown hook '{hook}'", f"Valid: {' '.join(_HOOKS)}", 2)
     project = _scope_pod(pod)
+    inferred = role is None
+    if role is None:
+        role = _role_holding(project, tool)
     action, reason, policy_id, policy_action = _check_verdict(
         hook, role, text, tool, _call_args(arg), project
     )
-    ui.console.print()
-    for label, value in (("Hook", hook), ("Role", role), ("Text", text[:80])):
-        ui.console.print(f"  {label + ':':<8}{escape(value)}")
-    ui.console.print(f"  {'Result:':<8}{action}")
+    ui.header("check", project)
+    if inferred:
+        ui.note(f"checked as {role}")
+    tone = {"allow": "success", "deny": "error"}.get(action, "warn")
+    rows = [("hook", hook), ("role", role), ("text", escape(text[:80]))]
+    rows.append(("result", ui.styled(tone, action)))
     if reason:
-        ui.console.print(f"  {'Reason:':<8}{escape(reason)}")
+        rows.append(("reason", escape(reason)))
     if policy_id:
-        ui.console.print(f"  {'Policy:':<8}{escape(repr(policy_id))} -> {policy_action}")
+        rows.append(("policy", f"{escape(repr(policy_id))} ({policy_action})"))
+    ui.fields(rows)
     ui.console.print()

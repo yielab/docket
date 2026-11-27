@@ -31,8 +31,8 @@ look like settings and are not.
 creates the **workstation foundation** (global state, baseline policies). Every
 time it runs, it creates one **pod** for the current project. There is no separate setup step.
 
-`docket init` creates the pod even when no model endpoint is ready, and ends with a `No model
-endpoint yet` warning; `docket run` refuses until one is. On a fresh machine, register one first:
+`docket init` creates the pod even when no model endpoint is ready, and says so in its attention
+lines (`x No model endpoint - docket setup provider add <name>`); `docket run` refuses until one is. On a fresh machine, register one first:
 
 ```bash
 docket setup provider add local http://127.0.0.1:8081/v1 --model qwen \
@@ -702,7 +702,7 @@ in the turn, after `APPROVAL_TIMEOUT` (900 s) at a pipeline `approval:` step, an
 **Network.** `fetch` refuses every host until you allow it, except for one shape of team. A pod that
 works in a folder (`workspaceKind: workdir`), under an enforced jail (isolation recorded on and a usable
 backend), with no host declared (the machine's list and the pod's `fetchDomains` both empty), reaches any
-public host with no grant; `docket pod show` prints the answer as `Web:`. A repository pod, a pod
+public host with no grant; `docket pod show` prints the answer as its `web` row. A repository pod, a pod
 whose jail does not run and a pod that declares hosts reach the declared hosts only, and a private
 address stays refused whatever the list says. To allow hosts:
 `FETCH_ALLOWED_DOMAINS=docs.python.org,api.github.com` for every pod, or `docket pod set fetchDomains
@@ -1155,8 +1155,11 @@ $ docket setup export privacy langfuse conversation
 ✗ Widen 'langfuse' needs confirmation. Re-run with --yes
 
 $ docket setup export show langfuse     # after the widening was confirmed
-  ...
-  privacy   conversation
+docket - exporter langfuse (global)
+FIELD     VALUE
+dialect   otlp-http
+...
+privacy   conversation
   Leaves this host:
     yes toolArguments  (gen_ai.tool.call.arguments, docket.approval.action)
     yes errors  (docket.error.message)
@@ -1177,7 +1180,7 @@ later session would send.
 
 ```bash
 $ docket setup export preview langfuse
-Preview: langfuse  (session agent:demo-lead:default)
+docket - export preview langfuse (session agent:demo-lead:default)
   trace file: ~/.docket/state/traces/demo/agent:demo-lead:default.jsonl
   privacy: actions   shares: errors, toolArguments
 

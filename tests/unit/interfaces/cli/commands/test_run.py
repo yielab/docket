@@ -17,10 +17,11 @@ import pytest
 from tests.support.home import record_isolation_off
 from tests.support.llm import final_response as _final_response
 from tests.support.pods import build_pod
-from tests.support.tasks import put_task, task
+from tests.support.tasks import put_task, task, update_task
 from typer.testing import CliRunner
 
 from docket.agent.ports import ChatMessage, ChatResponse, TokenUsage, ToolCall, assistant
+from docket.governance import approval as _ap
 from docket.governance import audit as _audit
 from docket.governance.policy import install_policies
 from docket.hops.application import driver as _dr
@@ -32,6 +33,7 @@ from docket.interfaces.cli.commands import pod as _pod
 from docket.interfaces.cli.commands import run as _run
 from docket.interfaces.cli.commands import setup as _setup
 from docket.kernel.home import Home, current_home, use_home
+from docket.tasks.application import escalations as _escalations
 from docket.tasks.application import lifecycle as _lifecycle
 from docket.tasks.application.repository import TaskRepository
 from docket.teams import fleet as _fleet
@@ -226,10 +228,36 @@ class TestWaitingStatesAreNotErrors:
             assert calls == ["warn"]
 
 
+def _queue_run(monkeypatch: pytest.MonkeyPatch, results: list[Any]) -> None:
+    """A pod with one pending task whose dispatch ends in *results*."""
+    _endpoint(monkeypatch, ok=True)
+    put_task("demo", task(description="a task"))
+    monkeypatch.setattr(_sweep, "dispatch_pod", lambda *a, **k: results)
+
+
 def _fake_task_result() -> Any:
     from docket.tasks.domain.task import TaskResult
 
     return TaskResult(task_id="t1", status="done", hops=[])
+
+
+_LONG_ID = "task-72c18ef7-3d2d-445e-a3d0-7b1f4c0e9a11"
+_SHORT_ID = "task-72c18ef7-3d2d"
+
+
+def _hop(role: str, start: str, end: str) -> Any:
+    from docket.tasks.domain.task import HopResult
+
+    return HopResult(role=role, ok=True, started_at=start, finished_at=end)
+
+
+def _unanswered_approval(task_id: str, *, expire: bool) -> str:
+    """An in-turn approval of *task_id* nobody answered; optionally ended by its deadline."""
+    token = _ap.approval_create("demo", "implementer", "tool call 'bash': 'rm' is not on the list")
+    opened = _escalations.open_for_approval(token, kind="approval", task_id=task_id, caused_by="c1")
+    if expire:
+        assert _ap.expire_approval(token)
+    return opened.id
 
 
 class TestDryRun:
@@ -245,6 +273,15 @@ class TestDryRun:
             assert TaskRepository.for_pod("demo").list() == before_tasks
             assert list((current_home().traces_dir / "demo").glob("*.jsonl")) == []
 
+    def test_prints_the_run_plan_header_and_counts_the_pending_tasks(self, tmp_path: Path) -> None:
+        with _seed_pod(tmp_path):
+            put_task("demo", task(description="a task"))
+
+            out = runner.invoke(_app, ["run", "--dry-run", "--pod", "demo"]).output
+
+            assert "docket - run plan demo" in out  # plain mode: ASCII separator
+            assert "- 1 pending task would run; nothing was started" in out
+
     def test_needs_no_model_endpoint(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         with _seed_pod(tmp_path):
             _endpoint(monkeypatch, ok=False)
@@ -253,8 +290,8 @@ class TestDryRun:
     def test_a_two_member_pod_plans_two_runnable_hops(self, tmp_path: Path) -> None:
         with _seed_pod(tmp_path, roles=("lead", "implementer")):
             out = runner.invoke(_app, ["run", "--dry-run", "--pod", "demo"]).output
-            assert "role=lead" in out and "role=implementer" in out
-            assert "skipped" in out  # the reviewer is absent from the pod
+            assert "1. lead" in out and "2. implementer" in out
+            assert "not in this pod" in out  # the reviewer is absent from the pod
 
 
 class TestEndpointGate:
@@ -309,29 +346,108 @@ class TestRun:
     def test_runs_the_pending_task_and_prints_the_summary_and_next_step(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        with _seed_pod(tmp_path):
-            _endpoint(monkeypatch, ok=True)
-            put_task("demo", task(description="a task"))
-            monkeypatch.setattr(_sweep, "dispatch_pod", lambda *a, **k: [_fake_task_result()])
+        with _seed_pod(tmp_path, roles=("lead", "implementer")):
+            _queue_run(monkeypatch, [_fake_task_result()])
 
             result = runner.invoke(_app, ["run", "--pod", "demo"])
 
             assert result.exit_code == 0, result.output
-            assert "1 done" in result.output and "0 failed" in result.output
+            banner = "▶ 1 pending task · lead -> implementer -> (reviewer)"
+            assert result.output.splitlines()[0] == banner and "Running" not in result.output
+            assert "1 done" in result.output and "0 failed" not in result.output
+            assert "Nothing notifies you" not in result.output
             assert "Next: docket status" in result.output
+
+    def test_a_done_task_is_one_short_line_with_its_hops_and_time(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from docket.tasks.domain.task import TaskResult
+
+        with _seed_pod(tmp_path):
+            hops = [
+                _hop("lead", "2026-11-27T10:00:00+00:00", "2026-11-27T10:00:04+00:00"),
+                _hop("implementer", "2026-11-27T10:00:05+00:00", "2026-11-27T10:00:31+00:00"),
+            ]
+            _queue_run(monkeypatch, [TaskResult(task_id=_LONG_ID, status="done", hops=hops)])
+            readings = iter([(0, 0), (9200, 316)])
+            monkeypatch.setattr(_run, "_pod_usage", lambda project: next(readings))
+
+            result = runner.invoke(_app, ["run", "--pod", "demo"])
+
+            lines = result.output.splitlines()
+            assert f"ok {_SHORT_ID} done · 2 hops · 31s" in lines
+            assert "ok 1 done · 9.5k tokens (9.2k in · 316 out)" in lines
+            assert "finished" not in result.output and "hop(s)" not in result.output
+            assert lines.index(f"ok {_SHORT_ID} done · 2 hops · 31s") < lines.index(
+                "-> Next: docket status"
+            )
+
+    def test_a_skipped_verification_is_a_note_under_the_task_line(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from docket.tasks.domain.task import HopResult, TaskResult
+
+        with _seed_pod(tmp_path):
+            skipped = HopResult(role="implementer", member="demo-implementer", ok=True)
+            skipped.verification_skipped = True
+            _queue_run(monkeypatch, [TaskResult(task_id=_LONG_ID, status="done", hops=[skipped])])
+
+            result = runner.invoke(_app, ["run", "--pod", "demo"])
+
+            lines = result.output.splitlines()
+            at = lines.index(f"ok {_SHORT_ID} done · 1 hop")
+            assert lines[at + 1] == "- no verify command for demo-implementer: the gate was skipped"
+            assert "verification skipped" not in result.output
+
+    def test_a_failed_run_totals_only_what_is_not_zero_and_says_what_needs_the_operator(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from docket.tasks.domain.task import TaskResult
+
+        with _seed_pod(tmp_path):
+            failed = TaskResult(task_id=_LONG_ID, status="failed", hops=[], reason="verify failed")
+            _queue_run(monkeypatch, [failed])
+            readings = iter([(0, 0), (4100, 145)])
+            monkeypatch.setattr(_run, "_pod_usage", lambda project: next(readings))
+
+            result = runner.invoke(_app, ["run", "--pod", "demo"])
+
+            lines = result.output.splitlines()
+            total = lines.index("x 1 failed · 4.2k tokens (4.1k in · 145 out)")
+            assert lines[total + 2].startswith("! Nothing notifies you beyond this console")
+            assert lines.index("-> Next: docket inbox") > total + 2
+            assert "0 done" not in result.output
+
+    def test_a_mixed_run_names_the_counts_in_order(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from docket.tasks.domain.task import TaskResult
+
+        with _seed_pod(tmp_path):
+            results = [
+                TaskResult(task_id="t1", status="done", hops=[]),
+                TaskResult(task_id="t2", status="done", hops=[]),
+                TaskResult(task_id="t3", status="failed", hops=[], reason="no"),
+                TaskResult(task_id="t4", status="waiting_approval", hops=[], reason="asked"),
+                TaskResult(task_id="t5", status="blocked", hops=[], reason="paused"),
+            ]
+            _queue_run(monkeypatch, results)
+
+            result = runner.invoke(_app, ["run", "--pod", "demo"])
+
+            line = "x 2 done · 1 failed · 1 waiting · 1 blocked · 0 tokens"
+            assert line in result.output.splitlines()
 
     def test_the_summary_line_prints_tokens_and_no_dollar(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         with _seed_pod(tmp_path):
-            _endpoint(monkeypatch, ok=True)
-            put_task("demo", task(description="a task"))
-            monkeypatch.setattr(_sweep, "dispatch_pod", lambda *a, **k: [_fake_task_result()])
+            _queue_run(monkeypatch, [_fake_task_result()])
 
             result = runner.invoke(_app, ["run", "--pod", "demo"])
 
             assert result.exit_code == 0, result.output
-            line = next(ln for ln in result.output.splitlines() if "1 done" in ln)
+            line = next(ln for ln in result.output.splitlines() if ln.startswith("ok 1 done"))
             assert "tokens" in line
             assert "$" not in line and "est." not in line
 
@@ -348,8 +464,8 @@ class TestRun:
             result = runner.invoke(_app, ["run", "--pod", "demo"])
 
             assert result.exit_code == 0, result.output
-            line = next(ln for ln in result.output.splitlines() if "Pod budget cap" in ln)
-            assert "500000 tokens" in line and "1200 counted" in line
+            line = next(ln for ln in result.output.splitlines() if "pod budget" in ln)
+            assert "500k tokens" in line and "1.2k counted" in line
             assert "$" not in line
 
     def test_pipeline_file_is_forwarded_to_the_executor(
@@ -460,47 +576,73 @@ class TestRun:
             assert "1 failed" in result.output
             assert "Next: docket inbox" in result.output
 
+    def test_a_task_that_ran_out_of_time_with_approvals_unanswered_names_them_first(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from docket.tasks.domain.task import TaskResult
+
+        with _seed_pod(tmp_path):
+            _endpoint(monkeypatch, ok=True)
+            put_task("demo", task(id=_LONG_ID, description="a task"))
+            _unanswered_approval(_LONG_ID, expire=True)
+            _unanswered_approval(_LONG_ID, expire=False)
+            reason = (
+                "implementer hop failed: exceeded wall_clock_timeout_s=300.0 "
+                "(source: pod; raise turnTimeoutS)"
+            )
+            failed = TaskResult(task_id=_LONG_ID, status="failed", hops=[], reason=reason)
+            monkeypatch.setattr(_sweep, "dispatch_pod", lambda *a, **k: [failed])
+
+            result = runner.invoke(_app, ["run", "--pod", "demo"])
+
+            assert (
+                f"x {_SHORT_ID} failed · 2 approvals went unanswered, then the turn ran out "
+                f"of time (300s, turnTimeoutS) · docket task show {_SHORT_ID}"
+            ) in result.output.splitlines()
+            assert "wall_clock_timeout_s" not in result.output
+
+    def test_an_approval_a_person_answered_is_not_counted_as_unanswered(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from docket.tasks.domain.task import TaskResult
+
+        with _seed_pod(tmp_path):
+            _endpoint(monkeypatch, ok=True)
+            put_task("demo", task(id=_LONG_ID, description="a task", status="running"))
+            answered = _unanswered_approval(_LONG_ID, expire=False)
+            _escalations.resolve(answered, "approve_once", None, by="", channel="cli")
+            update_task("demo", _LONG_ID, status="pending")
+            failed = TaskResult(task_id=_LONG_ID, status="failed", hops=[], reason="verify failed")
+            monkeypatch.setattr(_sweep, "dispatch_pod", lambda *a, **k: [failed])
+
+            result = runner.invoke(_app, ["run", "--pod", "demo"])
+
+            assert f"x {_SHORT_ID} failed · verify failed" in result.output.splitlines()
+            assert "unanswered" not in result.output
+
 
 class TestFlushNotifyAfterDispatch:
     @staticmethod
-    def _flush_returns(monkeypatch: pytest.MonkeyPatch, events: int) -> None:
+    def _flush_returns(monkeypatch: pytest.MonkeyPatch, **fields: Any) -> None:
         from docket.operator import notify as _notify
 
-        monkeypatch.setattr(_run, "flush", lambda *_a, **_k: _notify.FlushReport(events=events))
+        monkeypatch.setattr(_run, "flush", lambda *_a, **_k: _notify.FlushReport(**fields))
 
-    def test_events_with_only_console_warn(
+    def test_a_clean_flush_is_silent_even_when_only_the_console_is_on(
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        self._flush_returns(monkeypatch, 1)
-        _run._flush_notify_after_dispatch()
-        assert "docket setup notify enable desktop" in capsys.readouterr().out
-
-    def test_no_events_stay_silent(
-        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        self._flush_returns(monkeypatch, 0)
+        self._flush_returns(monkeypatch, events=1)
         _run._flush_notify_after_dispatch()
         assert capsys.readouterr().out == ""
 
-    def test_a_delivering_channel_is_quiet(
+    def test_a_flush_that_ended_early_or_failed_is_named(
         self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        from docket.operator import channel as _channel
-
-        _channel.enable_channel("desktop")
-        self._flush_returns(monkeypatch, 1)
+        self._flush_returns(monkeypatch, error="inbox unreadable: [Errno 13]", failed=2)
         _run._flush_notify_after_dispatch()
-        assert capsys.readouterr().out == ""
-
-    def test_a_flush_that_ended_early_is_named(
-        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        from docket.operator import notify as _notify
-
-        report = _notify.FlushReport(error="inbox unreadable: [Errno 13]")
-        monkeypatch.setattr(_run, "flush", lambda *_a, **_k: report)
-        _run._flush_notify_after_dispatch()
-        assert "notify: inbox unreadable: [Errno 13]" in capsys.readouterr().out
+        shown = capsys.readouterr().out
+        assert "notify: inbox unreadable: [Errno 13]" in shown
+        assert "notify: 2 delivery failure(s)" in shown
 
 
 _PIPELINE = "name: p\nsteps:\n  - migrate:\n      run: {run}\n"
@@ -617,6 +759,18 @@ class TestRunPicksUpTheRepository:
             assert "make evil" in _pod_core.bound_pipeline_path("demo").read_text()
             found = _rr.lookup(code, "demo")
             assert found is not None and found.items[0].runs == "make evil"
+
+    def test_enter_alone_runs_the_allowed_version(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with _repo_pod(tmp_path) as code:
+            (code / ".docket" / "pipeline.yaml").write_text(_PIPELINE.format(run="make evil"))
+            calls = _dispatches(monkeypatch)
+            monkeypatch.setattr(_contract, "is_tty", lambda: True)
+            result = runner.invoke(_app, ["run", "--pod", "demo"], input="\n")
+            assert result.exit_code == 0 and calls == ["demo"]
+            assert "-> Running with the version you allowed on " in result.output
+            assert "make migrate" in _pod_core.bound_pipeline_path("demo").read_text()
 
     def test_n_runs_the_allowed_version(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

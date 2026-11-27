@@ -65,7 +65,7 @@ def _default(
     ),
 ) -> None:
     if ctx.invoked_subcommand is None:
-        ui.guide(_GUIDE)
+        ui.guide(_GUIDE, ready=_setup.readiness().endpoint.ok)
 
 
 app.command("init", rich_help_panel=_DAILY)(_agents.cmd_init)

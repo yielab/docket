@@ -53,11 +53,11 @@ def _oracle(tool: str, args: dict[str, str]) -> tuple[str, str]:
 
 
 def _shown(output: str) -> tuple[str, str]:
-    """The ``Result:`` and ``Reason:`` a ``pod check`` printed, whitespace-normalised."""
+    """The ``result`` and ``reason`` rows a ``pod check`` printed, whitespace-normalised."""
     flat = " ".join(output.split())
-    result = flat.split("Result: ", 1)[1].split(" ", 1)[0]
-    reason = flat.split("Reason: ", 1)[1] if "Reason: " in flat else ""
-    return result, reason.split(" Policy: ", 1)[0]
+    result = flat.split(" result ", 1)[1].split(" ", 1)[0]
+    reason = flat.split(" reason ", 1)[1] if " reason " in flat else ""
+    return result, reason.split(" policy ", 1)[0]
 
 
 def _check(tool: str, text: str) -> str:
@@ -97,3 +97,31 @@ class TestPodCheckIsTheLiveGate:
             build_pod("proj", pod.DEFAULT_POD_ROLES, codebase="/src/proj")
             assert _oracle("read", {"path": "README.md"}) == ("allow", "")
             assert _shown(_check("read", "README.md")) == ("allow", "")
+
+
+class TestPodCheckWithoutARole:
+    def test_a_command_is_checked_as_the_first_member_that_holds_bash(self, tmp_path: Path) -> None:
+        with _seed(tmp_path):
+            build_pod("proj", pod.DEFAULT_POD_ROLES, codebase="/src/proj")
+            result = invoke_pod(["check", "git push --force origin main", "--pod", "proj"])
+            assert result.exit_code == 0, result.output
+            assert _shown(str(result.output))[0] == "ask"
+            assert "checked as implementer" in result.output
+
+    def test_role_still_wins(self, tmp_path: Path) -> None:
+        with _seed(tmp_path):
+            build_pod("proj", pod.DEFAULT_POD_ROLES, codebase="/src/proj")
+            result = invoke_pod(
+                ["check", "git status", "--role", "reviewer", "--pod", "proj"],
+            )
+            assert result.exit_code == 0, result.output
+            assert "checked as" not in result.output
+            assert " ".join(result.output.split()).count(" role reviewer ") == 1
+
+    def test_a_pod_where_no_member_holds_bash_names_its_roles(self, tmp_path: Path) -> None:
+        with _seed(tmp_path):
+            build_pod("proj", ("lead",), codebase="/src/proj")
+            assert invoke_pod(["set", "deniedTools", "bash", "--pod", "proj"]).exit_code == 0
+            result = invoke_pod(["check", "ls", "--pod", "proj"])
+            assert result.exit_code == 2
+            assert "lead" in result.output

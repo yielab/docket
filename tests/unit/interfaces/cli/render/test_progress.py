@@ -8,7 +8,9 @@ from __future__ import annotations
 import dataclasses
 import io
 import json
+import os
 import queue
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -105,9 +107,54 @@ class TestRenderEvent:
         record = _record("session_start", {}, role="lead", session_id=_TASK_SESSION)
         assert _progress.render_event(record) == f"▶ {_TASK_SHORT} …"
 
-    def test_session_end_names_the_task_and_carries_the_status(self) -> None:
+    def test_session_end_renders_nothing_because_the_run_closes_each_task_once(self) -> None:
         record = _record("session_end", {"status": "done"}, role="lead", session_id=_TASK_SESSION)
-        assert _progress.render_event(record) == f"■ {_TASK_SHORT} finished — status=done"
+        assert _progress.render_event(record) is None
+
+    def test_a_finished_hop_closes_its_start_line_with_its_time_and_tokens(self) -> None:
+        payload = {
+            "role": "implementer",
+            "ok": True,
+            "verdict": None,
+            "usage": {"input": 3000, "cached": 0, "cacheWrite": 0, "output": 212},
+            "durationMs": 92000,
+        }
+        record = _record("hop_finished", payload, session_id=_TASK_SESSION)
+        assert _progress.render_event(record) == "  ✓ implementer 1m 32s · 3.2k tokens"
+
+    def test_a_failed_hop_is_marked_and_names_its_verdict(self) -> None:
+        payload = {
+            "role": "reviewer",
+            "ok": False,
+            "verdict": "REQUEST-CHANGES",
+            "usage": {"input": 400, "output": 16},
+            "durationMs": 9000,
+        }
+        assert _progress.render_event(_record("hop_finished", payload)) == (
+            "  ✗ reviewer 9s · 416 tokens · REQUEST-CHANGES"
+        )
+
+    def test_a_finished_hop_with_no_time_or_usage_is_just_marked(self) -> None:
+        payload = {"role": "lead", "ok": True, "usage": None, "durationMs": None}
+        assert _progress.render_event(_record("hop_finished", payload)) == "  ✓ lead"
+
+    def test_two_hops_render_a_start_and_an_end_each_and_nothing_for_the_session_end(self) -> None:
+        events = [
+            _record("session_start", {}, role="lead", session_id=_TASK_SESSION),
+            _record("tool_call", {"hop": "lead", "agent": "demo-lead"}),
+            _record("hop_finished", {"role": "lead", "ok": True, "durationMs": 4000}),
+            _record("tool_call", {"hop": "implementer", "agent": "demo-implementer"}),
+            _record("hop_finished", {"role": "implementer", "ok": True, "durationMs": 27000}),
+            _record("session_end", {"status": "done"}),
+        ]
+        lines = [line for e in events if (line := _progress.render_event(e)) is not None]
+        assert lines == [
+            f"▶ {_TASK_SHORT} …",
+            "  ▶ lead …",
+            "  ✓ lead 4s",
+            "  ▶ implementer …",
+            "  ✓ implementer 27s",
+        ]
 
     def test_a_session_naming_no_task_falls_back_to_the_role(self) -> None:
         assert _progress.render_event(_record("session_start", {}, role="lead")) == "▶ lead …"
@@ -135,8 +182,8 @@ class TestRenderEvent:
             role="lead",
         )
         assert _progress.render_event(record) == (
-            "⏸ lead needs approval: hop lead needs approval · esc-1 · "
-            "docket task answer esc-1 --option approve_once"
+            "⏸ lead needs approval: hop lead needs approval\n"
+            "  answer: docket task answer esc-1 --option approve_once"
         )
 
     def test_an_asked_approval_counts_down_to_its_deadline(self) -> None:
@@ -152,8 +199,30 @@ class TestRenderEvent:
         now = _clock.parse_epoch(record["ts"]) + 20  # 20s have elapsed since the event
         line = _progress.render_event(record, now=now)
         assert line == (
-            "⏸ implementer wants: bash('rm -rf x') · esc-2 · denies in 100s · "
-            "docket task answer esc-2 --option approve_once"
+            "⏸ implementer wants to run: bash('rm -rf x')\n"
+            "  answer: docket task answer esc-2 --option approve_once · denies in 1m 40s"
+        )
+
+    def test_an_approval_splits_the_gate_reason_from_the_call_onto_three_short_lines(self) -> None:
+        prompt = (
+            "tool call 'bash': 'rm' is not on the curated allowlist; "
+            'call=bash command="rm -f README.md"'
+        )
+        record = _record(
+            "escalation_asked",
+            {
+                "escalation": "esc-07a008b2e248",
+                "kind": "approval",
+                "prompt": prompt,
+                "expiresAt": "2026-09-28T00:14:59Z",
+            },
+        )
+        now = _clock.parse_epoch(record["ts"])
+        assert _progress.render_event(record, now=now) == (
+            '⏸ implementer wants to run: bash command="rm -f README.md"\n'
+            "  why: 'rm' is not on the curated allowlist\n"
+            "  answer: docket task answer esc-07a008b2e248 --option approve_once"
+            " · denies in 14m 59s"
         )
 
     def test_a_question_is_not_rendered_here_and_the_retired_events_are_not_at_all(self) -> None:
@@ -337,10 +406,12 @@ class TestDispatchWithProgress:
                 task_line = lines.index(f"▶ {_TASK_SHORT} …")
                 hop_line = lines.index("  ▶ implementer …")
                 approval_line = next(
-                    i for i, line in enumerate(lines) if "wants: bash: git push origin main" in line
+                    i
+                    for i, line in enumerate(lines)
+                    if "wants to run: bash: git push origin main" in line
                 )
                 assert task_line < hop_line < approval_line
-                assert lines[-1] == f"■ {_TASK_SHORT} finished — status=done"
+                assert not any("finished" in line for line in lines)
 
     def test_without_prompt_it_only_renders(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -363,7 +434,120 @@ class TestDispatchWithProgress:
             )
 
             assert result == []
-            assert lines == ["▶ lead …", "■ lead finished — status=done"]
+            assert lines == ["▶ lead …"]
+
+
+class _TTYErr(io.StringIO):
+    """A stderr double that reports as a terminal."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+_ERASE = "\x1b[1A\x1b[2K"
+
+
+def _hop_events(*steps: tuple[str, dict[str, Any]]) -> Any:
+    """A fake ``_runs.execute`` that traces *steps* (event type, payload) in order."""
+    from docket.observability import trace as _trace
+
+    def fake_execute(run_id: str, fn: Any) -> list[Any]:
+        for event_type, payload in steps:
+            _trace.trace_event("demo", _TASK_SESSION, "lead", event_type, json.dumps(payload))
+        return []
+
+    return fake_execute
+
+
+_LEAD = ("tool_call", {"hop": "lead", "agent": "demo-lead"})
+_LEAD_DONE = ("hop_finished", {"role": "lead", "ok": True, "durationMs": 13000})
+
+
+def _show(err: io.StringIO) -> None:
+    _progress.dispatch_with_progress(
+        "run-x", lambda: [], prompt=False, stderr=err, stdin=io.StringIO("")
+    )
+
+
+class TestInPlaceHop:
+    def test_a_hop_end_replaces_its_start_line_on_a_terminal(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with _home(tmp_path):
+            monkeypatch.setattr(_progress._runs, "execute", _hop_events(_LEAD, _LEAD_DONE))
+            err = _TTYErr()
+
+            _show(err)
+
+            assert err.getvalue() == f"  ▶ lead …\n{_ERASE}  ✓ lead 13s\n"
+
+    def test_an_approval_line_between_keeps_both_lines(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with _home(tmp_path):
+            from docket.observability import trace as _trace
+
+            def fake_execute(run_id: str, fn: Any) -> list[Any]:
+                _trace.trace_event("demo", _TASK_SESSION, "lead", "tool_call", json.dumps(_LEAD[1]))
+                token = _ap.approval_create("demo", "lead", "bash: git push origin main")
+                _escalations.open_for_approval(
+                    token, kind="approval", task_id=_TASK_ID, caused_by="c1"
+                )
+                _ap.wait_for_approval(token, timeout=0.2, poll_interval=0.02)
+                _trace.trace_event(
+                    "demo", _TASK_SESSION, "lead", "hop_finished", json.dumps(_LEAD_DONE[1])
+                )
+                return []
+
+            monkeypatch.setattr(_progress._runs, "execute", fake_execute)
+            err = _TTYErr()
+
+            _show(err)
+
+            shown = err.getvalue()
+            assert _ERASE not in shown
+            assert shown.index("  ▶ lead …") < shown.index("wants to run") < shown.index("  ✓ lead")
+
+    def test_a_start_line_wider_than_the_terminal_is_not_erased(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with _home(tmp_path):
+            monkeypatch.setattr(_progress._runs, "execute", _hop_events(_LEAD, _LEAD_DONE))
+            monkeypatch.setattr(
+                shutil, "get_terminal_size", lambda fallback=(80, 24): os.terminal_size((8, 24))
+            )
+            err = _TTYErr()
+
+            _show(err)
+
+            assert err.getvalue() == "  ▶ lead …\n  ✓ lead 13s\n"
+
+    def test_off_a_terminal_both_lines_print_and_no_escape_sequence_is_written(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with _home(tmp_path):
+            monkeypatch.setattr(_progress._runs, "execute", _hop_events(_LEAD, _LEAD_DONE))
+            err = io.StringIO()
+
+            _show(err)
+
+            assert err.getvalue() == "  ▶ lead …\n  ✓ lead 13s\n"
+            assert "\x1b" not in err.getvalue()
+
+    def test_on_a_coloured_terminal_the_start_recedes_and_the_end_keeps_its_colour(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with _home(tmp_path):
+            failed = ("hop_finished", {"role": "lead", "ok": False, "durationMs": 1000})
+            monkeypatch.setattr(_progress._runs, "execute", _hop_events(_LEAD, failed))
+            monkeypatch.setattr(_progress.ui, "is_plain", lambda: False)
+            err = _TTYErr()
+
+            _show(err)
+
+            start, end = err.getvalue().split(_ERASE)
+            assert start.startswith("\x1b[2m  ▶ lead …")
+            assert end.startswith("  \x1b[31m✗\x1b[0m lead 1s")
 
 
 def _consult_question(task_id: str = _TASK_ID) -> QuestionV11:

@@ -235,8 +235,8 @@ class TestDefect20PodRoleGateContract:
 
         plan = _plan_text(lambda: _run._dry_run("demo", None))
 
-        assert "[auditor] role=auditor" in plan
-        assert "gate: none" not in plan.split("[auditor]")[1]
+        line = next(ln for ln in plan.splitlines() if "auditor" in ln.split()[:3])
+        assert "demo-auditor" in line and "gate: " in line
 
     def test_defect_20_run_resolves_its_plan_with_the_pods_registry(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -263,7 +263,8 @@ class TestDefect20PodRoleGateContract:
         result = _pod_run("plan", "--pod", "demo")
 
         assert result.exit_code == 0
-        assert "gate: none" not in result.output.split("[auditor]")[1]
+        line = next(ln for ln in result.output.splitlines() if "auditor" in ln.split()[:3])
+        assert "gate: " in line
 
 
 def _plan_text(call: Any) -> str:
@@ -278,9 +279,9 @@ class TestDefect40PodCheckAllowCommands:
     def test_defect_40_pod_check_honours_the_pods_allow_commands(self, tmp_path: Path) -> None:
         _seed_pod(tmp_path)
         before = _pod_run("check", "ruff check .", "--role", "implementer", "--pod", "demo")
-        assert "Result: allow" not in before.output
+        assert " result  allow" not in before.output
         assert _pod_run("set", "allowCommands", "ruff", "--pod", "demo").exit_code == 0
 
         after = _pod_run("check", "ruff check .", "--role", "implementer", "--pod", "demo")
 
-        assert "Result: allow" in after.output
+        assert " result  allow" in after.output

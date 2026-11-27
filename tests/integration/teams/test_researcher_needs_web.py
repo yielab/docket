@@ -37,7 +37,8 @@ REPO_FETCH_NOT_READY = (
 
 
 def _need_lines(output: str) -> list[str]:
-    return [ln.strip() for ln in output.splitlines() if ln.strip().startswith("needs ")]
+    lines = [ln.strip().removeprefix("- ") for ln in output.splitlines()]
+    return [ln for ln in lines if ln.startswith("needs ")]
 
 
 _SEARCH_FIX = "docket setup search searxng --pod demo"
@@ -116,11 +117,12 @@ def test_pod_show_prints_the_web_line_and_json_carries_web_read(
         as_json = runner.invoke(app, ["pod", "show", "--pod", "demo", "--json"])
 
     assert (
-        "Web: a folder team reads the web only under the jail, and the jail is not running"
+        "a folder team reads the web only under the jail, and the jail is not running"
         in closed.output
     )
-    assert "-> docket setup sandbox on" in closed.output
-    assert "Web: a folder team under the jail reads any public host" in opened.output
+    web_row = next(ln for ln in closed.output.splitlines() if ln.strip().startswith("web "))
+    assert web_row.rstrip().endswith("docket setup sandbox on")
+    assert "a folder team under the jail reads any public host" in opened.output
     assert json.loads(as_json.stdout)["webRead"]["mode"] == "open"
 
 
@@ -156,8 +158,10 @@ def test_init_names_the_jail_it_recorded_before_the_need_that_depends_on_it(
 
         assert result.exit_code == 0, result.output
         lines = result.output.splitlines()
-        isolation_at = next(i for i, ln in enumerate(lines) if ln.startswith("Sandbox   on"))
-        need_at = [i for i, ln in enumerate(lines) if ln.strip().startswith("needs ")]
+        isolation_at = next(i for i, ln in enumerate(lines) if "sandbox on" in ln)
+        need_at = [
+            i for i, ln in enumerate(lines) if ln.strip().removeprefix("- ").startswith("needs ")
+        ]
         assert len(need_at) == 1
         assert isolation_at < need_at[0]
         assert _need_lines(result.output) == ["needs fetch-hosts: ready (any public host)"]

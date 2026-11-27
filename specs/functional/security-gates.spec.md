@@ -1,11 +1,11 @@
 # Security Gates Specification
 
-**Version**: 3.26.0
+**Version**: 3.26.2
 **Status**: Implemented. Every tool call a docket turn makes passes one gate (the command
 classifier plus `pre_tool_call` policies); approvals live in one store, each backed by an escalation answered over CLI, HTTP,
 MCP and Telegram. `docket init` turns the exec jail on where a backend is detected; it fails
 closed when on without a usable backend.
-**Last Updated**: 2026-11-26
+**Last Updated**: 2026-11-27
 
 ## Purpose
 
@@ -140,12 +140,15 @@ and chain (audit.spec.md).
      without the jail an allowlisted interpreter (`python3`, `node`, `make`, `sed -i` and the like)
      can write or delete anything the operator can, and `tee`, `cp`, `mv`, `mkdir`, `touch` and
      `ln` stay allowed as ordinary development writes. The jail is the boundary.
-   - **The dry run.** `docket pod check "<text>" --role <role>` evaluates an `exec` tool through
+   - **The dry run.** `docket pod check "<text>" [--role <role>]` evaluates an `exec` tool through
      `evaluate_tool_call`, the function `dispatch_tool` calls, never a second copy of the
      classifier and policy merge, with the pod's own policies and the pod's `allowCommands`
      (read as the live gate reads them: empty when the stored settings are unreadable) folded in.
      It runs without the turn's roots and the jail flag, so it reports the verdict of an unjailed
-     call with no workspace.
+     call with no workspace. Without `--role` it checks as the pod's first member that holds the
+     tool, and the output says so (`checked as <role>`); with `--role` it says nothing of the
+     kind. The result is the fields `hook`, `role`, `text`, `result` and `reason` under the
+     header `docket · check <pod>` (`docket - check <pod>` in plain mode).
    - **A pod's extra bins.** A pod **MAY** extend the allowlist for its own turns with
      `allowCommands` (`docket pod set allowCommands <bin>[,<bin>...]`, comma-separated exact
      basenames). `classify_command` takes them as `extra_bins` (default empty, which changes no
@@ -233,8 +236,8 @@ and chain (audit.spec.md).
    (interactive and `--from <spec>`) once it has provisioned a pod, finding
    no recorded choice (`fleet.json` `security.isolationMode` unset) and a backend
    `sandbox_availability()` detects, records on and audits `gates.isolate` (`on (detected
-   <backend>)`); with no backend it records nothing (the interactive form's `This machine` block says the
-   sandbox is not available). A recorded choice is never changed. A `DOCKET_HOME` with no recorded choice
+   <backend>)`); with no backend it records nothing (the pod-created line of the interactive form then
+   reads `sandbox off` and its attention zone carries the `Sandbox off` notice). A recorded choice is never changed. A `DOCKET_HOME` with no recorded choice
    runs tools on the host, exactly as an explicit off does. `docket setup sandbox on` records on and succeeds only when `sandbox_availability()`
    finds a backend (otherwise it exits 1 and records nothing); `docket setup sandbox off` records
    an explicit off; both are audited (`gates.isolate`). `docket setup sandbox` and `docket setup`
@@ -511,7 +514,7 @@ where it applies to commands docket itself launches.
    the broken file and `message` naming the reason, so the existing non-`allow` audit and trace
    paths attribute the denial to the file.
    `docket setup --fix` **MUST** report each broken policy file as an issue.
-8. `docket pod check "<text>" --role <role> [--hook <hook>]` **MUST** accept `--tool <name>`
+8. `docket pod check "<text>" [--role <role>] [--hook <hook>]` **MUST** accept `--tool <name>`
    (default `bash`; `--hook` defaults to `pre_tool_call` and an unknown hook is a usage error,
    exit 2). At `pre_tool_call` the name is resolved against the built-in tool registry (unknown →
    usage error, exit 2, naming the valid tools); an `exec`-kind tool evaluates through
@@ -614,7 +617,7 @@ policy is refused. A policy can test structured facts of a tool call beside its 
    call being evaluated, `branch_of` a lazy read of the current branch of `roots[0]` (`""` with no
    roots), `worktree_root` `roots[0]` (`""` with none), and pass it as `policy_eval_detail`'s
    `call`.
-7. `docket pod check "<text>" --role <role>` **MUST** accept repeatable `--arg key=value` flags
+7. `docket pod check "<text>" [--role <role>]` **MUST** accept repeatable `--arg key=value` flags
    building a `ToolCallFacts` (`branch_of` always `""` in a dry run, since there is no worktree to
    read one from) for the `pre_tool_call` hook, on both the `exec`-kind path
    (`evaluate_tool_call`, `args = {"command": text, **call_args}`) and the declarative-only path
@@ -1456,7 +1459,7 @@ material, may be read as saying otherwise.
    **Reporting the mode (one owner).** Only the sandbox cuts the network, so every surface that
    prints the mode (`docket setup sandbox` and its `--json`, the `docket setup sandbox network`
    confirmation, `docket status`'s sandbox phrase, `docket setup` and its `--json`, `docket pod
-   show`'s `Network:` line) **MUST** take its wording from one posture function
+   show`'s network line) **MUST** take its wording from one posture function
    (`network_posture`; `global_posture` for the fleet record) and **MUST NOT** claim the network is
    cut unless isolation is on. With isolation off and mode `none` the line reads `none (<scope>),
    not enforced: isolation off, egress is open`, carries no `ok` marker, and the status phrase
@@ -1808,8 +1811,9 @@ docket pod policies [POLICY_ID] [--json] [--plugins] [--pod <p>]
 docket pod check --posture [--pod <p>]
                                     # print the pod's three powers (untrusted input, private
                                     #   data, outward action) and warn when it holds all three
-docket pod check "<text>" --role <role> [--hook <hook>] [--tool <name>] [--arg key=value] [--pod <p>]
-                                    # dry-run the evaluator (no trace written); --tool picks the
+docket pod check "<text>" [--role <role>] [--hook <hook>] [--tool <name>] [--arg key=value] [--pod <p>]
+                                    # dry-run the evaluator (no trace written); no --role means
+                                    #   the pod's first member holding the tool; --tool picks the
                                     #   built-in tool whose kind decides whether the command
                                     #   classifier applies (default bash); the pod's own policies
                                     #   are folded in
@@ -1821,7 +1825,7 @@ docket pod validate [PATH]          # schema-check a policy file, or a directory
 ### A dispatch gate, granted and denied
 
 A pod whose pipeline gives the `implementer` step an `approval` gate parks the task before that hop:
-`docket run` reports it `waiting_approval` with its escalation id, `docket inbox` shows the exact
+`docket run` reports it as `waiting approval` with its escalation id, `docket inbox` shows the exact
 approve line, `docket task answer <id> --option approve_once` grants it and the next `docket run`
 finishes the task. An unanswered approval fails closed: under `docket start`,
 `sweep_escalations` resolves it to `denied` once past its `expiresAt`, and the task fails
@@ -1910,8 +1914,9 @@ Every gated call leaves an audit trail, not just a return value:
 
 ```text
 $ docket log
-  ... tool.ask      tool=bash agent=... role=implementer project=demo policy_id='block-destructive' policy_action='require_approval': ... call=bash command="rm -rf /var/data"
-  ... approval.deny token=apr-... project=demo channel=timeout
+WHEN      WHO  WHAT          DETAIL
+...       ...  tool.ask      tool=bash agent=... role=implementer project=demo policy_id='block-destructive' policy_action='require_approval': ... call=bash command="rm -rf /var/data"
+...       ...  approval.deny token=apr-... project=demo channel=timeout
 ```
 
 ### Exec sandbox: examples

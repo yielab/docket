@@ -7,6 +7,7 @@ for real as ``python -m docket`` subprocesses; only the model is faked.
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from collections.abc import Callable
@@ -87,13 +88,13 @@ def test_a_team_exported_to_the_repo_rebuilds_in_a_fresh_home_and_runs(
     fresh.docket("setup", "sandbox", "off")
     plan_kept = _masked(kept.docket("pod", "plan").out, kept)
     plan_fresh = _masked(fresh.docket("pod", "plan").out, fresh)
-    assert "Source: bound pipeline" in plan_fresh and plan_fresh == plan_kept
+    assert "source  bound pipeline" in plan_fresh and plan_fresh == plan_kept
     shown_kept = kept.docket("pod", "show").out
     shown_fresh = fresh.docket("pod", "show").out
     settings_fresh = _block(shown_fresh, "Settings", "Dispatch")
     assert _block(shown_kept, "Members", "Settings") == _block(shown_fresh, "Members", "Settings")
     assert settings_fresh == _block(shown_kept, "Settings", "Dispatch")
-    assert f"turnTimeoutS             {TURN_TIMEOUT}" in settings_fresh
+    assert re.search(rf"turnTimeoutS\s+{TURN_TIMEOUT}\s", settings_fresh)
 
     head_before = fresh.head()
     task_id = fresh.add_task("Make app.txt say fixed")

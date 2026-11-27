@@ -128,7 +128,7 @@ class TestGatesStatus:
         rc = _setup_sandbox.status()
         out = capsys.readouterr().out
         assert rc == 0
-        assert "Sandbox   off. The agent's commands run" in out
+        assert "off. The agent's commands run" in out
         assert _setup_sandbox.sandbox_state()["isolation"] == "off (default)"
 
     def test_status_always_reports_the_gate_active(
@@ -272,7 +272,7 @@ class TestPolicies:
         _seed_policies(oc_dir)
         result = _pod_cli("check", "ls -la", "--role", "programmer")
         assert result.exit_code == 0
-        assert "Result: allow" in result.output
+        assert " result  allow" in result.output
 
     def test_check_matches_the_live_gate_for_an_offlist_binary(self, oc_dir: Path) -> None:
         """A `cd`-prefixed command with an off-allowlist later segment (no declarative
@@ -281,7 +281,7 @@ class TestPolicies:
         _seed_policies(oc_dir)
         result = _pod_cli("check", "cd /worktree && export FOO=bar", "--role", "implementer")
         assert result.exit_code == 0
-        assert "Result: ask" in result.output
+        assert " result  ask" in result.output
         assert "curated allowlist" in result.output
 
     def test_check_unknown_hook(self, oc_dir: Path) -> None:

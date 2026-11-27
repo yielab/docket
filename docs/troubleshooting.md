@@ -49,7 +49,7 @@ still registers the provider, with a warning naming the missing or rejected cred
 
 ```text
 $ docket setup provider add mygw https://api.example.com/v1 --model gpt-4
-ok Provider mygw: https://api.example.com/v1
+ok Provider mygw · https://api.example.com/v1 · model gpt-4
 ! a credential is missing (HTTP 401)
 ```
 
@@ -191,7 +191,7 @@ docket run --pod <name>                # name the pod when you are outside its r
 
 ```text
 $ docket run
-  [task-c410e91a-...] blocked — pod budget reached (512340 of 500000 tokens counted) before implementer
+! task-c410e91a-5e2d blocked · pod budget reached (512340 of 500000 tokens counted) before implementer
 ```
 
 **Cause:** before every hop, docket compares the pod's counted tokens (input minus cache reads,
@@ -313,7 +313,7 @@ profile, not tested here).
 
 ```text
 $ docket run
-  [task-91a2c410-...] failed — reviewer rejected after 1 rework cycle(s): REQUEST-CHANGES
+x task-91a2c410-7b3f failed · reviewer rejected after 1 rework cycle(s): REQUEST-CHANGES
 ```
 
 **Cause:** the reviewer's verdict is read from the handoff it declares, else from the last line of
@@ -351,7 +351,7 @@ docket setup --fix          # the health report; also repairs file modes, polici
 **Cause:** the pod was created from another directory, or with another `--codebase`. Each member
 works only in its own pod's codebase.
 
-**Fix:** `docket status` shows the pod's `Path:`. If it is wrong, delete the pod and run
+**Fix:** `docket status` shows the pod's `path`. If it is wrong, delete the pod and run
 `docket init` again from the right directory.
 
 ## The background service
@@ -365,8 +365,8 @@ new task waits until the next one.
 **Diagnose:**
 
 ```bash
-docket status                        # the last line says whether the service is running
-docket setup                         # the background service row: pid, port and the saved options
+docket status                        # the `service` field says whether the service is running
+docket setup                         # the `background service` line: pid, port and the saved options
 journalctl --user -u docket-serve -f # the service's log on Linux
 ```
 
@@ -407,7 +407,7 @@ Check these in order:
    `/delegate` and `/answer` with a task id or a confirmation, never with the pipeline's output.
    Read results with `docket task list` and `docket task trace <task-id>`.
 2. **The service is not polling the bot.** The bot runs only inside a service started with
-   `--telegram`; the `background service` row of `docket setup` lists `telegram` among the saved
+   `--telegram`; the `background service` line of `docket setup` lists `telegram` among the saved
    options when it was. Fix:
    `docket stop`, then `docket start --telegram`.
 3. **No bot token is stored.** `docket setup secret list` should show `TELEGRAM_BOT_TOKEN`; the

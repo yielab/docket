@@ -1,6 +1,6 @@
 # Service Client Specification
 
-**Version**: 1.5.0
+**Version**: 1.5.1
 **Status**: Implemented in part: the document, its access rule, its registration, its scopes and
 its import from an OpenAPI 3 or 2 (Swagger) document (`kernel/service.py`, `teams/services.py`,
 `teams/services_openapi.py`, `docket setup service`, `docket pod update|export`), the call with its
@@ -9,7 +9,7 @@ names, loaded each turn: `agent/tools/service_tools.py`) and the handling of wri
 per service and the delete approval, `governance/`), and the task identity of a call (the
 `X-Docket-Task` header, the idempotency key of a `send` operation and the service's own `timeout`
 are carried into every call). Not shipped: nothing proves the whole path against a real service.
-**Last Updated**: 2026-11-05
+**Last Updated**: 2026-11-27
 
 ## Purpose
 
@@ -374,15 +374,18 @@ operations:
 
 ```
 $ docket setup service add crm --from-openapi crm.yaml --auth-header Authorization --secret crm
-Service 'crm' added (https://api.example.test/v1).
-  skipped uploadAvatar: request body has no JSON form (multipart/form-data)
+ok Service 'crm' added (https://api.example.test/v1).
+OPERATION      METHOD  PATH       ACCESS
+list_contacts  GET     /contacts  read
+! skipped uploadAvatar: request body has no JSON form (multipart/form-data)
+-> Next: docket setup service list
 ```
 
 ### A write declared read
 
 ```
 $ docket setup service add crm.yaml
-Error: crm.yaml: operations.1: operation 'create_contact': POST is always send, not read
+x Error: crm.yaml: operations.1: operation 'create_contact': POST is always send, not read
 ```
 
 ### A path parameter stays one segment

@@ -1,6 +1,6 @@
 EXIT:0
 
-Role to model policy
+docket - models
 ROLE         MODEL                        SOURCE   WHY
 lead         anthropic/claude-haiku-5-5   builtin  orchestrates the pod; never edits code
 implementer  anthropic/claude-sonnet-5-5  builtin  writes code in the project workspace
@@ -12,6 +12,6 @@ operator     anthropic/claude-sonnet-5-5  builtin  executes real operational act
 monitor      anthropic/claude-haiku-5-5   builtin  observes signals and reports status; no
                                                    unilateral action
 actor        anthropic/claude-sonnet-5-5  builtin  sends what the step before approved, nothing else
-default  anthropic/claude-sonnet-4-6
-rank anchors  anthropic/claude-opus-5-5 -> anthropic/claude-sonnet-5-5 -> anthropic/claude-haiku-5-5
-Change: docket setup model set <role|default> <provider/model>
+  default  anthropic/claude-sonnet-4-6
+  ranks    anthropic/claude-opus-5-5 -> anthropic/claude-sonnet-5-5 -> anthropic/claude-haiku-5-5
+- Change: docket setup model set <role|default> <provider/model>

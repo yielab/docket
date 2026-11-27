@@ -94,7 +94,7 @@ class TestAudit:
         rc = audit_cli.show_log(limit=2)
         out = capsys.readouterr().out
         assert rc == 0
-        assert "last 2 change(s)" in out
+        assert "last 2 changes" in out
         assert "KEY_4" in out
         assert "KEY_3" in out
         assert "KEY_0" not in out

@@ -365,14 +365,45 @@ class TestRenderPlan:
             {"lead": "demo-lead", "reviewer": "demo-reviewer"},
             registry=_archetypes.load_registry(),
         )
+        lines = _orch.render_plan(plan).splitlines()
+        assert lines[0] == "Pipeline: sample"
+        assert [ln.split()[0] for ln in lines[1:]] == ["1.", "2.", "impl-a", "impl-b", "3."]
+        assert lines[1].split(None, 2)[1:] == ["plan", "demo-lead (role lead)"]
+        assert lines[2].split(None, 2)[1:] == ["fanout", "in parallel"]
+        assert lines[3].split() == ["impl-a", "demo-implementer", "(pinned", "agent)"]
+        assert lines[4].split() == ["impl-b", "demo-implementer-2", "(pinned", "agent)"]
+        assert lines[5].endswith("demo-reviewer (role reviewer)   gate: approve")
+
+    def test_a_pod_without_a_reviewer_renders_the_build_plan_as_three_steps(self) -> None:
+        spec = _pipeline.PipelineSpec(
+            name="build",
+            steps=[
+                _step.Step(id="lead", role="lead"),
+                _step.Step(id="implementer", role="implementer"),
+                _step.Step(
+                    id="reviewer",
+                    role="reviewer",
+                    gate=_gates.VerdictGate(
+                        pattern=r"^(APPROVE)\b",
+                        pass_values=["approve"],
+                        rework=_gates.ReworkEdge(to="implementer"),
+                    ),
+                ),
+            ],
+        )
+        plan = _orch.resolve_plan(
+            spec,
+            {"lead": "demo-app-lead", "implementer": "demo-app-implementer"},
+            registry=_archetypes.load_registry(),
+        )
         text = _orch.render_plan(plan)
-        assert "Pipeline: sample" in text
-        assert "[plan]" in text
-        assert "[fanout] parallel:" in text
-        assert "demo-implementer" in text
-        assert "demo-implementer-2" in text
-        assert "[review]" in text
-        assert "verdict(approve)" in text
+        assert text.splitlines()[1:] == [
+            "  1. lead        demo-app-lead",
+            "  2. implementer demo-app-implementer   gate: its verify command",
+            "  -  reviewer    not in this pod: docket pod add reviewer",
+        ]
+        for old in ("role=", "->", "(unresolved)", "[gate:", "skipped"):
+            assert old not in text
 
     def test_render_plan_flags_a_skipped_step(self) -> None:
         spec = _sample_spec()
@@ -380,7 +411,32 @@ class TestRenderPlan:
             spec, {"lead": "demo-lead"}, registry=_archetypes.load_registry()
         )  # no reviewer
         text = _orch.render_plan(plan)
-        assert "skipped" in text
+        assert "not in this pod: docket pod add reviewer" in text
+
+    def test_every_other_unit_kind_keeps_its_information(self) -> None:
+        spec = _pipeline.PipelineSpec(
+            name="kinds",
+            steps=[
+                _step.Step(id="check", run="make test"),
+                _step.Step(id="draft", role="writer", model="strong", agent=None),
+                _step.Step(id="pinned", agent="demo-writer-2"),
+                _step.Step(id="hold", wait="72h"),
+                _step.Step(
+                    id="probe",
+                    wait="1h",
+                    until=_step.WaitUntil(run="make ready", every="5m"),
+                ),
+            ],
+        )
+        plan = _orch.resolve_plan(
+            spec, {"writer": "demo-writer"}, registry=_archetypes.load_registry()
+        )
+        text = _orch.render_plan(plan)
+        assert "check" in text and "run 'make test'   gate: exit code" in text
+        assert "demo-writer (role writer)" in text and "model strong" in text
+        assert "demo-writer-2" in text
+        assert "waits 72h" in text
+        assert "waits up to 1h, probing 'make ready' every 5m" in text
 
     def test_input_step_renders_in_plan(self) -> None:
         spec = _pipeline.PipelineSpec(
@@ -392,5 +448,5 @@ class TestRenderPlan:
         )
         plan = _orch.resolve_plan(spec, {"lead": "demo-lead"}, registry=_archetypes.load_registry())
         text = _orch.render_plan(plan)
-        assert "[ask]" in text
+        assert "2. ask" in text
         assert "asks the operator (from triage)" in text

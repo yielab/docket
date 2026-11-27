@@ -193,9 +193,9 @@ class TestNonAnthropicPresetShowsNoResidue:
         policy_section = out.split("Change: docket setup model set", 1)[0]
         assert "claude" not in policy_section.lower()
         assert "anthropic" not in policy_section.lower()
-        # The rank-anchor line reflects the OpenAI preset, not the old Claude
+        # The ranks line reflects the OpenAI preset, not the old Claude
         # seed table.
-        assert "rank anchors" in policy_section
+        assert "ranks" in policy_section
         assert "gpt-4.1" in policy_section
 
     def test_preset_persists_rank_anchors_to_registry(self, tmp_path: Path) -> None:

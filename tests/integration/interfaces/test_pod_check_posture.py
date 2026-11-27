@@ -50,8 +50,8 @@ def test_two_powers_print_without_the_warning(tmp_path: Path) -> None:
     assert _WARNING not in result.output
 
 
-def test_the_dry_run_still_needs_its_text_and_role(tmp_path: Path) -> None:
+def test_the_dry_run_still_needs_its_text(tmp_path: Path) -> None:
     with _seed(tmp_path):
         build_pod("proj", pod.DEFAULT_POD_ROLES, codebase="/src/proj")
         assert invoke_pod(["check", "--pod", "proj"]).exit_code == 2
-        assert invoke_pod(["check", "ls", "--pod", "proj"]).exit_code == 2
+        assert invoke_pod(["check", "ls", "--pod", "proj"]).exit_code == 0

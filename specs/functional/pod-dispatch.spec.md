@@ -1,10 +1,10 @@
 # Pod Dispatch Pipeline Specification
 
-**Version**: 13.1.0
+**Version**: 13.1.2
 **Status**: Implemented and live. `docket run` and the `docket start` sweep claim a pod's
 queued tasks and drive each through its pipeline, one real agent turn per hop, with locked claims,
 crash resume, gates, parked approvals and questions, task worktrees and per-hop evidence.
-**Last Updated**: 2026-11-26
+**Last Updated**: 2026-11-27
 
 ## Purpose
 
@@ -1291,8 +1291,8 @@ mechanically gated step.
 5. If `verifyCmd` is unset or empty, dispatch **MUST NOT** silently skip without a visible record
    (an operator can tell whether a gate was configured, never guess): it emits a `tool_result` trace
    event (`{"verification": "skipped", "member": <id>}`) and sets the hop's own in-memory
-   `HopResult.verification_skipped` flag, which `docket run` prints as `verification skipped —
-   verifyCmd not set for <id>`.
+   `HopResult.verification_skipped` flag, which `docket run` prints as a note under the task's line:
+   `no verify command for <id>: the gate was skipped`.
 6. In the built-in pipeline only the Implementer step carries a mechanical gate; a Reviewer
    step runs no verify command unless its own pipeline step declares one.
 7. With isolation recorded on, the verify command **MUST** run inside the same jail a `bash` call of
@@ -2439,20 +2439,44 @@ hop records. It scores nothing and carries no dollar figure.
 2. `--dry-run` **MUST** print the plan `render_plan` renders for the effective pipeline against the
    pod's roster and **MUST NOT** claim a task, create a run record, write a trace event or change a
    task status. It **MUST NOT** require a model endpoint.
-3. The banner `Running <n> pending task(s) through: <steps>` (under `--resume` also
-   `, <n> resumable` and, when some task is running, `, <n> running (reclaimed only if the claim is
-   stale)`) **MUST** list the effective pipeline's runnable steps after roster filtering, so a
-   two-member pod names two hops, not four. With nothing to run it prints `No pending tasks in pod
-   '<pod>'` with the `docket task add` hint and starts nothing.
+3. The banner `▶ <n> pending task[s] · <steps>` (the noun is singular for one task; under
+   `--resume` also `, <n> resumable` and, when some task is running, `, <n> running (reclaimed only
+   if the claim is stale)`, before the `·`) **MUST** list the effective pipeline's runnable steps
+   after roster filtering as a flow (`lead -> implementer -> reviewer`; a parallel group is
+   `(a | b)`, a role the pod lacks follows the arrows in parentheses), so a two-member pod names
+   two hops, not four. A pod with a token cap
+   adds one note line under it, `pod budget: <cap> tokens, <counted> counted so far` (`500k`,
+   `1.2k`: tokens as the console voice words them). With nothing to run it prints `No pending
+   tasks in pod '<pod>'` with the `docket task add` hint and starts nothing.
 4. Without a model endpoint `run` **MUST** exit 1 with `No model endpoint yet` and the hint
    `Run docket setup` before any run record exists.
 5. `--resume` **MUST** clear the Lead's pause (audited `run.resume` when a pause was cleared) and
    re-queue the pod's blocked tasks (`unblock_pod`; every `blockedReason`, see "blocked and
    terminal-failure re-entry") before it reclaims stale claims.
-6. A run prints one line per task (`[<task-id>] done — <n> hop(s)`, or `[<task-id>] <status> —
-   <reason>`), then one summary line (`<n> done · <n> failed`, then `· <n> waiting` and
-   `· <n> blocked` when non-zero, then `· <tokens> tokens`, measured, with no dollar figure) and one `Next:` line (`docket inbox` when anything failed,
-   waits or is blocked, else `docket status`). It exits 1 when the run record ended `failed`.
+6. A run prints one line per task: `<short id> done · <n> hop[s] · <duration>` for a done task (the
+   duration is the first hop's start to the last hop's end and is left out when no hop kept
+   both), `<short id> <status> · <reason>` otherwise (the status reads `waiting approval`,
+   `waiting input` or `blocked`; a failed task's reason is the one `task show` gives, and when
+   approvals went unanswered it ends `· docket task show <short id>`). The short id is the
+   one `task list` prints. A skipped verification is a note line under its task's line
+   (`no verify command for <member>: the gate was skipped`). Then one total line that names only
+   the counts that are not zero, in the order `<n> done`, `<n> failed`, `<n> waiting`,
+   `<n> blocked` (`0 done` when all are zero), then `· <tokens> tokens` and, when anything was
+   spent, `(<in> in · <out> out)`: measured, with no dollar figure. It is a failure line when any
+   task failed and a success line otherwise. A `notify:` warning for a failed delivery comes
+   next. When something failed, waits or is blocked while only `console` delivers, one attention
+   line follows after a blank line (`! Nothing notifies you beyond this console - docket setup
+   notify enable desktop`), and a run that leaves nothing for the operator prints none. The one
+   `Next:` line comes last (`docket inbox` when anything failed, waits or is blocked, else
+   `docket status`). It exits 1 when the run record ended `failed`.
+7. Where stderr is a terminal (or with `--progress`) the run narrates itself on stderr: `▶ <short
+   id> …` when a task starts, `  ▶ <hop> …` as a hop starts and `  ✓ <hop> <duration> ·
+   <tokens> tokens` as it ends (`✗` and the verdict when the hop did not pass; a figure the event
+   does not carry is left out); on a terminal the end line replaces its own start line. A parked approval prints up to three lines (`⏸ <role> wants to run:
+   <call>`, `  why: <reason>`, `  answer: docket task answer <escalation id> --option
+   approve_once`, with ` · denies in <time>` when it expires; a gate or a changed check prints
+   `⏸ <role> needs approval: <prompt>` and the answer line); a question prints one `⏸ <role>
+   asks: ...` line with its options and the answering command.
 
 ### An escalation for every park
 
@@ -2537,17 +2561,20 @@ prepare                      # a claimed task's worktree was prepared (command, 
 
 ## Examples
 
-The CLI output below is the plain console voice (`ok`, `!`, `x`, `->`) a piped `docket` prints; the
-`Next:` line goes to stderr.
+The CLI output below is the plain console voice (`ok`, `!`, `x`, `->`, `-`) a piped `docket`
+prints; the `Next:` line goes to stderr, and the per-hop narration (item 7 of "CLI entry") is not
+shown. Each example assumes a channel that delivers is on: with only `console` on, a run that
+leaves a task failed, waiting or blocked prints `! Nothing notifies you beyond this console -
+docket setup notify enable desktop` after the total line and before the `Next:` line.
 
 ### A lean pod (Lead + Implementer, no `verifyCmd`) completing normally
 
 ```text
 $ docket run
--> Running 1 pending task(s) through: lead → implementer
-verification skipped — verifyCmd not set for myapp-implementer
-ok   [task-3f2a1c9e-...] done — 2 hop(s)
-ok 1 done · 0 failed · 6.1k tokens
+▶ 1 pending task · lead -> implementer
+ok task-3f2a1c9e-7b40 done · 2 hops · 31s
+- no verify command for myapp-implementer: the gate was skipped
+ok 1 done · 6.1k tokens (5.8k in · 300 out)
 -> Next: docket status
 ```
 
@@ -2555,9 +2582,9 @@ ok 1 done · 0 failed · 6.1k tokens
 
 ```text
 $ docket run
--> Running 1 pending task(s) through: lead → implementer → reviewer
-x   [task-91a2c410-...] failed — reviewer rejected after 1 rework cycle(s): REQUEST-CHANGES
-x 0 done · 1 failed · 18.4k tokens
+▶ 1 pending task · lead -> implementer -> reviewer
+x task-91a2c410-5d3e failed · reviewer rejected after 1 rework cycle(s): REQUEST-CHANGES
+x 1 failed · 18.4k tokens (17.2k in · 1.2k out)
 -> Next: docket inbox
 ```
 
@@ -2568,9 +2595,9 @@ x 0 done · 1 failed · 18.4k tokens
 
 ```text
 $ docket run
--> Running 1 pending task(s) through: lead → implementer → reviewer
-ok   [task-7c1e2b90-...] done — 5 hop(s)
-ok 1 done · 0 failed · 31.0k tokens
+▶ 1 pending task · lead -> implementer -> reviewer
+ok task-7c1e2b90-a4f1 done · 5 hops · 2m 48s
+ok 1 done · 31k tokens (29.6k in · 1.4k out)
 -> Next: docket status
 ```
 
@@ -2582,10 +2609,10 @@ and Reviewer once each.)
 
 ```text
 $ docket run
--> Running 2 pending task(s) through: lead → implementer
-  Pod budget cap: 500000 tokens (0 counted so far)
-!   [task-c410e91a-...] blocked — pod budget reached (512340 of 500000 tokens counted) before implementer
-ok 0 done · 0 failed · 1 blocked · 2.3k tokens
+▶ 2 pending tasks · lead -> implementer
+- pod budget: 500k tokens, 0 counted so far
+! task-c410e91a-2b7c blocked · pod budget reached (512340 of 500000 tokens counted) before implementer
+ok 1 blocked · 2.3k tokens (2.1k in · 200 out)
 -> Next: docket inbox
 
 $ docket pod set budgetTokens 1000000
@@ -2602,9 +2629,9 @@ Lead stays paused. A positive new cap re-queues the blocked task and clears the 
 
 ```text
 $ docket run --resume
--> Running 0 pending, 0 resumable, 1 running (reclaimed only if the claim is stale) task(s) through: lead → implementer → reviewer
-ok   [task-a1b2c3d4-...] done — 3 hop(s)
-ok 1 done · 0 failed · 9.7k tokens
+▶ 0 pending tasks, 0 resumable, 1 running (reclaimed only if the claim is stale) · lead -> implementer -> reviewer
+ok task-a1b2c3d4-e5f6 done · 3 hops · 1m 12s
+ok 1 done · 9.7k tokens (9.1k in · 600 out)
 -> Next: docket status
 ```
 
@@ -2618,9 +2645,9 @@ The pod's pipeline declares `gate: {type: approval}` on its implementer step.
 
 ```text
 $ docket run
--> Running 1 pending task(s) through: lead → implementer
-!   [task-9a1b2c3d-...] waiting_approval — approval required before implementer hop (escalation=esc-...)
-ok 0 done · 0 failed · 1 waiting · 1.8k tokens
+▶ 1 pending task · lead -> implementer
+! task-9a1b2c3d-4e5f waiting approval · approval required before implementer hop (escalation=esc-...)
+ok 1 waiting · 1.8k tokens (1.6k in · 200 out)
 -> Next: docket inbox
 
 $ docket task answer task-9a1b2c3d --option approve_once
@@ -2628,9 +2655,9 @@ ok Approved task-9a1b2c3d-4e5f
 -> Next: docket run --pod myapp
 
 $ docket run
--> Running 1 pending task(s) through: lead → implementer
-ok   [task-9a1b2c3d-...] done — 2 hop(s)
-ok 1 done · 0 failed · 5.2k tokens
+▶ 1 pending task · lead -> implementer
+ok task-9a1b2c3d-4e5f done · 2 hops · 24s
+ok 1 done · 5.2k tokens (4.9k in · 300 out)
 -> Next: docket status
 ```
 

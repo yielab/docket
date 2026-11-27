@@ -652,8 +652,9 @@ class TestInitReadsRepoConfig:
 
             out = capsys.readouterr().out
             assert rc == 0
-            assert "created with 3 members" in out
-            assert "  - demo-security-vetter" in out
+            assert "Pod created · 3 members" in out
+            assert "demo-security-vetter" in out
+            assert "  - demo-security-vetter" not in out
 
     def test_created_summary_warns_when_only_console_is_on(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]

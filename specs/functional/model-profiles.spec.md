@@ -1,9 +1,9 @@
 # Model Policy Specification
 
-**Version**: 7.6.0
+**Version**: 7.6.2
 **Status**: Complete. A pipeline step's `model:` sits above the role policy for one hop and is
 never persisted (see "Where a member's model comes from" requirement 3).
-**Last Updated**: 2026-11-09
+**Last Updated**: 2026-11-27
 
 ## Purpose
 
@@ -130,8 +130,9 @@ directly — see "Provider catalog" below.
 1. `docket setup model` (also `docket setup model list`, with `--json`) **MUST** list ROLE,
    MODEL, SOURCE (`builtin`/`user`), and WHY for all nine roles, in the order `lead`,
    `implementer`, `reviewer`, `researcher`, `analyst`, `writer`, `operator`,
-   `monitor`, `actor`, plus the default model and the rank anchors (labeled "rank anchors", printed
-   premium → standard → economy; see "Rank anchors and tier names"). SOURCE is `user` when the
+   `monitor`, `actor`, plus the default model and the rank anchors (the row labeled `ranks`, printed
+   premium → standard → economy and collapsed to one model when the three are the same; see "Rank
+   anchors and tier names"). SOURCE is `user` when the
    registry's `roles` map holds the role's current model, else `builtin`. `--json` emits
    `{"roles": [{role, model, source, why}], "default": <model>}`.
 2. `docket setup model set <role|default> <provider/model>` **MUST** validate the model, persist
@@ -168,7 +169,7 @@ directly — see "Provider catalog" below.
    cheap-class roles, `standard` seeds the strong-class roles. They are valid only as the keys of
    the registry's `rankAnchors` map and of a preset's `ranks`; a model id is never spelled with
    them. The anchors are **registry-overridable** (see "User registry overlay" requirement 4) and
-   are displayed (read-only) by `docket setup model`, labeled "rank anchors". They are a
+   are displayed (read-only) by `docket setup model`, in the row labeled `ranks`. They are a
    role-default table, not a live runtime fallback chain: nothing in docket degrades a request
    to a cheaper model on failure. When the `anthropic` provider's `anthropic` preset (the
    built-in or a global document of that name) does not rank `economy` and `standard`,
@@ -258,7 +259,8 @@ directly — see "Provider catalog" below.
    every HTTP response **MUST** register instead, with a warning when it is not a clean 200 ---
    401/403 names the missing or rejected credential, 404 states that `/models` is not served
    (capability unverified), any other status carries the status, and a 200 whose body advertises
-   model ids absent from `models[]` prints them as a suggestion, never writes them. No
+   model ids absent from `models[]` prints one note naming them by base name (`The endpoint also
+   serves a, b and 2 more`), never writes them. No
    `--no-verify` flag exists; the classification makes one unnecessary.
    When `docket setup provider add` is given a custom endpoint (no catalog entry) and no
    `--model`, it **MUST** probe once, record the first advertised id (sorted) as the row in place
@@ -267,8 +269,9 @@ directly — see "Provider catalog" below.
 4. Bare `docket setup` **MUST** report, for the `lead` and `implementer` roles, the selected model
    and why it is unresolved (the missing endpoint or credential, never a secret), give the
    command `docket setup provider add <name>`, print no `Ready.` line, and exit 1 off a terminal
-   (`--json` carries `ready: false`). `docket init` provisions the pod regardless, then warns `No
-   model endpoint yet` and points at `docket setup`.
+   (`--json` carries `ready: false`). `docket init` provisions the pod regardless, then says
+   `x No model endpoint - docket setup provider add <name>` in its attention zone and points at
+   `docket setup`.
 5. `docket pod show <member>` **MUST** report the selected model, the resolved base URL, whether
    the endpoint is ready (and the issue when it is not), and the exact registered context/output
    limits (the limits in `--json`). The resolved endpoint reaches the ordinary non-streaming Chat Completions tool wire.
@@ -603,42 +606,52 @@ success/failure contract — `0` on success, `1` on any error (invalid model, un
 
 ```bash
 $ docket setup model
-Role to model policy
+
+docket - models
 ROLE         MODEL                        SOURCE   WHY
 lead         anthropic/claude-haiku-5-5   builtin  orchestrates the pod; never edits code
 implementer  anthropic/claude-sonnet-5-5  builtin  writes code in the project workspace
 ...
-default  anthropic/claude-sonnet-5-5
-rank anchors  anthropic/claude-opus-5-5 -> anthropic/claude-sonnet-5-5 -> anthropic/claude-haiku-5-5
-Change: docket setup model set <role|default> <provider/model>
+  default  anthropic/claude-sonnet-5-5
+  ranks    anthropic/claude-opus-5-5 -> anthropic/claude-sonnet-5-5 -> anthropic/claude-haiku-5-5
+- Change: docket setup model set <role|default> <provider/model>
 
 $ docket setup model set implementer openai/gpt-4.1
 ok implementer -> openai/gpt-4.1
-! Moved 1 agent(s) in 1 pod(s) to the new role models:
-  pod shop: implementer anthropic/claude-sonnet-4-6 -> openai/gpt-4.1
+! Moved 1 agent in 1 pod to the new role models
+POD   ROLE         WAS                          NOW
+shop  implementer  anthropic/claude-sonnet-5-5  openai/gpt-4.1
 -> Next: docket setup
 ```
 
-The moved lines are printed only when at least one agent changed; `reapply_role_policy` returns
-one `RoleRepoint` (agent, pod, role, before, after) per moved agent.
+The moved table is printed only when at least one agent changed (one row per moved agent, sorted
+by pod and role); `reapply_role_policy` returns one `RoleRepoint` (agent, pod, role, before,
+after) per moved agent.
 
 ### Switching the whole fleet to a free/local preset
 
 ```bash
 $ docket setup model preset local
+! Moved 2 agents in 1 pod to the new role models
+POD   ROLE         WAS                         NOW
+shop  implementer  openai/gpt-4.1              local/qwen3-30b-a3b
+shop  lead         anthropic/claude-haiku-5-5  local/qwen3-30b-a3b
 ok Preset local applied
   lead analyst writer monitor -> local/qwen3-30b-a3b
-  implementer reviewer researcher operator -> local/qwen3-30b-a3b
+  implementer reviewer researcher operator actor -> local/qwen3-30b-a3b
   note -> Local OpenAI-compatible endpoint (llama.cpp/LM Studio/vLLM/Ollama) — no API key, ...
 ok Registered local endpoint selected; no API key needed.
 -> Next: docket setup
 
 $ docket setup model
+
+docket - models
 ROLE         MODEL                SOURCE  WHY
 lead         local/qwen3-30b-a3b  user    orchestrates the pod; never edits code
 ...
-default  local/qwen3-30b-a3b
-rank anchors  local/qwen3-30b-a3b -> local/qwen3-30b-a3b -> local/qwen3-30b-a3b
+  default  local/qwen3-30b-a3b
+  ranks    local/qwen3-30b-a3b
+- Change: docket setup model set <role|default> <provider/model>
 ```
 
 ## Validation

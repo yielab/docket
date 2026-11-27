@@ -2,19 +2,23 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import typer
+from rich.markup import escape
 from typer.core import TyperGroup
 
 from docket.governance import audit as _audit
-from docket.interfaces.cli.render import ui
+from docket.interfaces.cli.render import text, ui
 from docket.kernel.home import current_home
 from docket.observability import figures as _figures
 from docket.tasks.application.accepted import accepted_counted_tokens
 
 _COUNT_KEY = "docket.log.count"
 _DEFAULT_COUNT = 20
+# A whole ``key=<task or run id>`` in an entry's detail; the rest of the text is evidence, verbatim.
+_WHOLE_REF = re.compile(r"(?<!\S)(\w+)=((?:task|run)-[0-9a-f-]{36})(?!\S)")
 
 
 class _LogGroup(TyperGroup):
@@ -40,6 +44,11 @@ log_app = typer.Typer(
 )
 
 
+def _detail(raw: str) -> str:
+    """An entry's detail as the audit record wrote it, a whole task or run id cut short."""
+    return _WHOLE_REF.sub(lambda m: f"{m.group(1)}={text.short(m.group(2))}", raw)
+
+
 def show_log(limit: int | None = None, json_out: bool = False) -> int:
     """Print the last *limit* entries (default 20), or the raw JSONL with *json_out*."""
     logf = current_home().audit_log
@@ -48,51 +57,66 @@ def show_log(limit: int | None = None, json_out: bool = False) -> int:
         print(raw or "", end="")
         return 0
     if raw is None:
-        ui.info("No log yet.")
-        ui.dim("  Changes (keys, gates, pods, approvals) are recorded to")
-        ui.dim(f"  {logf} once you make one.")
+        ui.note(
+            "No log yet. Changes (keys, gates, pods, approvals) are recorded to "
+            f"{text.path(logf)} once you make one."
+        )
         return 0
 
     n = limit if limit is not None and limit > 0 else _DEFAULT_COUNT
-    ui.header("log", f"last {n} change(s)")
+    ui.header("log", f"last {text.count(n, 'change')}")
     ui.console.print()
     entries = _audit.read_audit()
     if not entries:
-        ui.console.print("  (empty)")
-    for e in entries[-n:]:
-        ts = str(e.get("ts", ""))
-        user = str(e.get("user", "?"))
-        action = str(e.get("action", ""))
-        detail = str(e.get("detail", ""))
-        ui.console.print(f"  {ts:<20}  {user:<10}  {action:<16}  {detail}")
+        ui.note("The log is empty.")
+        return 0
+    ui.table(
+        [
+            [
+                escape(text.clock(str(e.get("ts", "")))),
+                escape(str(e.get("user", "?"))),
+                escape(str(e.get("action", ""))),
+                escape(_detail(str(e.get("detail", "")))),
+            ]
+            for e in entries[-n:]
+        ],
+        ["WHEN", "WHO", "WHAT", "DETAIL"],
+        width=ui.console.width,
+    )
     ui.console.print()
-    ui.dim(f"Full JSONL: docket log --json  |  file: {logf}")
+    ui.note(f"every line, raw: docket log --json · file {text.path(logf)}")
     return 0
 
 
 def show_summary() -> int:
-    """Print tokens per accepted task and the cache-hit ratio, both measured, read-only."""
+    """Print tokens per finished task and the cache-hit ratio, both measured, read-only."""
     counted = accepted_counted_tokens()
     mean = _figures.tokens_per_accepted_task(counted)
+    total = _figures.recorded_cache_figures().total
     ui.header("log", "summary")
     ui.console.print()
-    if mean is None:
-        ui.console.print("  tokens per accepted task: no done task with usage yet")
-    else:
-        ui.console.print(
-            f"  tokens per accepted task: {round(mean)} counted ({len(counted)} done tasks)"
-        )
-    total = _figures.recorded_cache_figures().total
-    if total.ratio is None:
-        ui.console.print("  cache hit: no llm_call recorded yet")
-    else:
-        ui.console.print(
-            f"  cache hit: {total.ratio:.1%} ({total.cached_tokens} of {total.input_tokens} "
-            "input tokens)"
-        )
+    ui.fields(
+        [
+            (
+                "tokens per finished task",
+                "none yet: no done task has usage"
+                if mean is None
+                else f"{text.tokens(round(mean))} · over {text.count(len(counted), 'done task')}",
+            ),
+            (
+                "cache hits",
+                "none yet: no model call recorded"
+                if total.ratio is None
+                else f"{total.ratio:.1%} · {text.tokens(total.cached_tokens)} of "
+                f"{text.tokens(total.input_tokens)} input tokens",
+            ),
+        ]
+    )
     ui.console.print()
-    ui.dim("Counted tokens are input minus cache reads, plus output; a cache of 0 may mean the")
-    ui.dim("endpoint reports none. Measured tokens, never dollars.")
+    ui.note(
+        "Counted tokens are input minus cache reads, plus output; a cache of 0 may mean the "
+        "endpoint reports none. Measured tokens, never dollars."
+    )
     return 0
 
 

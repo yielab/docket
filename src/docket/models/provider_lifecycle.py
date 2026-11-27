@@ -112,8 +112,8 @@ def refresh_observed_models_due() -> list[str]:
 @dataclass(frozen=True)
 class ProviderVerification:
     """A classified probe of a provider's ``/models`` route (ADR 0011 §4) -- pure, no I/O.
-    ``reachable`` is False only for a transport failure; every HTTP status, including a
-    rejected credential, is reachable and explains itself in ``warning`` instead."""
+    ``reachable`` is False only for a transport failure; any HTTP status is reachable and a
+    clean 200 has no ``warning``: the extra ids it serves are ``advertised``."""
 
     reachable: bool
     status: int | None
@@ -145,10 +145,7 @@ def verify_endpoint(spec: ProviderSpec, probe: ProbeResult) -> ProviderVerificat
     advertised = tuple(sorted(mid for mid in probe.model_ids if mid not in known_ids))
 
     warning = ""
-    if probe.status == 200:
-        if advertised:
-            warning = f"endpoint also advertises: {', '.join(advertised)}"
-    elif probe.status in (401, 403):
+    if probe.status in (401, 403):
         who = credential_name or "a credential"
         warning = (
             f"{who} was rejected (HTTP {probe.status})"
@@ -157,7 +154,7 @@ def verify_endpoint(spec: ProviderSpec, probe: ProbeResult) -> ProviderVerificat
         )
     elif probe.status == 404:
         warning = "no /models route; capability not verified"
-    else:
+    elif probe.status != 200:
         warning = f"endpoint returned HTTP {probe.status}"
 
     return ProviderVerification(

@@ -68,4 +68,4 @@ steps:
 
 def test_plan_label_names_the_command() -> None:
     gate = _gates.ExternalGate(command="v.sh --x")
-    assert _orch._gate_label(gate) == "external(v.sh --x)"
+    assert _orch._gate_words(gate) == "external check 'v.sh --x'"

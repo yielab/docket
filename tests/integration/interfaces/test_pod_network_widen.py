@@ -151,7 +151,7 @@ class TestReports:
             after = json.loads(_cli(["status", "--pod", "proj", "--json"]))
             assert "any host" in after["networkGrant"]
             assert "networkGrant" not in json.loads(_cli(["status", "--pod", "other", "--json"]))
-            assert "Network" in _cli(["status", "--pod", "proj"])
+            assert "network" in _cli(["status", "--pod", "proj"])
             capsys.readouterr()
             _check_security_gates(["proj", "other"])
             out = capsys.readouterr().out

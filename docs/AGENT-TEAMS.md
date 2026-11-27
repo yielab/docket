@@ -196,7 +196,8 @@ A gate is checked after a step and decides whether the pipeline advances. There 
   ```
 
   A non-zero exit fails the task (`verification_failed`) and the Reviewer never runs. An unset
-  `verifyCmd` is not passed silently: `docket run` prints `verification skipped`, so "not
+  `verifyCmd` is not passed silently: `docket run` prints a note under the task
+  (`no verify command for <member>: the gate was skipped`), so "not
   configured" never reads as "configured and passing".
 - **Verdict.** The step closes with one of the declared values (`APPROVE` or `REQUEST-CHANGES`).
   `REQUEST-CHANGES` sends the task back to the Implementer with the Reviewer's feedback, for at
@@ -330,7 +331,7 @@ A **blueprint** is a named pod shape: a roster, a default pipeline and a workspa
 
 ```bash
 docket init market-scan --blueprint respond
-# Provisioning 'respond' pod 'market-scan' (lead, researcher, writer, reviewer, actor)...
+# the result line says the pod was created; the flow line reads lead -> researcher -> writer -> reviewer -> actor
 docket init ops --blueprint operate --workdir ~/ops     # name the working directory
 ```
 

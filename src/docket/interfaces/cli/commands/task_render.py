@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import contextlib
 import json
-import time
+import re
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -11,22 +11,49 @@ from rich.markup import escape
 from docket.governance.approval import approval_call
 from docket.hops.application import interruptions as _interruptions
 from docket.hops.application import report as _report
-from docket.interfaces.cli.render import ui
+from docket.interfaces.cli.commands import task_trace_render as _tr
+from docket.interfaces.cli.render import text, ui
 from docket.interfaces.cli.render.escalation import answer_command, decision_line, options_line
+from docket.kernel import text as _text
+from docket.kernel.home import current_home
 from docket.kernel.operator_contract import EscalationView
 from docket.kernel.ports import git as _git
 from docket.observability import trace as _trace
 from docket.operator import escalation_views, render_escalation
 from docket.tasks.application import evidence as _evidence
 from docket.tasks.application import runs as _runs
-from docket.tasks.domain.refs import TaskRef, short_id
+from docket.tasks.domain.refs import TaskRef
+from docket.tasks.domain.state import Status
 from docket.tasks.domain.task import TaskRecord
 from docket.teams import fleet as _fleet
 from docket.teams import pod as _pod
+from docket.teams import pod_settings as _pod_settings
+
+_FULL_ID = re.compile(r"\b[a-z][a-z0-9-]*?-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b")
+_RUN_PREFIX = re.compile(r"^\d+ returned task\(s\) failed: \S+: ")
+# Kinds that ask for a yes or a no, as opposed to a question.
+_APPROVAL_LIKE = ("approval", "gate", "check_changed")
+_LISTED_UNANSWERED = 3
+# A task still ahead of its last ask: the forecast describes a future only these have.
+_FORECAST_STATUSES = frozenset(
+    {Status.pending, Status.running, Status.waiting_input, Status.waiting_approval}
+)
+_FORECAST_LINES = 3
 
 
-def _say(text: str) -> None:
-    ui.console.print(text, markup=False)
+def _say(line: str) -> None:
+    ui.console.print(line, markup=False, emoji=False)
+
+
+def _shorten(line: str) -> str:
+    """*line* with every full task or run id in it cut to its short form."""
+    return _FULL_ID.sub(lambda m: text.short(m.group(0)), line)
+
+
+def status_cell(status: str) -> str:
+    """A status as a table cell or field value: green when done, red when failed."""
+    role = {"done": "success", "failed": "error"}.get(status)
+    return ui.styled(role, status) if role else escape(status)
 
 
 def _pod_codebase(project: str) -> str:
@@ -77,47 +104,72 @@ def _hop_rows(ev: _evidence.TaskEvidence) -> list[list[str]]:
             hop.verdict or "-",
             str(hop.verify.exit_code) if hop.verify else "-",
             hop.commit[:8] if hop.commit else "-",
-            str(hop.usage.input) if hop.usage else "-",
-            str(hop.usage.output) if hop.usage else "-",
+            text.tokens(hop.usage.input) if hop.usage else "-",
+            text.tokens(hop.usage.output) if hop.usage else "-",
         ]
         for hop in ev.hops
     ]
 
 
-def _run_lines(run_ids: tuple[str, ...]) -> list[str]:
-    lines = []
+def _run_rows(run_ids: tuple[str, ...], *, failed_task: bool = False) -> list[tuple[str, str]]:
+    """One row per run: its short id, then its state, when it was created and how it ended.
+    A failed task's rows leave the error out: the ``why`` field above them words it."""
+    rows = []
     for run_id in run_ids:
         rec = _runs.get_run(run_id) or {}
-        line = (
-            f"{run_id}  {rec.get('state', '?')}  source={rec.get('source', '?')}  "
-            f"created={str(rec.get('created', ''))[:19]}"
-        )
+        parts = [str(rec.get("state", "?"))]
+        if rec.get("created"):
+            parts.append(text.clock(str(rec["created"])))
         cancel = rec.get("cancellation")
         if isinstance(cancel, dict) and cancel.get("requestedAt"):
-            stopped = cancel.get("stoppedAt") or "not yet"
-            line += f"  cancel requested={cancel['requestedAt']} stopped={stopped}"
-        if rec.get("error"):
-            line += f"  error={rec['error']}"
-        lines.append(line)
-    return lines
+            stopped = text.clock(str(cancel["stoppedAt"])) if cancel.get("stoppedAt") else "not yet"
+            requested = text.clock(str(cancel["requestedAt"]))
+            parts.append(f"cancel requested {requested}, stopped {stopped}")
+        if rec.get("error") and not failed_task:
+            parts.append(_shorten(_RUN_PREFIX.sub("", str(rec["error"]))))
+        rows.append((text.short(run_id), escape("  ".join(parts))))
+    return rows
 
 
-def _render_forecast(project: str) -> None:
+def _approval_expiry_hours(project: str) -> int:
+    try:
+        return _pod_settings.PodSettings.load_for(project).approval_expiry_hours
+    except _pod_settings.PodSettingsError:
+        return 24
+
+
+def mode_line(project: str, mode: str) -> str:
+    """What the resolved approval mode means for a call that needs a person."""
+    if mode == "wait":
+        wait = text.duration(current_home().tool_approval_timeout)
+        return f"A run waits {wait} for your answer to an approval, then denies the call"
+    if mode == "park":
+        hours = _approval_expiry_hours(project)
+        return (
+            f"The task parks until you answer; an approval left unanswered expires after {hours}h"
+        )
+    return "Approvals are refused at once; nothing waits for you"
+
+
+def _render_forecast(project: str, task_id: str) -> None:
+    """What may stop the task for a person, in at most three lines, then where the rest is."""
     items = _interruptions.forecast(project, caller_default=_report.caller_default())
-    askers = [i for i in items if i.kind in _interruptions.ASK_KINDS]
-    if not askers:
-        _say(f"  {_interruptions.NOTHING_WILL_ASK}")
-    for i in askers:
-        _say(f"  - {i.description}")
+    askers = [f"  - {i.description}" for i in items if i.kind in _interruptions.ASK_KINDS]
     mode = next((i for i in items if i.kind == "mode"), None)
+    room = _FORECAST_LINES - (mode is not None)
+    if not askers:
+        askers = [f"  {_interruptions.NOTHING_WILL_ASK}"]
+    elif len(askers) > room:
+        left = len(askers) - room + 1
+        listed = text.short(task_id)
+        askers = [*askers[: room - 1], f"  and {left} more: docket task show {listed} --json"]
+    for line in askers:
+        _say(line)
     if mode is not None:
-        ui.dim(escape(f"  {mode.description}"))
-    for label, kind in (("Always enforced:", "high_risk_class"), ("Will notify:", "channel")):
-        chosen = [i for i in items if i.kind == kind]
-        if chosen:
-            ui.dim(f"  {label}")
-            for i in chosen:
-                ui.dim(escape(f"    - {i.description}"))
+        ui.dim(escape(f"  {mode_line(project, mode.detail)}"))
+    classes = ui.styled("accent", "docket setup sandbox classes")
+    channels = ui.styled("accent", "docket setup notify list")
+    ui.note(f"always asked: {classes} {ui.sep()} who is notified: {channels}")
 
 
 def _waiting_on(found: TaskRef) -> list[EscalationView]:
@@ -138,7 +190,7 @@ def _decision_lines(view: EscalationView) -> list[str]:
     if view.kind in ("consult", "input"):
         listed = options_line(rendered.options)
         return ([f"    options: {listed}"] if listed else []) + [
-            f"    answer:  {answer_command(view.task, rendered.options)}"
+            f"    answer:  {answer_command(text.short(view.task), rendered.options)}"
         ]
     return [
         f"    approve: docket task answer {view.id} --option approve_once",
@@ -200,6 +252,110 @@ def _render_decided(found: TaskRef) -> None:
         _say(f"    {decision_line(view)}")
 
 
+def asked_what(view: EscalationView, calls: Mapping[str, str] | None = None) -> str:
+    """What one escalation asked, on one line cut at 80 characters: the call an approval paused
+    (found by its call id in *calls*, else read off the prompt), else the prompt itself."""
+    call = (calls or {}).get(view.caused_by) or _tr.prompt_call(view.prompt)
+    return call or _text.ellipsize(_text.one_line(view.prompt), _tr.ARG_MAX)
+
+
+def ended_as(view: EscalationView) -> str:
+    """How one escalation ended, as a person reads it."""
+    if view.state == "pending":
+        return "still waiting"
+    if view.state == "expired":
+        return "expired"
+    if view.state == "decided":
+        return f"decided by {view.policy}"
+    resolution = view.resolution
+    option = resolution.option_id if resolution and resolution.option_id else ""
+    if resolution is None:
+        return "closed unanswered"
+    return {
+        "approve_once": "approved once",
+        "approve_task": "approved for the task",
+        "deny": "denied",
+    }.get(option, f"answered ({option})" if option else "answered")
+
+
+def unanswered(view: EscalationView) -> bool:
+    """Whether a person never answered *view*: it expired, still waits, or closed with its task."""
+    return view.kind in _APPROVAL_LIKE and ended_as(view) in (
+        "expired",
+        "still waiting",
+        "closed unanswered",
+    )
+
+
+_WALL_CLOCK = re.compile(
+    r"exceeded wall_clock_timeout_s=([\d.]+)(?: \(source: [^;)]*; raise (\w+)\))?"
+)
+
+
+def _limit_words(reason: str) -> str:
+    """A turn's time limit said as a sentence; any other *reason* unchanged."""
+    limit = _WALL_CLOCK.search(reason)
+    if limit is None:
+        return reason
+    setting = limit.group(2) or "turnTimeoutS"
+    return f"the turn ran out of time ({float(limit.group(1)):g}s, {setting})"
+
+
+def failure_reason(
+    reason: str,
+    views: Sequence[EscalationView],
+    calls: Mapping[str, str] | None = None,
+    *,
+    brief: bool = False,
+) -> str:
+    """Why a task failed, for every screen that says it. Approvals nobody answered among *views*
+    lead, since the limit that then ended the turn is not the cause; *brief* gives their count
+    alone. *calls* maps a call id to what the call was; without it the prompts are read."""
+    waited = [asked_what(v, calls) for v in views if unanswered(v)]
+    reason = _shorten(reason).strip()
+    if not waited:
+        return reason
+    head = f"{text.count(len(waited), 'approval')} went unanswered"
+    then = _limit_words(reason)
+    if brief:
+        return f"{head}, then {then}" if then else head
+    listed = "; ".join(waited[:_LISTED_UNANSWERED])
+    more = len(waited) - _LISTED_UNANSWERED
+    if more > 0:
+        listed += f"; and {more} more"
+    return f"{head}: {listed}. Then {then}" if then else f"{head}: {listed}."
+
+
+def _render_asked(views: Sequence[EscalationView], calls: Mapping[str, str]) -> None:
+    """One line per escalation the task raised, oldest first."""
+    if not views:
+        return
+    ui.section("Asked")
+    ordered = sorted(views, key=lambda v: (v.asked_at, v.seq))
+    ui.fields(
+        [
+            (
+                text.clock(v.asked_at),
+                escape(f"{asked_what(v, calls)}  ({ended_as(v)})"),
+            )
+            for v in ordered
+        ]
+    )
+
+
+def _render_worktree(found: TaskRef, wt: dict[str, str]) -> None:
+    ui.section("Worktree")
+    ui.fields(
+        [
+            ("path", escape(text.path(wt["path"]))),
+            ("branch", escape(wt["branch"])),
+            ("base", escape(wt["baseCommit"][:8])),
+            ("diff", ui.styled("accent", f"docket task diff {text.short(found.task_id)}")),
+            ("merge", ui.styled("accent", f"git merge {wt['branch']}")),
+        ]
+    )
+
+
 def _render_show(
     found: TaskRef,
     record: TaskRecord,
@@ -207,27 +363,31 @@ def _render_show(
     wt: dict[str, str] | None,
     notes: list[dict[str, Any]],
 ) -> None:
-    ui.header("task", short_id(found.task_id))
-    _say(f"  pod:      {found.project}")
-    _say(f"  id:       {found.task_id}")
-    _say(f"  status:   {record.status}")
-    _say(f"  priority: {record.priority}")
-    _say(f"  task:     {record.description}")
+    views = escalation_views(pod=found.project, task=found.task_id)
+    calls = _tr.call_targets(_trace.read_trace(_trace_file(found)))
+    ui.header("task", text.short(found.task_id))
+    rows: list[tuple[str, str]] = []
+    why = failure_reason(record.reason, views, calls) if str(record.status) == "failed" else ""
+    if why:
+        rows.append(("why", escape(why)))
+    rows += [
+        ("pod", ui.styled("accent", found.project)),
+        ("id", ui.styled("accent", found.task_id)),
+        ("status", status_cell(str(record.status))),
+        ("priority", escape(str(record.priority))),
+        ("task", escape(record.description)),
+    ]
+    ui.fields(rows)
+    _render_asked(views, calls)
     if ev.hops:
         ui.section("Hops")
         cols = ["HOP", "ROLE", "OK", "VERDICT", "VERIFY", "COMMIT", "TOKENS IN", "TOKENS OUT"]
         ui.table([[escape(c) for c in row] for row in _hop_rows(ev)], cols)
     if found.run_ids:
         ui.section("Runs")
-        for line in _run_lines(found.run_ids):
-            _say(f"  {line}")
+        ui.fields(_run_rows(found.run_ids, failed_task=str(record.status) == "failed"))
     if wt is not None:
-        ui.section("Worktree")
-        _say(f"  path:   {wt['path']}")
-        _say(f"  branch: {wt['branch']}")
-        _say(f"  base:   {wt['baseCommit']}")
-        _say(f"  diff:   {wt['diff']}")
-        _say(f"  merge:  {wt['merge']}")
+        _render_worktree(found, wt)
     _render_waiting(found)
     _render_outward(found)
     _render_unused(found)
@@ -235,9 +395,12 @@ def _render_show(
     if notes:
         ui.section("Corrections")
         for rec in notes:
-            _say(f"  {str(rec.get('ts', ''))[:19]}  {rec.get('kind', '')}  {rec.get('text', '')}")
-    ui.section("May ask you")
-    _render_forecast(found.project)
+            _say(
+                f"  {text.clock(str(rec.get('ts', '')))}  {rec.get('kind', '')}  {rec.get('text', '')}"
+            )
+    if str(record.status) in _FORECAST_STATUSES:
+        ui.section("May ask you")
+        _render_forecast(found.project, found.task_id)
 
 
 def _show_json(
@@ -263,48 +426,5 @@ def _show_json(
     }
 
 
-TAIL_POLL_S = 0.5
-
-
-def _event_line(r: dict[str, Any]) -> str:
-    ts = str(r.get("ts", "?"))[:19]
-    etype = str(r.get("event_type", "?"))
-    role = str(r.get("agent_role", "") or "")
-    payload = r.get("payload", {})
-    parts: list[str] = []
-    if etype == "llm_call" and isinstance(payload, dict):
-        parts.append(str(payload.get("model") or ""))
-        in_tok, out_tok = payload.get("inputTokens"), payload.get("outputTokens")
-        if in_tok is not None or out_tok is not None:
-            parts.append(f"in={in_tok or 0}/out={out_tok or 0}")
-        if payload.get("ok") is False:
-            parts.append(f"failed: {payload.get('failureKind') or 'unknown'}")
-    elif isinstance(payload, dict):
-        for k in ("tool", "hop", "status", "action", "text", "task_id", "pct"):
-            if payload.get(k) is not None:
-                parts.append(f"{k}={payload[k]}")
-    extras = []
-    if r.get("duration_ms") is not None:
-        extras.append(f"{r['duration_ms']}ms")
-    who = f"  ({role})" if role and role != "unknown" else ""
-    summary = "  " + "  ".join(p for p in parts if p) if any(parts) else ""
-    tail = f"  [{'  '.join(extras)}]" if extras else ""
-    return f"  {ts}  {etype:<25}{who}{summary}{tail}"
-
-
 def _trace_file(found: TaskRef) -> Path:
-    return _trace.project_trace_dir(found.project) / f"agent:{found.project}:{found.task_id}.jsonl"
-
-
-def _follow(path: Path) -> None:
-    """Print events as they are written; return once the session has ended."""
-    seen = 0
-    with contextlib.suppress(KeyboardInterrupt):
-        while True:
-            records = _trace.read_trace(path)
-            for r in records[seen:]:
-                _say(_event_line(r))
-            seen = len(records)
-            if any(r.get("event_type") == "session_end" for r in records):
-                return
-            time.sleep(TAIL_POLL_S)
+    return _tr.trace_file(found.project, found.task_id)

@@ -187,7 +187,7 @@ class TestGatesCommand:
     def test_status_names_the_mode(self, capsys: pytest.CaptureFixture[str]) -> None:
         _fleet.set_network_mode("none")
         _setup_sandbox.status()
-        assert "Network: none" in capsys.readouterr().out
+        assert "network         none" in capsys.readouterr().out
 
 
 class TestRefusal:

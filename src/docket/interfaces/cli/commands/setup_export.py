@@ -143,7 +143,7 @@ def cmd_list(json_out: bool = typer.Option(False, "--json", help="Emit JSON")) -
     if not names:
         ui.info("No exporters registered.")
         return
-    ui.header("Exporters")
+    ui.header("exporters")
     ui.table(
         [
             [
@@ -183,7 +183,7 @@ def cmd_show(
             }
         )
         return
-    ui.header("Exporter", f"{name} ({scope})")
+    ui.header("exporter", f"{name} ({scope})")
     auth = spec.auth.type + (
         f" ({', '.join(spec.auth.credentials)})" if spec.auth.credentials else ""
     )
@@ -411,7 +411,7 @@ def cmd_privacy(
         raise typer.Exit(1)
     shares = _split(share)
     if level is None and shares is None and max_chars is None:
-        ui.header("Exporter", name)
+        ui.header("exporter", name)
         _render_leaves_this_host(spec)
         return
     new_label, new_classes = spec.privacy_label, spec.privacy_classes
@@ -503,7 +503,7 @@ def _render(
     total_bytes: int,
     note: str | None,
 ) -> None:
-    ui.header(f"Preview: {name}  (session {tracefile.stem})")
+    ui.header("export preview", f"{name} (session {tracefile.stem})")
     ui.console.print(f"  trace file: {tracefile}", markup=False)
     granted = ", ".join(sorted(classes)) if classes else "(none)"
     ui.console.print(f"  privacy: {label}   shares: {granted}")

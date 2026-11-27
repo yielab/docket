@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import itertools
 import os
 import sys
 from dataclasses import asdict, dataclass
@@ -38,6 +39,7 @@ setup_app = typer.Typer(
 _PROVIDER_COMMAND = "docket setup provider add <name>"
 _NOTIFY_COMMAND = "docket setup notify enable desktop"
 _SANDBOX_COMMAND = "docket setup sandbox on"
+_OFFERED = 2  # providers named beside `local` in the first question
 
 
 @dataclass(frozen=True)
@@ -62,24 +64,33 @@ class Readiness:
     sandbox: Piece = _UNKNOWN
     shell: Piece = _UNKNOWN
     service: Piece = _UNKNOWN
+    endpoint_words: str = ""
 
     def pieces(self) -> list[Piece]:
         return [self.endpoint, self.notify, self.sandbox, self.shell, self.service]
 
 
-def _endpoint_piece() -> Piece:
+def _endpoint_check() -> tuple[Piece, str]:
+    """The endpoint piece and the same fact in a person's words (``reason`` is the machine's:
+    ``--json`` and the installer read it, so it stays as it was)."""
     resolved: list[str] = []
     for role in ("lead", "implementer"):
         try:
             model = _mp.resolve_role_model(role)
             state = _provider_lifecycle.model_readiness(model)
         except Exception as exc:
-            return Piece("model endpoint", False, f"{role}: {exc}", _PROVIDER_COMMAND)
+            reason = f"{role}: {exc}"
+            return Piece("model endpoint", False, reason, _PROVIDER_COMMAND), reason
         if not state.ready:
             reason = f"{role} -> {model}: {state.issue}"
-            return Piece("model endpoint", False, reason, _PROVIDER_COMMAND)
+            if state.credential_name and not state.credential_present:
+                words = f"no key for {state.provider} ({state.credential_name})"
+            else:
+                words = f"{role} -> {model}: {state.issue}"
+            return Piece("model endpoint", False, reason, _PROVIDER_COMMAND), words
         resolved.append(f"{role} -> {model}")
-    return Piece("model endpoint", True, ", ".join(resolved), "")
+    reason = ", ".join(resolved)
+    return Piece("model endpoint", True, reason, ""), reason
 
 
 def _notify_piece() -> Piece:
@@ -130,12 +141,14 @@ def _service_piece() -> Piece:
 
 def readiness() -> Readiness:
     """Compute the report without printing or writing; ``init`` and ``run`` read it."""
+    endpoint, words = _endpoint_check()
     return Readiness(
-        endpoint=_endpoint_piece(),
+        endpoint=endpoint,
         notify=_notify_piece(),
         sandbox=_sandbox_piece(),
         shell=_shell_piece(),
         service=_service_piece(),
+        endpoint_words=words,
     )
 
 
@@ -223,45 +236,61 @@ def step_policies() -> None:
 # -- the report ----------------------------------------------------------------------------
 
 
-def _state(piece: Piece, required: bool) -> str:
-    if piece.ok:
-        return "ready"
-    return "missing" if required else "optional"
-
-
 def _report(r: Readiness) -> None:
-    ui.header("docket setup")
-    rows = []
+    """The report as a checklist, what is missing first; the first run draws the banner."""
+    first_run = _contract.is_tty() and not r.endpoint.ok
+    if first_run:
+        ui.banner("setup")
+    else:
+        ui.header("setup")
+    rows: list[tuple[str, str, str, str]] = []
     for i, piece in enumerate(r.pieces()):
-        rows.append([piece.name, _state(piece, i == 0), piece.reason, piece.command or "-"])
-    ui.table(rows, ["PIECE", "STATE", "DETAIL", "COMMAND"])
+        detail = r.endpoint_words if i == 0 and r.endpoint_words else piece.reason
+        state = "ok" if piece.ok else "missing" if i == 0 else "optional"
+        rows.append((state, piece.name, detail, piece.command))
+    ui.checklist(sorted(rows, key=lambda row: ("missing", "optional", "ok").index(row[0])))
 
 
 def _report_json(r: Readiness) -> dict[str, object]:
     return {"ready": r.endpoint.ok, "pieces": [asdict(p) for p in r.pieces()]}
 
 
-def _ask(question: str) -> bool:
+def _ask_text(prompt: str, default: str = "") -> str | None:
+    """One free-text answer, ``default`` on Enter; ``None`` on end of input or Ctrl-C, after a
+    newline, so a question can be left without ``Aborted.``."""
     try:
-        answer = input(f"{question} [y/N]: ").strip().lower()
-    except EOFError:
-        return False
-    return answer in ("y", "yes")
+        reply = input(prompt)
+    except (EOFError, KeyboardInterrupt):
+        sys.stdout.write("\n")
+        return None
+    return reply.strip() or default
 
 
 def _ran(command: str) -> None:
     ui.dim(f"ran: {command}")
 
 
+def _endpoint_left() -> int:
+    """The provider question was left: say what is still missing and end the flow."""
+    ui.error("Model endpoint missing", f"Run {_PROVIDER_COMMAND}")
+    return 1
+
+
 def _ask_endpoint() -> int:
     catalog = _prov.load_catalog()
-    names = sorted(catalog.entries)
-    ui.console.print("Providers: " + ", ".join(names), markup=False)
-    chosen = input("Provider [local]: ").strip() or "local"
+    presets = (n for n in _mp.known_presets() if n != "local" and n in catalog.entries)
+    others = list(itertools.islice(presets, _OFFERED))
+    chosen = _ask_text(
+        f"Provider [local] (also {', '.join(others)}; all: docket setup provider list): ", "local"
+    )
+    if chosen is None:
+        return _endpoint_left()
     spec = catalog.get(chosen)
     url: str | None = None
     if spec is None:
-        url = input(f"Base URL of {chosen}: ").strip()
+        url = _ask_text(f"Base URL of {chosen}: ")
+        if url is None:
+            return _endpoint_left()
         if not url:
             ui.error("A new provider needs its base URL")
             return 1
@@ -275,11 +304,16 @@ def _ask_telegram() -> None:
     """The wizard's Telegram step: the same one-operation connect `setup notify enable` does."""
     import getpass
 
-    chat = input("Telegram chat id: ").strip()
+    chat = _ask_text("Telegram chat id: ")
     if not chat:
         ui.warn("Skipped: no chat id")
         return
-    token = getpass.getpass("Bot token (hidden; blank keeps the stored one): ").strip() or None
+    try:
+        token = getpass.getpass("Bot token (hidden; blank keeps the stored one): ").strip() or None
+    except (EOFError, KeyboardInterrupt):
+        sys.stdout.write("\n")
+        ui.warn("Skipped: no bot token")
+        return
     _ran(f"docket setup notify enable telegram --chat {chat} --token")
     try:
         written = _setup_notify.enable_telegram([chat], token, test=False)
@@ -291,17 +325,21 @@ def _ask_telegram() -> None:
 
 def _ask_optional(r: Readiness) -> None:
     desktop = not r.notify.ok and _process.desktop_notifications_available()
-    if desktop and _ask("Enable desktop notifications?"):
+    if desktop and _contract.ask("Enable desktop notifications?", default=False):
         _ran(_NOTIFY_COMMAND)
         enable_channel("desktop")
         ui.success("Channel enabled: desktop")
-    if not r.notify.ok and _ask("Set up Telegram?"):
+    if not r.notify.ok and _contract.ask("Set up Telegram?", default=False):
         _ask_telegram()
-    if not r.sandbox.ok and _backend_found() != "none" and _ask("Turn the sandbox on?"):
+    if (
+        not r.sandbox.ok
+        and _backend_found() != "none"
+        and _contract.ask("Turn the sandbox on?", default=False)
+    ):
         _ran(_SANDBOX_COMMAND)
         _setup_sandbox.isolate("on")
     shell = _shell_name()
-    if not r.shell.ok and shell and _ask(f"Enable {shell} completion?"):
+    if not r.shell.ok and shell and _contract.ask(f"Enable {shell} completion?", default=False):
         _ran(r.shell.command)
         ui.info(f'Add to your rc file: eval "$(docket setup shell {shell})"')
 
@@ -322,7 +360,7 @@ def run_flow(json_out: bool = False) -> int:
             return 1
         r = readiness()
         if not r.endpoint.ok:
-            ui.error("Model endpoint still missing", r.endpoint.reason)
+            ui.error("Model endpoint still missing", r.endpoint_words or r.endpoint.reason)
             return 1
     if interactive:
         _ask_optional(r)

@@ -1,6 +1,6 @@
 # CLI Interface Contract Specification
 
-**Version**: 5.23.0
+**Version**: 5.25.0
 **Status**: Complete. Every command, verb and flag below is in the live command tree (`docket
 --help`, generated `docs/commands.md`).
 **Last Updated**: 2026-11-27
@@ -164,8 +164,8 @@ live in pod-blueprints.spec.md, not in the help.
 
 When `docket setup`'s readiness report (`readiness()`) shows no model endpoint (the selected
 role models do not resolve to a callable OpenAI-compatible endpoint; an API key without a
-compatible endpoint is not ready), `init` still builds the team and ends with
-`⚠ No model endpoint yet` and the single next step `docket setup`. A registered local endpoint
+compatible endpoint is not ready), `init` still builds the team, names the missing endpoint in its
+attention zone and ends with the single next step `docket setup`. A registered local endpoint
 passes without a key.
 **Arguments**:
 - `project` (optional): Project name / pod identifier, slugified (lowercased, every run of other
@@ -234,19 +234,31 @@ terminal `init` lists them and asks `[y/N]`, remembering a yes; off a terminal, 
 code. A shell-like command is refused (exit 2), and a code that no longer matches what the
 repository runs exits 2 showing each item before and now. Every one of these stops creates
 nothing.
-**Output**: Creation progress and confirmation with member IDs. The closing `created with N
-members` line and the id list that follows it count every member of the pod as it stands after
-the apply step, so a member a present `.docket/` or `--recipe` added is counted and listed.
-When no enabled channel delivers beyond the console, the summary ends with
-`unreached_warning`'s text; on a TTY with a desktop session it then asks
-`Enable desktop notifications now? [Y/n]` and, on yes, enables `desktop` and sends one test
-notification (operator-loop.spec.md Notifications 17). Off a TTY it only warns. Then comes a
-`This machine` block (followed only by the missing-endpoint warning above, when it applies)
-whose `Sandbox` line is the sandbox posture (the lines
-below, shared with `status` and `setup sandbox --json`): `Sandbox   off. The agent's commands run
-with your user's permissions.` then `Turn it on: docket setup sandbox on`; `Sandbox   on
-(landlock, network none)`; or `Sandbox   not available: Linux needs a kernel with Landlock (5.13
-or newer).` / `Sandbox   not available on native Windows; use WSL2.` when no backend exists
+**Output**: the summary in the console voice, in the order of a screen. Nothing is printed before
+the pod exists (no progress line). Then: `docket · pod <name>`; one result line `✓ Pod created ·
+N members · sandbox on (landlock, network none)` (a counted noun, no exclamation mark; `sandbox
+off` when isolation is not on, the words coming from the sandbox posture `setup_sandbox` reports);
+the team as one `flow` line, the roles of the blueprint's pipeline in order with a role the pod has
+no member for shown as missing (`lead ─▶ implementer ┄▶ reviewer`; plain `lead -> implementer ->
+(reviewer)`); the members as a table (`MEMBER`, `ROLE`, `MODEL`); the attention zone, which is
+`notices.standing()` (no model endpoint, sandbox off, nothing notifies beyond the console: at most
+three lines, each with its command); one `note` per need a recipe declares or a researcher records
+(`needs fetch-hosts: ...`); one `note` with the follow-up commands (`next steps: docket pod show ·
+docket pod add reviewer`); the desktop question; the `→ Next:` line. There is no `This machine`
+block and no line that starts with `Sandbox`; the sandbox is read in the result line and, when it
+is off, in the attention zone. The count and the table cover every member of the pod as it stands
+after the apply step, so a member a present `.docket/` or `--recipe` added is counted and listed.
+`init` turns isolation on where a backend is detected (`turn_on_where_detected`) **before it asks
+anything**, so an unanswered question never skips it. The last thing `init` does, on a TTY with a
+desktop session and only while no enabled channel delivers beyond the console, is ask `Enable
+desktop notifications now? [Y/n]` through `contract.ask(default=True)`: yes enables `desktop` and
+sends one test notification (operator-loop.spec.md Notifications 17); Enter takes yes; end of input
+or Ctrl-C is no, and `init` still exits 0 with the full summary. Off a TTY nothing is asked. A
+state change ends with at most one `→ Next:` line (`docket setup` when no endpoint is ready). The
+`Allow them?` review question (above) is asked through `contract.ask(default=False)`, so end of
+input there stops `init` as a no. The sandbox words are the posture `status` and `setup sandbox
+--json` share (`Sandbox   on (landlock, network none)`, `Sandbox   off. ...`, `Sandbox   not
+available: ...`), shortened to `sandbox on (<backend>, network <mode>)` or `sandbox off`.
 **Return**: 0 on success, 1 on error (pod already exists, unknown blueprint, an invalid
 `.docket/`, or provisioning registered no member — docket's flat convention, see Return Code
 Convention below); 2 on a usage error, when the pod name or the location is refused, when the
@@ -261,18 +273,37 @@ provisioning belongs to `init`, including multi-project automation.
 **Purpose**: Show where a pod stands — tasks, tokens, outcomes, the last run — or every pod.
 **Syntax**: `docket status [--all] [--json] [--history] [--days N] [--pod <name>]`
 **Behavior**:
-- Output opens with the `Sandbox` line (the `init` closing lines; JSON `isolation` keeps the
-  string `on (<backend>, network <open|none>)` or `off (default); <backend|no backend> found,
-  network <open|none (not enforced: isolation off)>`). With no flag, resolve the pod (`--pod`, `DOCKET_POD`, then the most-specific initialized pod
-  whose `codebase`/`workDir` contains the current directory) and report its path, members, task
-  counts (including waiting approval, waiting input, failed and "approved, ready"; a pod with a
-  `waiting_input` task is `waiting`), measured tokens with a labelled dollar
-  estimate, the success/failure/aborted counts and latency from trace `session_end` events, the
-  last run, and whether `docket start` is running (another process holds the lock on its `serve.pid`). The task
-  counts are the queue counts `GET /pods` carries (`pod_report.task_counts`). A pod whose Lead is
-  paused shows a `Paused` row naming the reason and `docket run --resume`; JSON carries `paused`
-  and `pausedReason` for every pod.
-  When the operator has allowed a repository's commands (`reviewed-repos.json`), a `Commands`
+- Output opens with `docket · pod <name>`, then one `ui.fields` block of lowercase labels: `path`
+  (`text.path`), `status`, `paused` (only when the Lead is paused), `members`, `models`, `tasks`,
+  `commands` and `profile` and `network` and `sends` (each only when it applies), `tokens`,
+  `budget` (only when the pod has a `budgetTokens` cap), `finished`, `last run`, `sandbox`,
+  `service`. The attention zone follows the block (`ui.attention`; nothing prints when none
+  holds): `notices.no_endpoint()`, `notices.sandbox_off()`, and `notices.console_only()` only
+  while a task of the pod is failed or waiting; no line starts with `Sandbox`. With no flag,
+  resolve the pod (`--pod`, `DOCKET_POD`, then the most-specific initialized pod whose
+  `codebase`/`workDir` contains the current directory) and report:
+  - `sandbox`: `on (<backend>, network <open|none>)`, or `off` in `error`; JSON `isolation`
+    keeps the string `on (<backend>, network <open|none>)` or `off (default); <backend|no backend>
+    found, network <open|none (not enforced: isolation off)>`.
+  - `tasks`: only the non-zero counts among pending (with `(N approved, ready)` for granted ones),
+    running, waiting approval, waiting input and failed, joined by ` · `, or `none queued`; a pod
+    with a `waiting_input` task is `waiting`. The counts are the queue counts `GET /pods` carries
+    (`pod_report.task_counts`). A failed count reads in `error`; a waiting count in `warn`.
+  - `budget`: `<ui.bar> <n>% · <counted> of <cap>` (`text.tokens`), the counted tokens being what the
+    budget gate counts over the pod's `budgetWindow` (the `budget` of `GET /pods`), `<n>` the
+    whole percent (a bar clamps at full; the figure does not); a `day` or `week` window adds
+    ` today` or ` this week`. No cap, no row.
+  - `tokens`: the measured counts as `9.2k in · 316 out` (`text.tokens`), `none yet` before any;
+    docket reports no dollar figure.
+  - `finished`: the non-zero done, failed and aborted counts from trace `session_end` events, then
+    `mean <duration>, p95 <duration>` (`text.duration`); `none yet` before any.
+  - `last run`: the run's short id, its outcome and the time it finished (`text.clock`), or `none`.
+  - `service`: `running on :<port>` while another process holds the lock on its `serve.pid`, else
+    `off · docket start`.
+
+  A pod whose Lead is paused shows a `paused` row naming the reason and `docket run --resume`; JSON
+  carries `paused` and `pausedReason` for every pod.
+  When the operator has allowed a repository's commands (`reviewed-repos.json`), a `commands`
   row reads `N allowed on <date> (code <16 hex>)`, and when the repository's `.docket/` now
   holds a run-on-this-machine item that differs from the allowed one, a second row reads `N
   changed in the repository, waiting for your OK: docket run asks`; neither row exists without a
@@ -280,9 +311,12 @@ provisioning belongs to `init`, including multi-project automation.
   pod made for the repository, so a second pod's approval does not change this pod's row.
   `status` reads the repository and the store, and writes nothing.
 - `--all` reports the same summary for every registered pod, once per project rather than once
-  per agent, with failed counts; `--all --json` also carries the fleet inventory
-  (`timestamp`, `channels`, `agents`).
-- `--history [--days N]` shows tokens per UTC day (cost-tracking.spec.md requirement 7).
+  per agent: `docket · pods`, then a table of `POD`, `STATUS`, `MEMBERS`, `TASKS` (the same words
+  as the `tasks` field) and `PATH` (`text.path`), then the same attention zone once for the
+  machine; `--all --json` also carries the fleet inventory (`timestamp`, `channels`, `agents`).
+- `--history [--days N]` shows tokens per UTC day (cost-tracking.spec.md requirement 7), both
+  token columns through `text.tokens`; with at least two days, a `trend` field after the table
+  holds `ui.spark` over the days' input tokens, oldest first (no row in plain mode).
 - No current-directory match **MUST** fail with the actionable Pod targeting message (`Run
   'docket init' here, or pass --pod <name>.`).
 - `docket setup --fix` remains workstation-wide technical health. It is not an implicit side effect
@@ -295,11 +329,18 @@ operator-loop.spec.md "One inbox, derived")
 **Syntax**: `docket inbox [--json] [--since <iso>] [--peek]`
 **Behavior**: Derives, fresh on every call, a pure `InboxView` (operator-v2) over
 every pod's tasks and pending escalations — `Needs you` (waiting/blocked tasks, pending
-escalations no task carries and "approved, ready" tasks), `Failed`, `Done`, `Running`. A plain call advances a durable
+escalations no task carries and "approved, ready" tasks), `Failed`, `Running`, `Done`, in that
+order. A plain call advances a durable
 cursor (`~/.docket/inbox-cursor.json`) so a repeat call's `Done` only shows newly finished tasks;
 `--peek` reads without advancing it; `--since <iso>` overrides the stored cursor for this one
-call without touching it. Each item prints the exact `docket task answer <id>` (or
-`retry`, `run`) command and the full held command or question, never truncated. `--json` emits
+call without touching it. Output opens with `docket · inbox`; each item is `<short id>  <pod>
+<task text>` (a task's id cut to the length `task list` prints; `--json` keeps the full id; on a
+terminal a long text wraps under itself, at the column where it starts), then
+the exact `docket task answer <id>` (or `retry`, `run`) command with that short id and the full held
+command or question, never truncated, wrapped under its label on a terminal. A failed item carries
+`why:` before `next:`: when approvals expired unanswered it reads `N approvals waited unanswered;
+then <the task's failure reason>` (`1 approval waited unanswered` when one), else the failure
+reason alone. `--json` emits
 the `GET /inbox` shape with `state` and `command` added to every item (and to each
 `escalations` entry). A `needs_answer` task prints the question's options and
 `docket task answer <id> --option <id>`.
@@ -321,9 +362,12 @@ candidate with its pod. Without `--pod`/`DOCKET_POD` a ref is searched in every 
   the resolved pod's own list (`~/.docket/workspaces/projects/<project>-lead/TASK_LIST.json`).
   The text is one argument; empty text or text over 500 characters exits 1, an unknown priority
   exits 2. `--brief` loads and validates the file as a `TaskBrief` (operator-v2); an invalid one
-  exits 1 and enqueues nothing, a valid one is stored with the task. Prints the one-line
-  interruption forecast (`NOTHING_WILL_ASK`, or `May ask you: ...` naming `docket task show`) and
-  ends with `Next: docket run`
+  exits 1 and enqueues nothing, a valid one is stored with the task. Prints
+  `✓ Queued <short id> for <pod>`, the task text `dim` on the next line (indented, wrapped under
+  itself, never cut), when something in the pod may ask a person one `note`
+  `may ask you: <n> <kind>, ... · docket task show <short id>` (nothing otherwise: a pod where
+  nothing asks prints no forecast line), and ends with `→ Next: docket run`. The task is named by
+  its short id, as `task list` prints it
   `--autonomy` sets the level the task's pauses are decided at and exits 1 naming the ceiling when it
   is above the pod profile's (`security-gates.spec.md` "Autonomy levels");
   `--var NAME=VALUE` (repeatable) sets a pipeline variable for this task alone, stored as the task's
@@ -333,21 +377,39 @@ candidate with its pod. Without `--pod`/`DOCKET_POD` a ref is searched in every 
   The six addressing flags are stored on the task verbatim (`operator-api.spec.md` "Arguments");
   `--gate` takes the command string alone and exits 1 when empty. A second `add` whose
   `--idempotency-key` is already in the queue enqueues nothing and prints the existing id with
-  `ok already queued`
-- `list [--json] [--pod <p>]`: The pod's queue, every status: short id, priority, status,
-  the worktree path when one exists, description. `--json` prints `{"pod", "tasks": [...]}`
-  (`cli-json-shapes.spec.md`)
-- `show <ref> [--json] [--pod <p>]`: Status, hop evidence (evidence-v1), the
-  runs that worked the task, its corrections, and the interruption forecast (what could pause
-  it: matching `require_approval` policies, pipeline approval and `input` steps,
-  the resolved `approvalMode`, the always-on high-risk classes, notifying
-  channels). A task that waits on a person also prints a `Waiting on you` section: for each
-  pending escalation its title, prompt, option ids and the command that answers it
-  (`operator-loop.spec.md` area 11). A task with a recorded, unpruned worktree also prints its path, branch, base commit
-  and the exact diff and merge commands (`git -C <path> diff <base>`, or, when the task record
-  holds the git dirs docket recorded, `GIT_DIR=<gitDir> GIT_COMMON_DIR=<commonDir> GIT_WORK_TREE=<path> git diff <base>` (naming the common dir too, because the worktree's own `commondir` file is agent-writable), so
-  the hint never reads the `.git` file the agent could rewrite); a task that ran in place prints no
-  worktree block. A `run-` ref resolves its task and exits 1 when the run failed
+  `ok already queued for pod '<pod>': [<short id>]` and no `Next:`
+- `list [--json] [--pod <p>]`: The pod's queue, every status, one row per task with the columns
+  `ID` (the short id), `STATUS` (`done` green and `failed` red, through `status_cell`), `PRI` and `TASK`; no path (the worktree is in `task show`).
+  `--json` prints `{"pod", "tasks": [...]}` (`cli-json-shapes.spec.md`), unchanged, the worktree
+  path included
+- `show <ref> [--json] [--pod <p>]`: One task's story, named by its short id: `docket · task <short id>`,
+  then a field block `why` (a `failed` task only: the failure reason, led by the approvals nobody
+  answered when there are any: `3 approvals went unanswered: <call>; <call>; <call>.` in front of the
+  record's reason), `pod`, `id` (the only place the full id is printed), `status` (through
+  `status_cell`: `done` green, `failed` red), `priority`, `task`.
+  Then `Asked`, right after the field block: it lists every escalation the
+  task raised, oldest first, one line each: when it was asked, what it asked (the call an approval
+  paused, else its prompt, cut at 80 characters) and how it ended: `approved once`, `approved for the
+  task`, `denied` (a person's `deny`), `answered (<option>)`, `expired` (the wait ended with nobody
+  answering), `decided by <policy>`, `closed unanswered` (its task ended first) or `still waiting`.
+  Then `Hops` (hop evidence, evidence-v1: tokens as `text.tokens`), `Runs` (one line each: the run
+  by its short id, its state, the time it was created through `text.clock`, and its error; a failed
+  task's own id inside an error is shortened; a failed task's rows leave the error out, since `why`
+  words it), `Worktree` when the task has a recorded, unpruned
+  worktree (fields `path` through `text.path`, `branch`, `base`, `diff: docket task diff <short id>`,
+  `merge: git merge <branch>`; the commands with the recorded git dirs stay in `--json`, and `task diff`
+  is the way to read the patch), then the sections below.
+  The forecast (`May ask you`) prints only for a task that has not finished (`pending`, `running`,
+  `waiting_input` or `waiting_approval`), in at most three lines: the policies and pipeline gates
+  that may ask (past the room, `and <n> more: docket task show <short id> --json`; `Nothing in this
+  pod will ask you.` when none), then one line for the resolved mode: under `wait`, how long a
+  run waits for an answer (`Home.tool_approval_timeout`) before the call is denied; under `park`, the
+  hours a parked approval lasts; under `refuse`, that nothing waits; and one `note`
+  `the powers this pod holds: docket pod check --posture --pod <pod>`. The high-risk classes and
+  the notifying channels are in `--json` (`interruptions`) only. A task that waits on a person
+  also prints a `Waiting on you` section: for each pending escalation its title, prompt, option ids
+  and the command that answers it (`operator-loop.spec.md` area 11). `--json` is unchanged. A `run-`
+  ref resolves its task and exits 1 when the run failed
 - `diff <ref> [--json] [--pod <p>]`: Print the patch of the task's branch against the commit it
   started from, read from the codebase repository, so it works after the worktree is pruned.
   `--json` prints the whole diff object (`task`, `branch`, `baseCommit`, `head`, `patch`,
@@ -355,11 +417,18 @@ candidate with its pod. Without `--pod`/`DOCKET_POD` a ref is searched in every 
   diff route). A task that ran in place, or whose branch no longer exists, exits 1. Every
   CLI-side git call on a present task worktree first registers the record's `gitDir`/`commonDir`
   (`trust_worktree`), so git reads the recorded repository and never the worktree's `.git` file
-- `trace <ref> [--tail] [--export] [--json] [--pod <p>]`: The task's trace
-  (`$TRACES_DIR/<project>/agent:<project>:<task-id>.jsonl`), one line per event with the tool
-  name on `tool_call` lines; `--tail` follows until a `session_end` event and then returns;
-  `--export` prints the raw JSONL; `--json` prints `{"pod", "events": [...]}`. A task with no
-  trace exits 1
+- `trace <ref> [--tail] [--all] [--export] [--json] [--pod <p>]`: The task's trace
+  (`$TRACES_DIR/<project>/agent:<project>:<task-id>.jsonl`) as the steps a person follows, one line
+  each: `<time>  <role>  <tool> <argument>  <duration>` for a tool call (the argument is the command of
+  `bash`, the path of `read`/`edit`/`write`, the URL of `fetch`, the query of a search, else the first
+  argument's value; cut at 80 characters with `…`; a refused call says `denied` or `failed`),
+  `model <name>  <in> in · <out> out  <duration>` for a model call, `asked: <call>` and how the pause
+  ended (`approved`, `denied`, `expired, no answer`, `decided by policy`), `error: ...`, a budget
+  warning and `ended: <status>`; a hop's start and end are rules. The events that only describe
+  the machinery (`request_fit`, `context_composed`, `prompt_composed`, `tool_result`, process and memory
+  events) are left out. `--all` prints every event, one line each, as `--tail` did before;
+  `--tail` follows until a `session_end` event and then returns, in either form; `--export` prints
+  the raw JSONL; `--json` prints `{"pod", "events": [...]}`, every event. A task with no trace exits 1
 - `prune [--dry-run] [--force] [--yes] [--traces] [--days N] [--pod <p>]`: Remove the worktrees of
   the pod's finished (`done`/`failed`/`cancelled`) tasks, deleting each branch merged into the
   codebase's current branch and recording `worktree.prunedAt`. Dirty or unmerged ones are kept
@@ -436,14 +505,40 @@ the digest of its repository's `.docket/` when that is the recorded `configSourc
 runs; a change that adds only (roles, policies, skills, settings, pipeline text) is applied with
 the single line `-> Updated from the repository: <kind name>[, ...].`; a changed
 run-on-this-machine item (pod-blueprints.spec.md requirement 12) is shown as before/now on a
-terminal and `Allow the new version? [y/N]` asked, `y` remembering and applying it and `n`
-running the allowed version (`-> Running with the version you allowed on <date>.`); off a
+terminal and `Allow the new version? [y/N]: ` asked through `contract.ask(default=False)` (Enter,
+end of input and `n` run the allowed version; `y` remembers and applies it) (`-> Running with the version you allowed on <date>.`); off a
 terminal the allowed version runs and `! The repository changed a command that needs your OK.
 Running with the version you allowed on <date>. To review it, run docket run on a terminal.` is
 printed. A shell-like `allowCommands` in the changed repository is never applied. Only the typed
 `run` reads `.docket/`: `docket start` and every other dispatch path never do
 (ADR 0012).
-**Output**: the banner of runnable steps, one line per task, one summary line, one `Next:` line.
+**Output**: the banner, one line per task, one total line, then (only when a task failed, is
+blocked or waits for the operator, and only when nothing beyond the console delivers) the attention
+zone's one `⚠` notice about notification, then one `Next:` line. The banner is one `dim` line,
+`▶ <text.count(n, "pending task")> · <ui.flow of the runnable steps>` (a role the pod lacks is the
+flow's `missing`, a parallel group is `(a | b)`); under `--resume` the count also names the
+resumable and running tasks.
+- A done task is `✓ <short id> done · <n> hops · <duration>` (`text.count`, `text.duration` over the
+  window its hops ran in; the duration is absent when no hop recorded one). A task that is blocked
+  or waits is one `⚠ <short id> <status> · <reason>`; a failed task is `✗ <short id> failed ·
+  <reason>`. `<short id>` is `text.short` of the task id.
+- A failed task that had approvals asked and never answered (an `approval` escalation of the task
+  with no recorded resolution that the pod did not decide itself) says so before the limit that
+  ended it: `✗ <short id> failed · 3 approvals waited unanswered (docket task show <short id>); the
+  turn then ran out of time (300s, turnTimeoutS)`. When the failure was not the turn's time limit the
+  reason follows the semicolon unchanged.
+- The total line names only the counts that are not zero, in the order done, failed, waiting,
+  blocked, then `<tokens> tokens (<tokens> in · <tokens> out)`, the measured tokens this run added
+  to the pod, through `text.tokens`; the parenthesis is absent at zero. Its symbol is `✓` when
+  nothing failed, else `✗`: `✓ 1 done · 9.8k tokens (9.3k in · 427 out)`, `✗ 1 failed · 4.3k
+  tokens (4.1k in · 145 out)`, `✗ 2 done · 1 failed · …`.
+- A hop that ran with no `verifyCmd` prints `no verify command for <member>: the gate was
+  skipped` through `ui.note`, directly under its task's line.
+- After the total, when a task failed, is waiting or is blocked and `notices.console_only()` is not
+  `None`, `ui.attention([<that notice>])` prints it; the notify flush runs on every run and says
+  something only when a delivery failed.
+- `--dry-run` prints `header("run plan", <pod>)`, the plan as `render_plan` returns it, and a
+  `ui.note` of `text.count(<n>, "pending task")` that would run, nothing started.
 **Return**: `0` on success or an expected pause, `1` when a task ended `failed`, the run record
 ends `failed`, the pod is unknown, the `--pipeline` file is invalid or no endpoint is
 configured, `2` on an unknown flag or a `--var` that is not `key=value`.
@@ -460,9 +555,21 @@ help ends with an `Example:` line. Each verb that acts on a pod (every verb but 
 current directory (Pod targeting above); there is no positional pod id.
 Each state-changing verb ends with one `Next:` line on stderr.
 
-- `show [MEMBER] [--json]`: the pod, or one member's whole effective configuration
+- `show [MEMBER] [--json] [--all]`: the pod, or one member's whole effective configuration
   (agent-lifecycle.spec.md "Pod Information"; the JSON shapes are `docket pod show --json` and
-  `docket pod show <member> --json` in cli-json-shapes.spec.md). Read-only, no `Next:` line.
+  `docket pod show <member> --json` in cli-json-shapes.spec.md). Read-only, no `Next:` line. The
+  pod prints `header("pod", name)`, then `Members` (a table), `Settings` and `Dispatch`.
+  `Settings` lists only the settings whose source is not `default` (key, value through
+  `text.value`, source; an unset value is the unset mark) and ends with one `note` naming how many
+  remain at their defaults and `docket pod show --all`; `--all` lists every setting, and has no
+  effect on `--json` or on a member. `Dispatch` is one `fields` block (`approval`, `pipeline`,
+  `network`, `web`, `search`, and `config` for a pod kept in a repository): each value is the
+  fact in a few words (`web  no host allowed`, `search  none`), and a command that changes it is
+  one `dim` suffix on the same row. The readiness lines (`needs <name>: ...`) follow the block. When
+  a member's role can search (a `search-host` need is recorded) and the pod has no search service,
+  the advice (SearXNG, or a Brave Search API key) prints once as a `note` after them, not in a
+  value or in the `needs search-host` line; a pod with no such role prints none of it. A pod whose
+  sandbox is off ends with `attention([notices.sandbox_off()])`.
 - `add ROLE [--count N] [--verify "<cmd>"]`: add members to the existing pod; never creates a
   project. `--verify` is implementer-only (warned and ignored otherwise). An unknown role prints
   one line and exits 1; a second Lead is refused.
@@ -578,19 +685,34 @@ one; a file target prints neither
 **Options**: `--pipeline FILE` plans that file (validated like `pod validate`, a document with no
 `kind:` accepted as a pipeline) instead of the pod's bound or default pipeline; `--json` prints the
 shape in cli-json-shapes.spec.md instead of the text
-**Output**: A header, `Source: <where the pipeline came from>`, the rendered plan, and a `Limits`
-block: each agent step's clock as `<id>  <seconds>s (<step|pod|default>)`, the guards `rounds` and
-`toolCalls` with their value and `default`, and `budgetTokens <n>` or `budgetTokens none`. The
-clock is resolved by the resolver the runner uses (`hops/domain/budget.py::resolve_seconds`) from
+**Output**: `header("plan", <pod>)`, a `source` field (where the pipeline came from), the rendered
+plan, and a `Limits` block through `fields`: each agent step's clock as `<id> clock` with
+`text.duration` and `(<step|pod|default>)`, `rounds` and `tool calls` with their value and
+`(default)`, and `token budget` as `text.tokens` or `none`. The rendered plan
+(`render_plan`) is one line per step, with no `role=`, `->`, `(unresolved)` or `[gate: ...]`: the
+position (`1.`, `2.`; `-` for a step this pod cannot run), the step id in a column as wide as the
+longest id, what the step does, and `gate: <words>` when it has a gate. A role step shows the
+member that runs it (`(role <r>)` when the step id differs from the role), a pinned `agent` its
+member and `(pinned agent)`, a `run:` step `run '<command>'` with `gate: exit code`, an `input` step
+`asks the operator (from <step>)`, a `wait` step `waits <duration>` or `waits up to <duration>,
+probing '<command>' every <duration>`; routes read `on <LABEL>: <step>`, a step `model` reads
+`model <m>` and a `when` condition `when <condition>`. A step whose role the pod lacks reads `not in
+this pod (docket pod add <role>)` and keeps its gate. A parallel group is one numbered line,
+`in parallel`, with its children indented beneath it. Gate words: no gate prints nothing, a
+mechanical gate `its verify command` (or its command), a verdict gate `approve or send back to
+<step>` (just the pass value without a rework edge), `operator approval`, `external check
+'<command>'`. The clock is resolved by the resolver the runner uses (`hops/domain/budget.py::resolve_seconds`) from
 the step's `timeout`, the pod's `turnTimeoutS` and the machine default; nothing executes and no
 tokens are spent
 **Return**: `0` on success; `1` on an invalid or missing file or an unresolvable pod
 
 **`pod check`**
 **Purpose**: Would the pod's rules allow this? A dry run of the evaluator (no traces emitted)
-**Syntax**: `docket pod check TEXT --role R [--hook pre_input|pre_tool_call|pre_output] [--tool
+**Syntax**: `docket pod check TEXT [--role R] [--hook pre_input|pre_tool_call|pre_output] [--tool
 NAME] [--arg key=value]... [--pod <p>]`, or `docket pod check --posture [--pod <p>]`
-**Options**: `--posture` takes no `TEXT` and no `--role`: it prints the pod's untrusted input,
+**Options**: without `--role`, the check runs as the pod's first member (pipeline order, then
+roster order) whose role holds the tool being simulated (`bash` by default) and says which role it
+used; `--role` always wins; `--posture` takes no `TEXT` and no `--role`: it prints the pod's untrusted input,
 private data and outward action, each with what grants it, and one warning line when it holds all
 three (pod-blueprints.spec.md "CLI surface" item 6); `--hook` defaults to `pre_tool_call`; `--tool` (default `bash`) names the built-in
 tool simulated, and every built-in tool kind goes through the one function the live gate calls
@@ -598,21 +720,25 @@ tool simulated, and every built-in tool kind goes through the one function the l
 acts by the high-risk classes, a tool that acts outside the machine asks, and the policy hook
 applies to all; `TEXT` is the tool's first required argument (the command of `bash`); `--arg`
 (repeatable) supplies further call arguments, which a rule's `when:` can test
-**Output**: Hook, role, text, `Result:` (`allow`, `ask`, `deny`, `warn`, `redact`, ...), the
-classifier's reason when it decided, and the deciding policy id
-**Return**: `0` with a verdict; `2` on an unknown hook or tool or a missing `--role`
+**Output**: `header("check", <pod>)`, with no `--role` one `note` line `checked as <role>`, then
+one `fields` block: `hook`, `role`, `text`, `result` (`allow`, `ask`, `deny`, `warn`, `redact`,
+...), the classifier's `reason` when it decided, and the deciding `policy` id with its action
+**Return**: `0` with a verdict; `2` on an unknown hook or tool, a missing `TEXT`, or no `--role`
+when no member of the pod holds the tool (the refusal names the pod's roles)
 
 **`pod recipes`**
 **Purpose**: List and inspect the recipe library (ADR 0013) -- read-only discovery over both
 scopes `resolve_recipe` reads. Installs, removes, or fetches nothing; `docket pod update`/`docket
 init --recipe` remain the only writers
 **Syntax**: `docket pod recipes [NAME|DIR] [--json]`
-**Output**: With no argument, a table (NAME, SCOPE, BRINGS, DESCRIPTION) of every recipe
-`list_recipes()` returns -- the operator's own `$DOCKET_HOME/config/recipes/<name>/` before the shipped
+**Output**: With no argument, `header("recipes")` and a table (NAME, SCOPE, BRINGS, DESCRIPTION;
+cells wrap and are never cut, and the SCOPE column is left out when every row has the same scope,
+which the closing `note` then states once: `22 shipped recipes: docket pod recipes <name> shows
+one`) of every recipe `list_recipes()` returns -- the operator's own `$DOCKET_HOME/config/recipes/<name>/` before the shipped
 library, nearest scope wins by name, sorted by name. BRINGS is derived, never a stored field: the
-non-empty parts of the recipe's summary joined with `+` in the order roles, policies, members,
-pipeline, plugins, skills, mcp-servers, settings (`roles+policies+members+pipeline`, `policies`,
-`members+pipeline+skills`, ...; `nothing` for an empty directory). With an argument, the recipe resolved through the same
+non-empty parts of the recipe's summary in the order roles, policies, members,
+pipeline, plugins, skills, mcp-servers, settings (`roles, policies, members, pipeline` in the table,
+joined with `+` in `--json`; `nothing` for an empty directory). With an argument, the recipe resolved through the same
 `resolve_recipe` order `docket pod update` uses: its scope, directory, derived summary line
 (pod-blueprints.spec.md), one line per exporter its `pod.yaml` names — the same state lines
 `docket pod update` prints — and `README.md` body when present. `--json` prints a list of objects
@@ -624,8 +750,9 @@ an argument one such object plus a `readme` field
 **`pod roles`**
 **Purpose**: List the role archetypes a pod can use, or show one in full (role-archetypes.spec.md)
 **Syntax**: `docket pod roles [NAME] [--json] [--pod <p>]`
-**Output**: With no argument, one row per archetype (name, scope, model source, denied tools);
-with a name, that role's effective document, pod overlay included when the pod has one.
+**Output**: With no argument, `header("roles")` and a table with one row per archetype (NAME,
+SOURCE, SCOPE, CLASS, GATE, DESCRIPTION; the description whole) and one closing `note` pointing at
+`docket pod roles <name>`; with a name, that role's effective document, pod overlay included when the pod has one.
 `--json` prints the same as objects. Read-only, no `Next:` line
 **Return**: `0` on success, `1` on an unknown name or no pod when a pod overlay is needed, `2` on a usage error
 
@@ -638,8 +765,10 @@ with a name, that role's effective document, pod overlay included when the pod h
 **Options**: `--plugins` adds the predicate plugins `discover` finds — global
 (`$PLUGINS_DIR`) first, then the pod's own `config/plugins/`; never a codebase's own
 `.docket/plugins/`; combined with `ID` it is a usage error (exit 2)
-**Output**: The installed policies in `$POLICIES_DIR` plus the pod's own policy directory (a pod's
-policies only ever add), or one policy's JSON; `--json` prints a list of
+**Output**: `header("policies")` and a table (ID, HOOK, ACTION, DESCRIPTION, every cell whole) of
+the installed policies in `$POLICIES_DIR` plus the pod's own policy directory (a pod's
+policies only ever add), then a `note` with the count and the policy-files path (through
+`text.path`), or one policy's JSON; with `--plugins` the predicate plugins follow as a table; `--json` prints a list of
 `{id, hook, action, description}` (with `--plugins`, `{policies, plugins}` where each plugin is
 `{name, scope, file, sha256}`)
 **Return**: `0` on success, `1` on an unknown `ID` or a `PluginError`, `2` on a usage error
@@ -652,11 +781,15 @@ policies only ever add), or one policy's JSON; `--json` prints a list of
 - `N` (optional): Number of recent entries to show (default: 20)
 **Options/Actions**:
 - `--json`: Emit the raw JSONL passthrough instead of a formatted table
-- `--summary`: Print the measured figures instead of the entries: `tokens per accepted task` and
-  the cache-hit ratio (cost-tracking.spec.md requirement 6); refused (exit 2) together with `--json`
+- `--summary`: Print the measured figures instead of the entries, as `ui.fields` rows `tokens per
+  finished task` and `cache hits` (cost-tracking.spec.md requirement 6) and one note giving their
+  definition; refused (exit 2) together with `--json`
 - `verify`: Walk the current log's `seq`/`prev_hash` hash chain and report the first broken link,
   instead of listing entries
-**Output**: Timestamped log of mutating operations, or a chain-verification result
+**Output**: `docket · log last N changes`, then a table of `WHEN` (`text.clock`), `WHO`, `WHAT` and
+`DETAIL`, and a footer naming the raw form and the file (`text.path`). `DETAIL` is the record's own
+`key=value` text, verbatim except that a whole task or run id value is cut to its short form; it
+wraps inside its column on a terminal and never off one. Or a chain-verification result.
 **Return**: 0 for the listing form; for `verify`, 0 when the chain is clean (or no log exists
 yet), 1 when a broken link is detected; 2 for an argument that is neither a count nor a verb,
 the message naming it (`'abc' is not an entry count or a command. Usage: docket log [N] | verify`)
@@ -665,19 +798,29 @@ the message naming it (`'abc' is not an entry count or a command. Usage: docket 
 **Purpose**: Set up this workstation. `docket setup` with no verb is the first run: a flow, not a
 catalog, idempotent, in two modes chosen by the terminal (the interaction contract's rule).
 **Syntax**: `docket setup [--json] [--fix]` · `docket setup profile|shell|provider|model|sandbox|notify|export|mcp|secret|service|search ...`
-**Bare `setup`** always starts with a report: one line per piece with its state and the exact
-command that fixes it — the model endpoint (the only required piece: a provider, its credential,
+**Bare `setup`** always starts with a report: the title is `banner("setup")` on a terminal while the
+model endpoint is missing (the first run), else the header `docket · setup`. The report is a
+`checklist`, one row per piece, the missing ones first, then the optional, then the ready (`✗`
+missing, `○` optional, `✓` ready; no column header), the
+detail in a person's words (`no key for anthropic (ANTHROPIC_API_KEY)`, never the raw resolution
+error; `--json` keeps the raw `reason`) and the exact command that fixes it — the model endpoint (the only required piece: a provider, its credential,
 and `lead`/`implementer` resolving to a model), notifications (`console only (nobody is told)` is
 a warning), the sandbox (state and the backend found: landlock, seatbelt or a chosen docker), shell completion and the
 background service (`running (pid <n>, port <n>)` while another process holds the lock on `serve.pid`, else `not running` with the command `docket start`; `ok` means running; when `state/service-options.json` holds options that differ from the defaults, the reason ends with `; saved options: port 7400, telegram`). The report is computed by `readiness()`, which prints and writes nothing;
 `init` and `run` read it.
 - **On a terminal** it continues by asking only for what is missing, required first: choose a
-  provider (the catalog's built-ins plus `local`), the credential (stored 0600, never echoed),
+  provider (the question names `local`, `anthropic` and `openai`, and says `docket setup provider
+  list` shows the rest), the credential (stored 0600, never echoed),
   probe `/models`, apply the preset and confirm the two roles resolve; then the optional pieces,
   each defaulting to `N` and asked only while that piece is not ready: desktop notifications
   when a desktop session exists, Telegram, the sandbox when a backend exists, shell completion.
   It prints every command it runs (`ran: docket setup provider add anthropic --credential`) and
-  ends with `Ready.` and `→ Next: cd into a repo and run docket init`. A run where every piece
+  ends with `Ready.` and `→ Next: cd into a repo and run docket init`. Every question can be left:
+  the yes/no ones go through `ask`, the free-text ones (`Provider [local] (also anthropic, openai;
+  all: docket setup provider list):`, a new provider's base
+  URL, the Telegram chat id) end on end of input or Ctrl-C after a newline, and leaving the
+  provider question ends the flow with the report's exit code (1 while the endpoint is missing),
+  never `Aborted.`. A run where every piece
   is ready prints `Ready.` and asks nothing; an optional piece left off is offered again on the
   next run.
 - **Off a terminal** it prints the report with the commands and exits 1 when the model endpoint
@@ -698,21 +841,33 @@ provider's environment variable, else a hidden prompt on a terminal; off a termi
 exits 1 naming `--credential`), probe `<url>/models` with it and classify the result
 (model-profiles.spec.md "Provider readiness" 3), register the provider, then apply the provider's
 preset unless `--no-preset` and print which role resolves to what, plus each pod whose members the
-preset moved (model-profiles.spec.md "Provider catalog" 3). `add <file.yaml>` registers a
+preset moved (model-profiles.spec.md "Provider catalog" 3). `add` prints `✓ Provider <name> ·
+<url> · model <id>` (the id of the one model the provider registers, by base name: an id that is a
+file path shows its last segment only, the stored id is unchanged; no id when the provider lists
+several); when the preset moved roles, a `⚠ Moved <n> agents in <n> pods to this provider's models`
+line, the table of them (`POD`, `ROLE`, `WAS`, `NOW`) and ONE `·` note joining, each only when it
+applies, `also served: <names>` (the models the endpoint serves beyond the registered one, by base
+name) and `keep roles as they were: docket setup provider add <name> --no-preset`; when no table
+printed, the `✓ lead -> ..., implementer -> ...` line instead (and the `also served` note alone
+after it). The role pairs print once. A bare `setup
+provider` lists the providers like `list` and exits 0. `add <file.yaml>` registers a
 `kind: provider` document. `--ctx` and `--max-tokens` have no default: a given value is the
 model's declared limit, an absent one is what the registration probe observes, else unknown.
 `list [--json]`, `show <name> [--json]` (one row per model with `window` and `output`, each
 naming its source: declared, observed on a date, or unknown), `remove <name> [--yes]`
 (confirms on a terminal; off one it exits 1 naming `--yes`), `export <name> [<file>]`,
 `rotate <name> [--credential KEY]`.
-**`setup model`** — bare or `list [--json]` shows the role→model table (role, model,
-source, why); `set <role|default> <provider/model>`; `preset [name]` lists or applies a provider
+**`setup model`** — bare or `list [--json]` shows, under the header `docket · models`, the
+role→model table (role, model, source, why), then `default` and the rank anchors as fields; the
+ranks print one model when all three are the same; `set <role|default> <provider/model>`; `preset [name]` lists or applies a provider
 preset to every role; `reset [--yes]` restores the built-in policy.
 **`setup sandbox`** — bare or `status [--json]` is a read: the gate is always active, plus the
 isolation state, the network mode and a per-platform probe report: the backend found
 (`landlock (kernel 6.14)`, `seatbelt`, `docker`) or what is missing (`Linux: a kernel with
 Landlock (>= 5.13)`; `macOS: /usr/bin/sandbox-exec`; `Windows: use WSL2; native runs without a
-sandbox`), then the `Sandbox` line. `--json` adds `platform`, `kernel`, `available`, `missing`,
+sandbox`), then the `Sandbox` line. In text it is the header `docket · sandbox` and the fields
+`tool-call gate`, `backend`, `isolation` (the `Sandbox` line and its hint), `network` and, when
+any are recorded, `read-only`. `--json` adds `platform`, `kernel`, `available`, `missing`,
 `line` and `hint`. `on` needs a usable backend (landlock on Linux 5.13+, seatbelt on macOS, or a
 chosen reachable docker; exit 1 naming the fixes otherwise), `off`, `backend auto|docker` (records
 the choice in fleet.json; `auto` is landlock or seatbelt, `docker` is docker only; any other word
@@ -1058,17 +1213,78 @@ is shown once, by the `[default: N]` Typer prints; an option's help does not rep
 
 ### The console voice
 
-One console module (`ui`) owns the symbols, colours and layout.
+Two modules decide how docket looks and words a value: `ui` (symbols, colour roles, layout) and
+`render/text.py` (pure functions that return strings). A command prints through them and names no
+colour, symbol or number format of its own.
 
-- **Five symbols**: `✓` done, `✗` failed or refused, `⚠` attention, `→` next step, `·` detail.
-- **Five colour roles**: `success`, `error`, `warn`, `accent` (names, ids, commands), `dim`.
-- **Shapes**: `header(noun, name)` renders `docket · pod myapp`; `section(title)` renders one of the
-  shared section names `Needs you`, `Running`, `Done`, `Failed`; `table(rows, columns)` wraps cells
-  at word boundaries and never truncates a cell (a word longer than its column folds onto the next
-  line); `error(what, do)` renders `✗ <what>. <do>` on **stderr**
-  (without `do`, `✗ Error: <what>`); `hint(command)` renders `→ Next: <command>` on stderr.
-- **Plain mode**: when stdout is not a TTY or `NO_COLOR` is set, output carries no colour, no
-  boxes and only the ASCII symbols `ok`, `x`, `!`, `->`, `-`.
+- **Six symbols**: `✓` done, `✗` failed or refused, `⚠` attention, `→` next step, `·` detail, `○` open
+  (a thing not done yet; `-` in plain mode).
+- **Four zones, in one order**: the title (`header`), the answer (what the command did or what the
+  state is: fields, a table, progress), the attention zone, then at most one `→ Next:`. A command
+  prints no warning above or inside the answer; every standing condition goes through `attention`.
+  A process line is `dim`, a result is plain with its symbol, a tip is a `note`, and a screen
+  carries at most two.
+- **Six colour roles**: `brand` (bold `#8470ff`, downgraded by Rich on a 16-colour terminal) is
+  only the wordmark `docket`, in `header`, `banner` and in the tagline of `guide`; `accent` (cyan) is what a
+  person can type or copy (a command, an id, a pod name); `success`, `error` and `warn` (green,
+  red, yellow) are outcomes; `dim` is context (labels, paths, times, defaults).
+- **Shapes**:
+  - `header(noun, name="")` prints a blank line and `docket · <noun>[ <name>]`, wordmark in
+    `brand`, name in `accent`; the noun is lowercase and there is no other title form.
+  - `section(title)` prints one of the shared section names `Needs you`, `Running`, `Done`,
+    `Failed`.
+  - `fields(rows, indent=2)` is the one key/value block: lowercase labels without a colon in
+    `dim`, values aligned in one column and wrapped inside it on a terminal; an empty value prints
+    the unset mark.
+  - `table(rows, columns)` bolds only the header cells, wraps cells at word boundaries and never
+    truncates a cell (a word longer than its column folds onto the next line).
+  - `note(text)` is one `dim` line led by `·`, for a remark that is neither outcome nor next step.
+  - `success`, `warn`, `error`, `fail`, `info`, `hint` and `note` hang on a terminal: a line that
+    wraps continues aligned under its text, not under its symbol. Off a terminal a line is never
+    wrapped and is exactly `<symbol> <text>`.
+  - `Notice(level, text, command="")` is a frozen record, `level` being `"error"` or `"warn"`;
+    `attention(notices, limit=3, more="docket setup")` prints nothing for none, else a blank line
+    and one line per notice, errors first, as `✗|⚠ <text> · <command>` (command in `accent`), and
+    past `limit` one `note` `<n> more: <more>`. It prints on stdout, as part of a report.
+    `commands/notices.py` words the three standing conditions once each (`no_endpoint`,
+    `sandbox_off`, `console_only`; each returns a `Notice` or `None`) and `standing()` returns the
+    ones that hold, most severe first.
+  - `flow(steps, missing=())`, `bar(fraction, width=20)` and `spark(values)` return markup strings
+    for a caller to print or put in a `fields` value. `flow` is `lead ─▶ implementer ┄▶ reviewer`
+    (a missing step `dim` after a dashed arrow; plain `lead -> implementer -> (reviewer)`); `bar`
+    is `████░░░░` clamped to 0..1, `success` below 0.8, `warn` from 0.8, `error` from 1.0 (plain
+    `[####....]`); `spark` is one of `▁▂▃▄▅▆▇█` per value scaled to the largest, `""` in plain mode
+    or for no values.
+  - `checklist(rows)` takes `(state, label, detail, command)` rows, `state` being `ok`, `missing` or
+    `optional`, and prints aligned columns without a header: `✓` (`success`), `✗` (`error`) or `○`
+    (`dim`) first, the label plain, the detail plain for `missing` and `dim` otherwise, the command
+    in `accent` for `missing` and `dim` otherwise.
+  - `banner(subtitle="")` draws the four-row ASCII wordmark `ui.WORDMARK` in `brand` with the
+    subtitle `dim` beside its last row, only on a terminal at least 60 columns wide and never in
+    plain mode; elsewhere it prints `docket <subtitle>` on one line.
+  - `error(what, do)` renders `✗ <what>. <do>` on **stderr** (without `do`, `✗ Error: <what>`);
+    `hint(command)` renders `→ Next: <command>` on stderr.
+  - `guide(lines, ready=...)` prints `banner()` where it draws, then the tagline with the wordmark
+    in `brand` (off a terminal the first line is the tagline sentence), one line per command, and the last line `Not set up yet? docket setup` only when `ready` is false; the bare
+    command passes whether the model endpoint resolves.
+  - `styled(role, text)` returns `text` marked up in a colour role, for a value inside a line, a
+    field or a table cell; it is how a command colours an id or a command without naming a colour.
+  - `unset()` is the mark for a value that is not set: `—`, and `-` in plain mode (`ui.UNSET`).
+- **Width**: on a terminal every print through `ui.console` wraps at word boundaries at the
+  terminal's width. When stdout is not a terminal nothing wraps (a pipe and the goldens read whole
+  lines), and that holds under `FORCE_COLOR`.
+- **Plain mode**: output carries no colour, no boxes and only the ASCII symbols `ok`, `x`, `!`,
+  `->`, `-` when `NO_COLOR` is set (it wins), or `TERM` is `dumb`, or stdout is not a terminal and
+  `FORCE_COLOR` is unset or `0`.
+- **Values** (`render/text.py`): `count(n, noun, plural=None)` is `1 task`, `2 tasks`, `0 tasks`;
+  `tokens(n)` is `316`, `9.2k`, `1.2M` (lowercase `k`, one decimal, no trailing `.0`);
+  `duration(seconds)` is `0.4s`, `9s`, `1m 32s`, `2h 05m`; `clock(iso, now=None)` is local time,
+  `19:34:25` on the same day and `Nov 26 19:34` otherwise, an unparsable input unchanged;
+  `path(p, cwd=None, home=None)` is `.` for the cwd, `./x` under it, `~/x` under the home, else
+  absolute; `short(ref)` cuts a `<kind>-<uuid>` reference to the length `task list` prints for a
+  task and leaves anything else unchanged; `value(v)` is `""` for none, an empty string or an
+  empty list (which `fields` marks unset), `true` or `false` for a bool, and a list's items joined
+  by `, `.
 - **Tagline**: `ui.TAGLINE` is "docket runs AI agents unattended, under your rules, on the record", the same
   sentence as the project description in `pyproject.toml` and the package docstring; the A2A agent card
   says the same ("AI agents that run unattended, under your rules, on the record. Each skill is a pod.").
@@ -1093,7 +1309,8 @@ passed through as stored keep their stored keys: trace events in `task trace --j
 ### Table Output Format
 
 Tables align every column left and wrap cells at word boundaries (`table` above); no column is
-right- or centre-aligned.
+right- or centre-aligned. Header cells are bold and body cells carry no style, so a table never
+reads as one block of bold text.
 
 ## Environment Variables
 
@@ -1111,7 +1328,9 @@ sets:
 | `DOCKET_NO_HINTS` | `1` silences every `→ Next:` line | unset |
 | `DOCKET_SERVE_TOKEN` | Fix `docket start`'s Bearer token instead of generating one | unset |
 | `DOCKET_SERVE_READ_TOKEN` | A second Bearer token for `docket start` that may only read (`GET`/`HEAD`); it must differ from the serve token | unset |
-| `NO_COLOR` | Any value selects plain mode (The console voice) | unset |
+| `NO_COLOR` | Any value selects plain mode and wins over `FORCE_COLOR` (The console voice) | unset |
+| `FORCE_COLOR` | Any value but `0` keeps colour when stdout is not a terminal; output still does not wrap | unset |
+| `TERM` | `dumb` selects plain mode | (terminal's) |
 
 `DOCKET_APPROVAL_MODE` is not an environment variable despite its name: it is a key of the `env`
 dict `run_turn` receives, never read from the process environment.
@@ -1170,7 +1389,12 @@ One interaction contract serves every command:
 
 - `confirm(action, *, yes, typed=None)`: with a TTY, a `y/N` prompt, or the typed name when
   `typed` is given; without a TTY it refuses with exit 1 naming `--yes` (or `--confirm <name>`
-  when `typed` is given). `yes=True` returns without prompting. Every confirming verb uses it.
+  when `typed` is given). `yes=True` returns without prompting. End of input or Ctrl-C at the
+  prompt is a refusal (a newline, then `False`), never a traceback or `Aborted.`. Every confirming
+  verb uses it.
+- `ask(question, *, default)`: one optional yes/no. With a TTY, Enter takes `default`, `y` or `yes`
+  answers yes, anything else no, and end of input or Ctrl-C answers no after a newline; without a
+  TTY it returns `default` without reading.
 - `emit_json(obj)`: plain `json.dumps` to stdout, never Rich.
 - `require_pod(pod)`: the pod from `--pod`, then `DOCKET_POD`, then the cwd; with none, exit 1
   naming what was looked for.
@@ -1196,19 +1420,35 @@ render one line per event on stderr while the dispatch runs, whenever stderr is 
   names no task
 - dispatch's hop marker (the `tool_call` event whose JSON payload has exactly the keys `hop` and
   `agent`, written just before each hop runs) → `  ▶ <hop> …`, indented two spaces under the
-  task line
-- `escalation_asked` for an `approval` → `⏸ <role> wants: <prompt> · <esc-id> · denies in <t> ·
-  docket task answer <esc-id> --option approve_once`, where `<t>` is the time left until the
-  escalation's `expiresAt` (seconds under an hour, else hours; absent when it has none)
-- `escalation_asked` for a `gate` or `check_changed` → `⏸ <role> needs approval: <prompt> ·
-  <esc-id> · denies in <t> · docket task answer <esc-id> --option approve_once`
+  task line; on a terminal this line and the task's own `▶` line are drawn `dim`
+- `escalation_asked` for an `approval` → three short lines: `⏸ <role> wants to run: <call>`, then
+  indented `why: <reason>` and `answer: docket task answer <esc-id> --option approve_once · denies
+  in <t>`. The gate writes its prompt as `tool call '<tool>': <reason>; call=<call>`: `<call>` and
+  `<reason>` are its two parts (the `tool call '<tool>': ` lead is dropped), and a prompt without
+  that shape is `<call>` whole with no `why` line. `<t>` is `text.duration` of the time left
+  until the escalation's `expiresAt`; the ` · denies in <t>` part is absent when it has none
+- `escalation_asked` for a `gate` or `check_changed` → `⏸ <role> needs approval: <prompt>`, then the
+  indented `answer:` line as above
 - `escalation_asked` for a `consult` or `input` → `⏸ <role> asks: <title>: <prompt> · options
   <ids> (recommended <id>) · docket task answer <task> --option <id>`, the `options` part only
   when it offers any (operator-loop.spec.md area 11 item 10)
-- `session_end` → `■ <task> finished — status=<status>`, `<task>` resolved as for `session_start`
+- `hop_finished` → `  ✓ <hop> <duration> · <tokens> tokens`, indented under the task line like the
+  marker that opened it; `✗` instead of `✓` when its `ok` is false, followed by ` · <verdict>`
+  when the event carries one. `<hop>` is the event's `role`, `<duration>` is `text.duration` of its
+  `durationMs` and `<tokens>` is `text.tokens` of its `usage` input plus output; a part the event
+  does not carry is omitted with its ` · `. On a terminal the mark carries its colour (`✓`
+  `success`, `✗` `error`).
 
-No other trace event renders a line; in particular the agent loop's own `tool_call` events do not.
-There is no hop-end line: nothing in the trace marks a hop's end without a new event type. Without a TTY and without `--progress`, no worker
+A hop is shown once. The renderer remembers when the last line it wrote was a hop's start line;
+when that hop's `hop_finished` arrives next, on a real terminal, with nothing written in between
+(no approval, question or prompt line, no other hop's start) and the start line narrower than the
+terminal, it writes `ESC[1A ESC[2K` (cursor up one line, erase it) and then the end line, so the
+end takes the start's row. In any other case, and always when `--progress` forces the view on a
+stream that is not a terminal, no escape sequence is written and both lines print.
+
+`session_end` renders nothing: `docket run` closes each task once, in its own line after the
+dispatch (see "docket run"), not here. No other trace event renders a line; in particular the agent
+loop's own `tool_call` events do not. Without a TTY and without `--progress`, no worker
 thread runs, no trace subscription opens, and stdout/stderr MUST stay byte-identical to a build
 with no progress view (the no-change oracle the golden suite pins).
 

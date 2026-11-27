@@ -18,16 +18,17 @@ from rich.markup import escape
 from docket.governance import policy as _policy
 from docket.governance import review as _reviewed
 from docket.interfaces.cli.commands import contract as _contract
+from docket.interfaces.cli.commands import notices as _notices
 from docket.interfaces.cli.commands import pod as _pod
 from docket.interfaces.cli.commands import setup as _setup
 from docket.interfaces.cli.commands import setup_notify as _setup_notify
 from docket.interfaces.cli.commands import setup_sandbox as _setup_sandbox
+from docket.interfaces.cli.render import text as _text
 from docket.interfaces.cli.render import ui
 from docket.interfaces.cli.render.apply import (
     render_apply_header,
     render_apply_plan,
     render_reading_need,
-    render_recipe_needs,
     render_review,
     render_run_items,
     run_item_label,
@@ -36,12 +37,14 @@ from docket.kernel import layout as _layout
 from docket.kernel.errors import InvalidInput
 from docket.kernel.home import current_home
 from docket.kernel.ports import process as _process
-from docket.operator import enable_channel, load_catalog, unreached_warning
+from docket.operator import enable_channel
 from docket.platform import mkdir_private
 from docket.teams import blueprints as _bp
 from docket.teams import config_docs as _config_docs
 from docket.teams import fleet as _fleet
+from docket.teams import pod as _teams_pod
 from docket.teams import pod_provisioning as _pp
+from docket.teams import pod_settings as _pod_settings
 from docket.teams import provisioning as _prov
 from docket.teams.apply import model as _model
 from docket.teams.apply import needs as _needs
@@ -253,8 +256,9 @@ def review_repo_source(
         ui.console.print()
         render_review(review)
         ui.console.print("They run with your user's permissions.")
-        answer = input("Allow them? You will only be asked again if they change. [y/N] ")
-        if answer.strip().lower() not in ("y", "yes"):
+        if not _contract.ask(
+            "Allow them? You will only be asked again if they change.", default=False
+        ):
             ui.error(
                 f"{_stopped(command)}. Nothing was {'created' if command == 'docket init' else 'changed'}."
             )
@@ -379,8 +383,6 @@ def run_init(req: InitRequest) -> int:
     # screens say anything in a fresh home; idempotent, never overwrites an operator's file.
     _policy.install_policies()
 
-    ui.console.print()
-    ui.info(f"Provisioning '{blueprint.name}' pod '{aid}' ({', '.join(roles)})...")
     created = _pod.build_pod_from_blueprint(
         aid,
         blueprint.name,
@@ -400,49 +402,80 @@ def run_init(req: InitRequest) -> int:
             return apply_rc
 
     members = _pp.pod_member_ids(aid) or created  # includes what `.docket/`/--recipe added
-    ui.console.print()
-    ui.success(f"Pod '{aid}' created with {len(members)} members!")
-    for mid in members:
-        ui.console.print(f"  - {mid}")
-    ui.console.print()
-    ui.console.print("  docket pod show        # inspect the pod")
-    ui.console.print("  docket pod add reviewer # add a role")
-    _offer_desktop_channel()
 
+    # Isolation is decided before anything is asked, so an unanswered question cannot skip it.
     _setup_sandbox.turn_on_where_detected()
+
+    rows = _member_rows(aid, members)
+    ui.header("pod", aid)
+    ui.success(f"Pod created · {_text.count(len(members), 'member')} · {_sandbox_words()}")
     ui.console.print()
-    ui.console.print("This machine")
-    _setup_sandbox.print_sandbox_block()
+    ui.console.print("  " + _team_flow(blueprint, {row[1] for row in rows}))
+    ui.console.print()
+    ui.table(rows, ["MEMBER", "ROLE", "MODEL"])
+    ui.attention(_notices.standing())
 
     # One `fetch-hosts` line per init: the recipe's block prints it when the recipe declares it.
     recipe_dir = apply_source if apply_source is not None and not req.no_apply else None
-    declared = _recipes.recipe_needs(recipe_dir) if recipe_dir is not None else ()
-    if _needs.FETCH_HOSTS not in declared:
-        render_reading_need(aid)
-    if recipe_dir is not None and declared:
-        ui.console.print()
-        render_recipe_needs(aid, recipe_dir)
+    _need_notes(aid, _recipes.recipe_needs(recipe_dir) if recipe_dir is not None else ())
+    ui.note("next steps: docket pod show · docket pod add reviewer")
 
+    if _notices.console_only() is not None:
+        _offer_desktop_channel()
     if not _setup.readiness().endpoint.ok:
-        ui.warn("No model endpoint yet")
         _contract.next_step("docket setup")
     return 0
 
 
-def _offer_desktop_channel() -> None:
-    """After the created summary: say so when nothing delivers beyond the console and, on a TTY
-    with a desktop session, offer to turn `desktop` on now and send one test notification so
-    the operator sees it work before a parked task needs it. Off a TTY only the warning prints."""
+def _sandbox_words() -> str:
+    """The sandbox as the result line says it: ``sandbox on (landlock, network none)`` or off."""
+    state = _setup_sandbox.sandbox_state()
+    if not state["isolationEnabled"]:
+        return "sandbox off"
+    if state["backend"] == "none":
+        return "sandbox on, no backend usable"
+    return f"sandbox on ({state['backend']}, network {state['network']})"
 
-    unreached = unreached_warning(load_catalog().delivering())
-    if unreached is None:
-        return
-    ui.console.print()
-    ui.warn(unreached)
+
+def _team_flow(blueprint: _bp.PodBlueprint, present: set[str]) -> str:
+    """The blueprint's pipeline roles in order as one flow; a role with no member goes missing."""
+    wanted: list[str] = []
+    for step in blueprint.default_pipeline.steps:
+        if step.role and step.role not in wanted:
+            wanted.append(step.role)
+    return ui.flow(
+        [role for role in wanted if role in present],
+        missing=[role for role in wanted if role not in present],
+    )
+
+
+def _need_notes(aid: str, declared: tuple[str, ...]) -> None:
+    """One note per need `init` names: the recipe's own, and the reading need of a researcher the
+    recipe did not already declare."""
+    needs = list(declared)
+    if (
+        _needs.FETCH_HOSTS not in declared
+        and _needs.FETCH_HOSTS in _pod_settings.PodSettings.load_for(aid).needs
+    ):
+        needs.append(_needs.FETCH_HOSTS)
+    for line in _needs.readiness(aid, tuple(needs)):
+        ui.note(escape(line.render()))
+
+
+def _member_rows(aid: str, members: list[str]) -> list[list[str]]:
+    """One ``[member, role, model]`` row per pod member, as the pod stands."""
+    roles = {mid: role for mid, role, _ in _teams_pod.members_of(members, aid)}
+    return [[mid, roles.get(mid, ""), _fleet.meta_get(mid, "model", "")] for mid in members]
+
+
+def _offer_desktop_channel() -> None:
+    """The last thing `init` does when nothing delivers beyond the console: on a terminal with a
+    desktop session, offer to turn `desktop` on and send one test notification so the operator
+    sees it work before a parked task needs it. No answer is a no; off a terminal nothing is asked."""
+
     if not _contract.is_tty() or not _process.desktop_notifications_available():
         return
-    ans = input("Enable desktop notifications now? [Y/n]: ").strip().lower()
-    if ans in ("n", "no"):
+    if not _contract.ask("Enable desktop notifications now?", default=True):
         return
     enable_channel("desktop")
     ui.success("Channel enabled: desktop -- sending one test notification, you should see it now.")
@@ -489,7 +522,9 @@ def _provision_pod_from_spec(
         # genuine provisioning failure) — nothing more to render here.
         return None
 
-    ui.success(f"Provisioned '{blueprint.name}' pod '{aid}' with {len(created)} member(s).")
+    ui.success(
+        f"Provisioned '{blueprint.name}' pod '{aid}' with {_text.count(len(created), 'member')}."
+    )
     return created
 
 

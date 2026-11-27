@@ -49,6 +49,23 @@ def test_bare_sandbox_is_a_read_that_writes_nothing(tmp_path: Path) -> None:
         assert _bytes(current_home().audit_log) == audit_before
 
 
+def _field(out: str, label: str) -> str:
+    """The value of one ``ui.fields`` row of a text report."""
+    line = next(ln for ln in out.splitlines() if ln.strip().startswith(label + " "))
+    return line.strip().removeprefix(label).strip()
+
+
+def test_the_report_is_a_header_and_four_fields(tmp_path: Path) -> None:
+    with _fresh_home(tmp_path):
+        out = _runner.invoke(app, ["setup", "sandbox"]).stdout
+
+        assert "sandbox" in out.splitlines()[1]
+        assert out.splitlines()[1].startswith("docket")
+        labels = [ln.split("  ")[1].strip() for ln in out.splitlines()[2:] if ln.startswith("  ")]
+        assert labels == ["tool-call gate", "backend", "isolation", "network"]
+        assert _field(out, "tool-call gate").startswith("always active")
+
+
 def test_a_bad_network_word_is_a_usage_error_and_writes_nothing(tmp_path: Path) -> None:
     with _fresh_home(tmp_path):
         fleet_before = _bytes(current_home().fleet_file)
@@ -109,8 +126,10 @@ class TestTheProbeReport:
 
             out = _runner.invoke(app, ["setup", "sandbox"]).stdout
 
-            assert "Backend: landlock (kernel 6.14)" in out
-            assert "Sandbox   off. The agent's commands run with your user's permissions." in out
+            assert _field(out, "backend") == "landlock (kernel 6.14)"
+            assert _field(out, "isolation").startswith(
+                "off. The agent's commands run with your user's permissions."
+            )
             assert "Turn it on: docket setup sandbox on" in out
 
     def test_a_chosen_docker_says_it_was_chosen(
@@ -125,7 +144,10 @@ class TestTheProbeReport:
 
             out = _runner.invoke(app, ["setup", "sandbox"]).stdout
 
-            assert "Backend: docker (chosen; docket setup sandbox backend auto to go back)" in out
+            assert (
+                _field(out, "backend")
+                == "docker (chosen; docket setup sandbox backend auto to go back)"
+            )
 
     def test_seatbelt_on_macos(
         self,
@@ -136,7 +158,8 @@ class TestTheProbeReport:
         with _fresh_home(tmp_path):
             _probe(monkeypatch, bind_launcher, "darwin", seatbelt=True)
 
-            assert "Backend: seatbelt" in _runner.invoke(app, ["setup", "sandbox"]).stdout
+            out = _runner.invoke(app, ["setup", "sandbox"]).stdout
+            assert _field(out, "backend") == "seatbelt"
 
     def test_linux_without_landlock_says_what_to_install(
         self,
@@ -150,9 +173,8 @@ class TestTheProbeReport:
             out = _runner.invoke(app, ["setup", "sandbox"]).stdout
 
             assert "Linux: a kernel with Landlock (>= 5.13)" in out
-            assert (
-                "Sandbox   not available: Linux needs a kernel with Landlock (5.13 or newer)."
-                in out
+            assert _field(out, "isolation") == (
+                "not available: Linux needs a kernel with Landlock (5.13 or newer)."
             )
 
     def test_native_windows_gets_the_wsl2_line(
@@ -167,7 +189,7 @@ class TestTheProbeReport:
             out = _runner.invoke(app, ["setup", "sandbox"]).stdout
 
             assert "Windows: use WSL2; native runs without a sandbox" in out
-            assert "Sandbox   not available on native Windows; use WSL2." in out
+            assert _field(out, "isolation") == "not available on native Windows; use WSL2."
 
     def test_on_with_a_backend_reads_on_and_the_network(
         self,
@@ -202,11 +224,10 @@ class TestTheProbeReport:
 def test_a_fresh_home_does_not_claim_the_network_is_cut(tmp_path: Path) -> None:
     with _fresh_home(tmp_path):
         out = _runner.invoke(app, ["setup", "sandbox"]).stdout
-        line = next(ln for ln in out.splitlines() if "Network:" in ln)
+        line = _field(out, "network")
 
         assert "not enforced: isolation off" in line
         assert "no network" not in line
-        assert not line.startswith("ok")
         body = json.loads(_runner.invoke(app, ["setup", "sandbox", "status", "--json"]).stdout)
         assert body["networkEnforced"] is False
 
@@ -221,9 +242,8 @@ def test_isolation_on_keeps_the_network_line_and_marks_it_enforced(
         _fleet.set_sandbox_isolation()
 
         out = _runner.invoke(app, ["setup", "sandbox"]).stdout
-        line = next(ln for ln in out.splitlines() if "Network:" in ln)
-
-        assert line == "ok Network: none (default); jailed tool calls have no network"
+        assert _field(out, "network") == "none (default); jailed tool calls have no network"
+        assert _field(out, "isolation") == "on (landlock, network none)"
         body = json.loads(_runner.invoke(app, ["setup", "sandbox", "status", "--json"]).stdout)
         assert body["networkEnforced"] is True
 

@@ -152,7 +152,7 @@ def test_a_parked_approval_shows_in_the_inbox_and_a_task_grant_covers_the_rest(
     assert "approvalToken" not in parked
     assert parked["command"] == f"docket task answer {task_id} --option approve_once"
     listing = w.docket("inbox", "--peek").out
-    assert f"task {task_id}" in listing and GATED in listing and "needs approval" in listing
+    assert task_id[:18] in listing and GATED in listing and "approve:" in listing
     assert (_worktree(w, task_id) / "build" / "out.txt").exists()
     assert len(model.by_role("implementer")) == 2
 

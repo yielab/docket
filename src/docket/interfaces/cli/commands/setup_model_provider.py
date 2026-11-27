@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 import re as _re
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from pydantic import ValidationError
 from rich.markup import escape
@@ -17,6 +17,7 @@ from docket.interfaces.cli.commands.setup_model_credentials import (
     _validate_key_format,
     _write_credential,
 )
+from docket.interfaces.cli.render import text as _text
 from docket.interfaces.cli.render import ui
 from docket.kernel.errors import DocumentError, Unavailable
 from docket.kernel.home import current_home
@@ -30,6 +31,22 @@ def _say(text: str = "") -> None:
 
 
 # -- provider ------------------------------------------------------------------------------
+
+
+def _shown(model: str) -> str:
+    """A model reference as a person reads it: an id that is a file path (a server that names
+    its model by the file it loaded) shows its last segment; the stored id is not touched."""
+    provider, _, model_id = model.partition("/")
+    if model_id.startswith("/"):
+        return f"{provider}/{PurePosixPath(model_id).name}"
+    return model
+
+
+def _base_name(model_id: str) -> str:
+    return PurePosixPath(model_id).name or model_id
+
+
+_NOTE_NAMES = 5
 
 
 def _credential_name_for(name: str) -> str:
@@ -166,36 +183,51 @@ def _preset_for(spec: _prov.ProviderSpec) -> str | None:
     return None
 
 
-def report_repoints(moved: list[_mp.RoleRepoint], *, provider: str = "") -> None:
-    """Name every pod and role a role-table change moved, grouped by pod. The role table is the
-    fleet's, so one write can move members of every pod; with *provider*, say how to avoid it."""
+def report_repoints(moved: list[_mp.RoleRepoint], *, provider: str = "", also: str = "") -> bool:
+    """Name every pod and role a role-table change moved, as a table, and say whether it did. The
+    role table is the fleet's, so one write can move members of every pod; with *provider*, one
+    note joins *also* and the way to avoid the move."""
     if not moved:
-        return
-    pods = sorted({m.pod for m in moved})
-    ui.warn(f"Moved {len(moved)} agent(s) in {len(pods)} pod(s) to the new role models:")
-    for pod in pods:
-        parts = [f"{m.role} {m.before or '-'} -> {m.after}" for m in moved if m.pod == pod]
-        _say(f"  pod {pod or '-'}: " + ", ".join(parts))
+        return False
+    pods = {m.pod for m in moved}
+    target = "this provider's models" if provider else "the new role models"
+    ui.warn(
+        f"Moved {_text.count(len(moved), 'agent')} in {_text.count(len(pods), 'pod')} to {target}"
+    )
+    ui.table(
+        [
+            [
+                escape(m.pod) or ui.unset(),
+                m.role,
+                escape(_shown(m.before)) if m.before else ui.unset(),
+                escape(_shown(m.after)),
+            ]
+            for m in sorted(moved, key=lambda m: m.pod)
+        ],
+        ["POD", "ROLE", "WAS", "NOW"],
+    )
     if provider:
-        _say(
-            f"  To register a provider without moving them: docket setup provider add {provider} --no-preset"
-        )
+        keep = f"keep roles as they were: docket setup provider add {provider} --no-preset"
+        ui.note(escape(" · ".join(part for part in (also, keep) if part)))
+    return True
 
 
-def _select_custom(spec: _prov.ProviderSpec) -> None:
-    """Point every role at the provider's first model (no preset exists for a custom entry)."""
+def _select_custom(spec: _prov.ProviderSpec, also: str = "") -> bool:
+    """Point every role at the provider's first model (no preset exists for a custom entry);
+    true when it printed the table of what moved."""
     model = f"{spec.name}/{spec.models[0].id}" if spec.models else ""
     if not model:
-        return
+        return False
     updates = {f"role.{role}": model for role in _mp.ALL_ROLES}
     updates["default"] = model
     _mp.write_registry(updates)
     audit_log("models.preset", f"provider={spec.name} model={model}")
-    report_repoints(_mp.reapply_role_policy(), provider=spec.name)
+    return report_repoints(_mp.reapply_role_policy(), provider=spec.name, also=also)
 
 
-def apply_preset(preset: str, *, quiet: bool = False, provider: str = "") -> None:
-    """Write a preset's role rows, re-resolve the agents and report the roles that matter."""
+def apply_preset(preset: str, *, quiet: bool = False, provider: str = "", also: str = "") -> bool:
+    """Write a preset's role rows, re-resolve the agents and report the roles that matter; true
+    when it printed the table of what moved."""
     table = _mp.preset_table()
     registered = _prov.load_catalog().get(preset)
     t = table[preset]
@@ -218,9 +250,9 @@ def apply_preset(preset: str, *, quiet: bool = False, provider: str = "") -> Non
         for r in _mp.ALL_ROLES
     )
     audit_log("models.preset", f"preset={preset} default:{before_default}->{std} roles:{changes}")
-    report_repoints(_mp.reapply_role_policy(), provider=provider)
+    printed = report_repoints(_mp.reapply_role_policy(), provider=provider, also=also)
     if quiet:
-        return
+        return printed
     ui.success(f"Preset {preset} applied")
     _say(f"  {' '.join(cheap)} -> {econ}")
     _say(f"  {' '.join(strong)} -> {std}")
@@ -232,16 +264,29 @@ def apply_preset(preset: str, *, quiet: bool = False, provider: str = "") -> Non
         ui.dim(f"Store it: docket setup provider add {preset} --credential <key>")
     elif preset == "local":
         ui.success("Registered local endpoint selected; no API key needed.")
+    return printed
 
 
 def _roles_line() -> str:
     parts = []
     for role in ("lead", "implementer"):
         try:
-            parts.append(f"{role} -> {_mp.resolve_role_model(role)}")
+            parts.append(f"{role} -> {_shown(_mp.resolve_role_model(role))}")
         except Exception as exc:
             parts.append(f"{role}: {exc}")
     return ", ".join(parts)
+
+
+def _served_words(v: _provider_lifecycle.ProviderVerification) -> str:
+    """``also served: <base names>`` for the models a healthy endpoint serves beyond the
+    registered one, or nothing; a suggestion only, nothing is written."""
+    if v.status != 200 or not v.advertised:
+        return ""
+    names = sorted({_base_name(mid) for mid in v.advertised})
+    shown = ", ".join(names[:_NOTE_NAMES])
+    if len(names) > _NOTE_NAMES:
+        shown += f" and {len(names) - _NOTE_NAMES} more"
+    return f"also served: {shown}"
 
 
 def _register(
@@ -263,36 +308,37 @@ def _register(
             "Nothing was registered; fix the URL or start the server and retry",
         )
         return 1
-    note = ""
-    if defaulted and probe.status == 200:
-        if probe.model_ids:
-            chosen_id = sorted(probe.model_ids)[0]
-            spec = spec.model_copy(
-                update={"models": [spec.models[0].model_copy(update={"id": chosen_id})]}
-            )
-            note = f" (model {chosen_id})"
-        else:
-            note = " (no model advertised; recorded local-model)"
+    if defaulted and probe.status == 200 and probe.model_ids:
+        chosen_id = sorted(probe.model_ids)[0]
+        spec = spec.model_copy(
+            update={"models": [spec.models[0].model_copy(update={"id": chosen_id})]}
+        )
+    model = f" · model {_base_name(spec.models[0].id)}" if len(spec.models) == 1 else ""
+    if defaulted and probe.status == 200 and not probe.model_ids:
+        model += " (no model advertised)"
     if not pending.store():
         return 1
     reg = _provider_lifecycle.register_provider(spec, probe=probe)
     v = reg.verification
     ui.success(
-        f"Provider {spec.name}: {spec.base_url}{note}" + ("" if reg.changed else " (unchanged)")
+        f"Provider {spec.name} · {spec.base_url}{model}" + ("" if reg.changed else " (unchanged)")
     )
-
     _setup.step_security()
     _setup.step_policies()
     if v.warning:
         ui.warn(v.warning)
-    if not preset:
-        return 0
-    chosen = _preset_for(reg.spec)
-    if chosen is not None:
-        apply_preset(chosen, quiet=True, provider=reg.spec.name)
-    else:
-        _select_custom(reg.spec)
-    ui.success(_roles_line())
+    served = _served_words(v)
+    chosen = _preset_for(reg.spec) if preset else None
+    printed = False
+    if preset and chosen is not None:
+        printed = apply_preset(chosen, quiet=True, provider=reg.spec.name, also=served)
+    elif preset:
+        printed = _select_custom(reg.spec, served)
+    if not printed:
+        if preset:
+            ui.success(_roles_line())
+        if served:
+            ui.note(escape(served))
     return 0
 
 

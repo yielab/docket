@@ -1,10 +1,10 @@
 # Token Usage and Budget Caps Specification
 
-**Version**: 2.2.0
+**Version**: 2.2.2
 **Status**: Implemented. Token usage is measured and reported in tokens only: docket keeps no
 rate table, no cost and no dollar estimate (ADR 0038 decision 5). Caps and auto-pause act only on pod
 dispatch.
-**Last Updated**: 2026-11-03
+**Last Updated**: 2026-11-27
 
 ## Purpose
 
@@ -30,8 +30,9 @@ pod-dispatch.spec.md).
 ### Usage reporting (docket status)
 
 1. `docket status` **MUST** report the pod's measured token usage beside the pod's
-   success/failure/aborted counts and latency (read from trace `session_end` events);
-   `status --json` carries it as `usage.input` and `usage.output`, and no key anywhere in the
+   success/failure/aborted counts and latency (read from trace `session_end` events), as the
+   `tokens` field and, for a pod with a cap, the `budget` field (a bar, the percentage and
+   `<counted> of <cap>`); `status --json` carries it as `usage.input` and `usage.output`, and no key anywhere in the
    payload names a cost, a rate or a dollar. `status --all --json` carries the fleet inventory
    with the same rule.
 2. Token totals **MUST** be derived from `DocketDriver`'s usage report, which reads the
@@ -47,15 +48,17 @@ pod-dispatch.spec.md).
    themselves. A guard test (`test_product_code_has_no_retired_daemon_reference`) fails the build if
    external-runtime coupling returns to `src/`.
 5. Wherever `docket run` shows a pod's cap, it **MUST** show it in tokens beside the pod's counted
-   tokens so far (`Pod budget cap: N tokens (M counted so far)`), the figure the gate compares.
+   tokens so far (the note `pod budget: 500k tokens, 1.2k counted so far`), the figure the gate
+   compares.
 
 6. **Tokens per accepted task** is the counted tokens (input minus cache reads, plus output) of
    every task whose status is `done` and that carries a `usage` block, summed across the
    dispatchable pods and divided by their number; a task that did not end `done`, or that has no
    `usage`, is not in it, so a failed attempt's tokens never lower the figure. `docket log
-   --summary` **MUST** print it as `tokens per accepted task: N counted (K done tasks)` (rounded
-   to a whole token; `no done task with usage yet` when there is none), followed by the cache-hit
-   ratio of every recorded `llm_call` (`trace-store.spec.md` requirements 39-40). The same figure
+   --summary` **MUST** print it as the field `tokens per finished task`, valued `N · over K done
+   tasks` (N worded as tokens are everywhere, `4k`; `none yet: no done task has usage` when there
+   is none), followed by the field `cache hits` for the ratio of every recorded `llm_call`
+   (`69.5% · 14.1k of 20.2k input tokens`; `trace-store.spec.md` requirements 39-40). The same figure
    is the `docket_tokens_per_accepted_task` metric (`serve-read-api.spec.md`). Both are measured
    tokens read from records docket already keeps; neither is a projection.
 7. `docket status --history [--days N]` **MUST** print one row per UTC day on which any of the
@@ -165,7 +168,7 @@ docket setup                      # Includes budget/runaway check (display only)
 
 ```bash
 $ docket status --pod mywebsite
-  Tokens:                   50.0K in / 25.0K out
+  tokens    50k in · 25k out
 
 $ docket pod set budgetTokens 500000
 ok Set budgetTokens=500000 for pod 'mywebsite'
@@ -177,7 +180,7 @@ The block reason carries the counted tokens and the cap, both measured.
 
 ```bash
 $ docket run --pod myproject
-! [<task-id>] blocked — pod budget reached (512340 of 500000 tokens counted) before implementer
+! task-c410e91a-2b7c blocked · pod budget reached (512340 of 500000 tokens counted) before implementer
 
 $ docket run --resume
 -> Unblocked 1 blocked task(s) in pod 'myproject'

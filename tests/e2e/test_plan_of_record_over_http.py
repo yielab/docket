@@ -65,7 +65,7 @@ def _commit_the_team_into_the_repo(w: World) -> str:
     w.make_pod(PIPELINE)
     w.docket("pod", "set", "pipeline", str(w.pipeline))
     gate = w.docket("pod", "check", ASKED_COMMAND, "--role", "implementer").out
-    assert "Result: ask" in gate, gate
+    assert "result  ask" in gate, gate
     w.docket("pod", "export")
     w.git("add", "-A")
     w.git("commit", "-q", "-m", "keep the team in the repository")

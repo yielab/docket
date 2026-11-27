@@ -11,8 +11,12 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
 from tests.support.cli import run_cli_in_home as _run
 from typer.testing import CliRunner
+
+from docket.interfaces.cli.commands import setup as _setup
+from docket.interfaces.cli.render import ui
 
 SUBJECT = "docket.interfaces.cli.render.help"
 
@@ -72,3 +76,25 @@ class TestDefaultInvocation:
         assert "docket init" in out
         assert "docket status" in out
         assert "myshop" not in out
+
+    def test_piped_output_starts_with_the_tagline_and_no_drawing(self, tmp_path: Path) -> None:
+        """Off a terminal the guide opens with the tagline sentence, as the golden reads it."""
+        _, out, _ = _run([], _setup_agent(tmp_path))
+        assert out.splitlines()[0] == ui.TAGLINE
+        assert "|___|" not in out
+
+    def test_a_home_without_an_endpoint_ends_with_the_setup_pointer(self, tmp_path: Path) -> None:
+        """The guide points at setup while no model endpoint resolves."""
+        _, out, _ = _run([], _setup_agent(tmp_path))
+        assert out.splitlines()[-1] == "Not set up yet? docket setup"
+
+    def test_a_home_whose_endpoint_resolves_prints_no_setup_pointer(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Once the endpoint resolves the guide stops asking for setup."""
+        piece = _setup.Piece("model endpoint", True, "lead -> local/m", "")
+        monkeypatch.setattr(_setup, "readiness", lambda: _setup.Readiness(endpoint=piece))
+        rc, out, _ = _run([], _setup_agent(tmp_path))
+        assert rc == 0
+        assert "Not set up yet?" not in out
+        assert "docket status" in out

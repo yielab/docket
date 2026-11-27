@@ -1,4 +1,2 @@
 EXIT:0
--> No log yet.
-  Changes (keys, gates, pods, approvals) are recorded to
-  <HOME>/.docket/state/audit.log once you make one.
+- No log yet. Changes (keys, gates, pods, approvals) are recorded to ~/.docket/state/audit.log once you make one.

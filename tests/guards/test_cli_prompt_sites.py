@@ -30,14 +30,12 @@ SRC = Path(__file__).resolve().parents[2] / "src" / "docket"
 # module -> number of direct prompt calls. _contract.py is the shared confirmation; the rest are
 # flows that check for a TTY themselves (first-run setup, enable flows, credential entry, answers).
 _PROMPT_SITES: dict[str, int] = {
-    "interfaces/cli/commands/contract.py": 2,
-    "interfaces/cli/commands/setup.py": 5,
+    "interfaces/cli/commands/contract.py": 1,
+    "interfaces/cli/commands/setup.py": 2,
     "interfaces/cli/commands/setup_notify.py": 4,
     "interfaces/cli/commands/setup_model_credentials.py": 1,
     "interfaces/cli/commands/setup_export.py": 1,
-    "interfaces/cli/commands/agents.py": 2,
     "interfaces/cli/commands/task_approval.py": 2,
-    "interfaces/cli/commands/run.py": 1,
 }
 
 

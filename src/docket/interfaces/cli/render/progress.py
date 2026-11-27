@@ -12,12 +12,20 @@ thread and resolves the escalation with it. Rendering and answer-parsing are pur
 from __future__ import annotations
 
 import queue as _queue
+import re
+import shutil
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal, TextIO
 
+from rich.cells import cell_len
+from rich.color import ColorSystem
+from rich.style import Style
+
 from docket.governance import approval as _ap
+from docket.interfaces.cli.render import text as _fmt
+from docket.interfaces.cli.render import ui
 from docket.interfaces.cli.render.escalation import answer_command
 from docket.kernel import clock as _clock
 from docket.kernel import text as _text
@@ -37,13 +45,16 @@ from docket.tasks.domain.resolution import (
 
 _POLL_TIMEOUT_S = 0.2
 _RENDERABLE_EVENT_TYPES = frozenset(
-    {"session_start", "tool_call", "escalation_asked", "session_end"}
+    {"session_start", "tool_call", "escalation_asked", "hop_finished"}
 )
 _HOP_MARKER_KEYS = frozenset({"hop", "agent"})
 _PROMPT_MAX = 300
 _PROMPT_LINE = "  [a]pprove  [d]eny  [Enter] keep waiting"
 _ALREADY = "  (already resolved elsewhere)"
 _APPROVAL_KINDS = frozenset({"approval", "gate", "check_changed"})
+_CALL_MARK = "; call="
+_TOOL_LEAD = re.compile(r"^tool call '[^']*': ")
+_ERASE_PREVIOUS_LINE = "\x1b[1A\x1b[2K"
 
 
 def should_render(
@@ -69,13 +80,13 @@ def should_prompt(
 
 
 def _remaining_label(payload: dict[str, Any], *, now: float | None = None) -> str:
-    """How long until the pause *payload* describes expires: seconds under an hour, else hours;
+    """How long until the pause *payload* describes expires, as ``text.duration`` words it;
     ``""`` when it carries no deadline."""
     deadline = _clock.parse_epoch(payload.get("expiresAt"))
     if deadline is None:
         return ""
     left = max(0, int(deadline - (now if now is not None else _clock.epoch())))
-    return f"{left}s" if left < 3600 else f"{left // 3600}h"
+    return _fmt.duration(left)
 
 
 def _session_label(record: dict[str, Any], role: str) -> str:
@@ -91,9 +102,46 @@ def _is_hop_marker(payload: dict[str, Any]) -> bool:
     return set(payload) == _HOP_MARKER_KEYS
 
 
+def _hop_end_line(payload: dict[str, Any]) -> str:
+    """The line that closes a hop: ``  ✓ <hop> <duration> · <tokens> tokens``, ``✗`` with the verdict when
+    the hop did not pass. A figure the event does not carry is left out."""
+    ok = payload.get("ok") is True
+    parts = [f"  {'✓' if ok else '✗'} {payload.get('role') or payload.get('step') or '?'}"]
+    millis = payload.get("durationMs")
+    if isinstance(millis, (int, float)) and not isinstance(millis, bool):
+        parts[0] += f" {_fmt.duration(millis / 1000)}"
+    usage = payload.get("usage")
+    if isinstance(usage, dict):
+        spent = int(usage.get("input") or 0) + int(usage.get("output") or 0)
+        if spent:
+            parts.append(f"{_fmt.tokens(spent)} tokens")
+    verdict = payload.get("verdict")
+    if not ok and verdict:
+        parts.append(str(verdict))
+    return " · ".join(parts)
+
+
+def _approval_lines(role: str, kind: str, payload: dict[str, Any], now: float | None) -> str:
+    """What a pending approval says on three short lines: what the role wants to run, why it
+    stopped, and the command that answers it with the time left."""
+    prompt = _text.ellipsize(_text.one_line(str(payload.get("prompt", ""))), _PROMPT_MAX)
+    escalation = str(payload.get("escalation", "?"))
+    left = _remaining_label(payload, now=now)
+    answer = f"  answer: docket task answer {escalation} --option approve_once" + (
+        f" · denies in {left}" if left else ""
+    )
+    if kind != "approval":
+        return f"⏸ {role} needs approval: {prompt}\n{answer}"
+    reason, found, call = prompt.partition(_CALL_MARK)
+    if not found:
+        return f"⏸ {role} wants to run: {prompt}\n{answer}"
+    return f"⏸ {role} wants to run: {call}\n  why: {_TOOL_LEAD.sub('', reason)}\n{answer}"
+
+
 def render_event(record: dict[str, Any], *, now: float | None = None) -> str | None:
-    """The one stderr line for *record*, or None for an event the foreground
-    view does not render (a question's own line is ``question_line``, printed with its options)."""
+    """The stderr text for *record*, or None for an event the foreground view does not render
+    (a question's own line is ``question_line``, printed with its options). An approval is
+    three lines joined by a newline."""
     event_type = str(record.get("event_type", ""))
     if event_type not in _RENDERABLE_EVENT_TYPES:
         return None
@@ -104,23 +152,12 @@ def render_event(record: dict[str, Any], *, now: float | None = None) -> str | N
         return f"  ▶ {payload['hop']} …" if _is_hop_marker(payload) else None
     if event_type == "session_start":
         return f"▶ {_session_label(record, role)} …"
-    if event_type == "session_end":
-        status = str(payload.get("status", "?"))
-        return f"■ {_session_label(record, role)} finished — status={status}"
+    if event_type == "hop_finished":
+        return _hop_end_line(payload)
     kind = str(payload.get("kind", ""))
     if kind not in _APPROVAL_KINDS:
         return None
-    escalation = str(payload.get("escalation", "?"))
-    prompt = _text.ellipsize(_text.one_line(str(payload.get("prompt", ""))), _PROMPT_MAX)
-    left = _remaining_label(payload, now=now)
-    wants = (
-        f"⏸ {role} wants: {prompt}" if kind == "approval" else f"⏸ {role} needs approval: {prompt}"
-    )
-    return (
-        f"{wants} · {escalation}"
-        + (f" · denies in {left}" if left else "")
-        + f" · docket task answer {escalation} --option approve_once"
-    )
+    return _approval_lines(role, kind, payload, now)
 
 
 def question_line(view: EscalationView) -> str:
@@ -256,6 +293,78 @@ def _on_asked(
     return None, None
 
 
+def _is_tty(stream: TextIO) -> bool:
+    try:
+        return bool(stream.isatty())
+    except (AttributeError, ValueError):
+        return False
+
+
+def _paint(role: str, text: str) -> str:
+    """*text* in the colour role *role* as ANSI, for a stream known to be a terminal."""
+    return Style.parse(ui.ROLES[role]).render(text, color_system=ColorSystem.STANDARD)
+
+
+class _Screen:
+    """What the progress view has written to stderr, so a hop's end line can take the row of
+    its dim start line on a terminal when nothing was written between them."""
+
+    def __init__(self, stderr: TextIO, println: Callable[[str], None] | None) -> None:
+        self._stderr = stderr
+        self._println = println
+        self._live = println is None and _is_tty(stderr)
+        self._color = self._live and not ui.is_plain()
+        self._open_hop: str | None = None
+        self._open_width = 0
+
+    def _write(self, line: str) -> None:
+        if self._println is not None:
+            self._println(line)
+        else:
+            print(line, file=self._stderr)
+
+    def _dim(self, line: str) -> str:
+        return _paint("dim", line) if self._color else line
+
+    def _closing(self, line: str) -> str:
+        """*line* with its leading mark in the colour of its outcome."""
+        if not self._color:
+            return line
+        mark, role = ("✓", "success") if "✓" in line[:4] else ("✗", "error")
+        return line.replace(mark, _paint(role, mark), 1)
+
+    def line(self, line: str) -> None:
+        """Write a line that is not a hop's start or end; it keeps any start line in place."""
+        self._open_hop = None
+        self._write(line)
+
+    def event(self, record: dict[str, Any], line: str) -> None:
+        """Write the rendered *line* of a trace *record*: a start remembers itself, an end
+        replaces its own start when it can."""
+        event_type = record.get("event_type")
+        payload_raw = record.get("payload")
+        payload: dict[str, Any] = payload_raw if isinstance(payload_raw, dict) else {}
+        if event_type == "session_start":
+            self.line(self._dim(line))
+        elif event_type == "tool_call" and _is_hop_marker(payload):
+            self._write(self._dim(line))
+            self._open_hop = str(payload["hop"])
+            self._open_width = cell_len(line)
+        elif event_type == "hop_finished":
+            replace = (
+                self._live
+                and self._open_hop is not None
+                and self._open_hop == payload.get("role")
+                and self._open_width < shutil.get_terminal_size((80, 24)).columns
+            )
+            self._open_hop = None
+            if replace:
+                self._stderr.write(_ERASE_PREVIOUS_LINE)
+            self._write(self._closing(line))
+        else:
+            self.line(line)
+
+
 def dispatch_with_progress(
     run_id: str,
     fn: Callable[[], list[Any]],
@@ -272,7 +381,7 @@ def dispatch_with_progress(
     # module import, and would miss a caller's later `sys.stdin`/`sys.stderr`.
     stderr = stderr if stderr is not None else sys.stderr
     stdin = stdin if stdin is not None else sys.stdin
-    out = println or (lambda line: print(line, file=stderr))
+    screen = _Screen(stderr, println)
     events: _queue.Queue[dict[str, Any]] = _queue.Queue()
     answers: _queue.Queue[str] = _queue.Queue()
     outcome: list[list[Any] | None] = []
@@ -298,11 +407,11 @@ def dispatch_with_progress(
             record = None
         if record is not None:
             if record.get("event_type") == "escalation_asked":
-                current, current_options = _on_asked(record, prompt=prompt, out=out)
+                current, current_options = _on_asked(record, prompt=prompt, out=screen.line)
             else:
                 line = render_event(record)
                 if line is not None:
-                    out(line)
+                    screen.event(record, line)
         if prompt and current:
             try:
                 answer = answers.get_nowait()
@@ -315,7 +424,7 @@ def dispatch_with_progress(
                     else handle_question_prompt(current, current_options, answer)
                 )
                 if result.message:
-                    out(result.message)
+                    screen.line(result.message)
                 if result.action != "waiting":
                     current = None
         if not worker.is_alive() and events.empty():

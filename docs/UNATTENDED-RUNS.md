@@ -38,6 +38,7 @@ docket setup notify list
 ok Channel enabled: ntfy (ntfy)
 -> Next: docket setup notify test ntfy
 
+docket - channels
 NAME      DIALECT   STATE     CAPABILITIES              CONTENT  SCOPE
 command   command   disabled  notify                    minimal  built-in
 console   console   enabled   notify, converse, decide  minimal  built-in
@@ -64,16 +65,19 @@ docket pod check 'git push origin production' --role implementer
 ```
 
 ```text
-  Hook:   pre_tool_call
-  Role:   implementer
-  Text:   git push origin production
-  Result: ask
-  Reason: matches high-risk action class 'prod-deploy': Production deploys and release pushes
+docket - check myapp
+  hook    pre_tool_call
+  role    implementer
+  text    git push origin production
+  result  ask
+  reason  matches high-risk action class 'prod-deploy': Production deploys and release pushes
 ```
 
 `ask` means a person must approve it, so overnight it parks the task. `allow` runs. Check the
-commands your task is likely to need. `docket task show <id>` also lists, under `May ask you`, the
-policies that can stop that task, and which channels will notify.
+commands your task is likely to need. For a task that has not finished, `docket task show <id>`
+also lists, under `May ask you`, up to three of the policies that can stop it, and one note names
+where to see the rest: `docket setup sandbox classes` for what is always asked and `docket setup
+notify list` for who is notified.
 
 **Decide what a pause does when nobody answers.** These are per-pod settings; `docket pod show`
 prints the value in force and where it came from.
@@ -105,10 +109,10 @@ data and an outward action all at once, and a few more checks that `docket statu
 task names each missing piece:
 
 ```text
-x   [task-39119178-2df0-...] failed — lights-out profile not met -- network: the jail's network is not cut by a recorded choice (docket setup sandbox network none, or docket pod set network none); external-gate: implementer step 'build' has no external gate (add 'gate: {external: <verifier command>}' to step 'build')
+x task-39119178-2df0 failed · lights-out profile not met -- network: the jail's network is not cut by a recorded choice (docket setup sandbox network none, or docket pod set network none); external-gate: implementer step 'build' has no external gate (add 'gate: {external: <verifier command>}' to step 'build')
 ```
 
-`docket status` shows what the pod still lacks, then `Profile: lights-out, all requirements met`.
+`docket status` shows what the pod still lacks under `profile`, then `lights-out, all requirements met`.
 Under the profile a task's pauses are decided at a higher autonomy level: a question a pipeline
 asks of a person fails the task up front (`a task at L4 has nobody to ask`) rather than parking it,
 and a tool call that asks is denied at its deadline. The profile never loosens a policy: a `block`
@@ -136,13 +140,13 @@ docket pod plan
 
 ```text
 Pipeline: secure-build
-  [plan] role=lead -> myapp-lead [gate: none]
-  [build] role=implementer -> myapp-implementer [gate: mechanical(verifyCmd)]
-  [vet] role=security-vetter -> myapp-security-vetter [gate: verdict(approve, rework->build)]
+  1. plan  myapp-lead (role lead)
+  2. build myapp-implementer (role implementer)   gate: its verify command
+  3. vet   myapp-security-vetter (role security-vetter)   gate: approve or send back to build
 ```
 
 `docket pod plan` is the check that a gate is where you think it is: each step names its gate, and
-nothing is started. A step with `gate: none` is trusted on the agent's word.
+nothing is started. A step with no `gate:` is trusted on the agent's word.
 
 **Refuse a task that has nothing to check against.** With no verify command set, docket records
 that verification was skipped and lets the task go on. To make that a failure instead:
@@ -167,7 +171,7 @@ steps:
 
 A step carries one gate: `verify: true` or `gate: {external: ...}`, not both. Check the file with
 `docket pod validate pipeline.yaml` and `docket pod plan --pipeline pipeline.yaml`; the plan then
-reads `[gate: external(sh checks/verify.sh)]`. The full form, including how the verifier hands
+reads `gate: external check 'sh checks/verify.sh'`. The full form, including how the verifier hands
 reasons back to the retry, is in [Configuration, section 3.5](CONFIGURATION.md#35-change-the-orchestration-pipelines-and-blueprints).
 
 **A reviewer's verdict.** A step can also end in a reviewer that must finish with `APPROVE` or
@@ -206,16 +210,16 @@ docket pod plan
 
 ```text
 Limits
-  plan  300s (default)
-  build  900s (step)
-  vet  300s (default)
-  rounds  200 (default)
-  toolCalls  400 (default)
-  budgetTokens  500000
+  plan clock    5m 00s (default)
+  build clock   15m 00s (step)
+  vet clock     5m 00s (default)
+  rounds        200 (default)
+  tool calls    400 (default)
+  token budget  500k
 ```
 
 When the pod cap is reached, the task shows as `blocked` in `docket inbox` and `docket status`
-prints a `Paused` row. Look at the spend, raise the cap if the spend was expected, and resume:
+prints a `paused` field (`docket run --resume` clears it). Look at the spend, raise the cap if the spend was expected, and resume:
 
 ```bash
 docket status
@@ -276,7 +280,7 @@ you run one of them, and `docket inbox` shows the task under `Failed` until you 
   the terminal, so it ends with the terminal.
 - **A reboot with nobody logged in** brings the service back only if linger is on (Linux).
 
-**Check on it.** `docket status` has a row for the service that reads `running` or `not running`.
+**Check on it.** `docket status` has a `service` field that reads `running on :<port>` or `off`.
 The service also answers `GET /health` on its address with no token. If knowing overnight matters
 more than seeing it in the morning, point a monitor you already run at that address, from the same
 machine or another; docket does not watch itself.
@@ -293,22 +297,25 @@ docket inbox --peek
 ```
 
 ```text
-Inbox
+docket - inbox
 
 Needs you
-  task task-aa95622b-3ae6  pod=repo  needs answer
-    Needs an answer
-    Q: Operator input requested (from step 'check').
-    answer: docket task answer task-aa95622b-3ae6
+  task-aa95622b-3ae6  myapp  Update the changelog for 0.3
+    asks: tool call 'bash': 'git push origin production' matches high-risk action class 'prod-deploy'
+    approve: docket task answer task-aa95622b-3ae6 --option approve_once
+    deny:    docket task answer task-aa95622b-3ae6 --option deny
+  task-b41c07d9-52ee  myapp  Rename the config module
+    Q: Which name should the module take?
+    options: settings (settings), config_v2 (config_v2)
+    answer: docket task answer task-b41c07d9-52ee --option settings
 
 Failed
-  task task-821f3096-4315  pod=repo  failed
-    Will fail
+  task-821f3096-4315  myapp  Add a --verbose flag
+    why: verify failed
     next: docket task retry task-821f3096-4315
 
 Done
-  task task-8f8dd5cf-0f28  pod=repo  done
-    Fix calc.add
+  task-8f8dd5cf-0f28  myapp  Fix calc.add
     next: docket task show task-8f8dd5cf-0f28
 ```
 
@@ -324,11 +331,11 @@ waiting and blocked tasks stay listed until you deal with them; only `Done` is c
 **Then, for each task you care about:**
 
 ```bash
-docket status --all                    # every pod: tasks by state, measured tokens, the last run
+docket status --all                    # every pod: status, members, tasks by state
 docket task show <id>                  # hops, evidence, runs, the worktree and the merge command
 docket task diff <id>                  # what the branch changed, against the commit it started from
 docket task trace <id>                 # every model call, tool call and token count, in order
-docket log --summary                   # measured tokens per accepted task
+docket log --summary                   # measured tokens per finished task
 docket log verify                      # does the audit chain verify
 ```
 
@@ -361,7 +368,7 @@ deleted log is visible, not impossible.
 ## Before you leave: a short list
 
 ```bash
-docket setup                         # model endpoint, notifications and service rows all ready
+docket setup                         # model endpoint, notifications and service lines all ok
 docket setup notify test <channel>   # you saw the test arrive
 docket pod plan                      # every step that changes code has a gate, and the budget is set
 docket pod check '<a command it will need>' --role implementer   # allow, not ask, or approved ahead

@@ -89,11 +89,11 @@ class TestInbox:
         result = _run("inbox", "--peek")
 
         assert result.exit_code == 0, result.output
-        assert f"memory {_PITFALL}  pod=demo  pitfall" in result.output
+        assert f"{_PITFALL}  demo  memory pitfall" in result.output
         assert "dist/bundle.js" in result.output and "Rebuilt on every install." in result.output
         assert f"docket pod memory approve {_PITFALL} --pod demo" in result.output
         assert f"docket pod memory refuse {_PITFALL} --pod demo --reason" in result.output
-        assert result.output.count("memory mem-") == 1
+        assert result.output.count("memory pitfall") == 1
 
     def test_json_carries_the_item_in_needs_you_with_state_and_command(self, root: Path) -> None:
         _seed(_pitfall())

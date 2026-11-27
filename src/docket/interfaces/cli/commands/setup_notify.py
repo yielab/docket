@@ -219,7 +219,7 @@ def cmd_list(json_out: bool = typer.Option(False, "--json", help="Emit JSON")) -
     if not names:
         ui.info("No channels registered.")
         return
-    ui.header("Channels")
+    ui.header("channels")
     ui.table(
         [
             [
@@ -267,7 +267,7 @@ def cmd_show(
     if json_out:
         _contract.emit_json({"scope": scope, **spec.model_dump(by_alias=True)})
         return
-    ui.header("Channel", f"{name} ({scope})")
+    ui.header("channel", f"{name} ({scope})")
     rows = [
         ["dialect", spec.dialect],
         ["enabled", str(spec.enabled)],
@@ -426,7 +426,7 @@ def cmd_privacy(
     Example: docket setup notify privacy telegram actions --yes"""
     spec = _spec_or_exit(name)
     if level is None:
-        ui.header("Channel", name)
+        ui.header("channel", name)
         ui.console.print(f"  content: {spec.content}", markup=False)
         return
     if level not in _LEVELS:
@@ -547,7 +547,7 @@ def cmd_flush(
     now = _clock.stamp()
     if dry_run:
         events, _snapshot = diff_events(read_state(), build_inbox(now=now), now)
-        ui.header("Notify (dry run)")
+        ui.header("notify", "dry run")
         if not events:
             ui.dim("  Nothing to send.")
         for event in events:

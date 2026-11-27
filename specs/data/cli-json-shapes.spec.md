@@ -1,8 +1,8 @@
 # CLI JSON Output Shapes
 
-**Version**: 6.0.0
+**Version**: 6.0.2
 **Status**: Complete. The shapes were checked against the commands run with `--json` in a throwaway `DOCKET_HOME` and against their code; shapes that need a live run or a hand-built state (run records, pending approvals) were checked against the code alone.
-**Last Updated**: 2026-11-15
+**Last Updated**: 2026-11-27
 
 ## Purpose
 
@@ -335,9 +335,11 @@ A bare object: the pod as it will run. Composes existing resolvers only and writ
 ```
 
 `needs` lists what the pod's applied recipes said their work needs, in the order first recorded,
-recomputed on every call; `[]` when none is recorded. `docket pod show` prints `Web: <reason>` (and
-`-> <fix>` when `webRead.mode` is `none`) from `webRead`, and `Search: <reason>` (and `-> <fix>`
-when `search.ready` is false) from `search`. The key of a search provider is never part of this
+recomputed on every call; `[]` when none is recorded. `docket pod show` prints, under `Dispatch`, a `web` row with its reason from `webRead`
+and a `search` row with its reason from `search`, each carrying the command that changes it on the
+same row (the `fix`, when there is one, aligned after the fact). With no search service the
+`search` row reads `none`; the advice on getting one is a single note under the block, printed
+only for a pod whose `needs` include `search-host` (one with a role that searches). The key of a search provider is never part of this
 object.
 
 `delivers` is `["branch"]` for a pod with a codebase, `["report"]` for a pod with a work folder, and

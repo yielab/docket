@@ -6,13 +6,17 @@ A plain call advances a durable cursor so a repeat call shows only newly finishe
 
 from __future__ import annotations
 
+import textwrap
+from collections.abc import Sequence
 from typing import Any
 
 import typer
+from rich.markup import escape
 
 from docket.interfaces.cli.commands import contract as _contract
 from docket.interfaces.cli.commands import status as _status
-from docket.interfaces.cli.render import ui
+from docket.interfaces.cli.commands import task_render as _task_render
+from docket.interfaces.cli.render import text, ui
 from docket.interfaces.cli.render.escalation import answer_command, decision_line, options_line
 from docket.kernel import clock as _clock
 from docket.kernel.home import current_home
@@ -20,6 +24,7 @@ from docket.kernel.operator_contract import EscalationView, InboxView, TaskView
 from docket.operator import (
     MemoryItem,
     build_inbox,
+    escalation_views,
     pending_memory,
     render_escalation,
     task_view,
@@ -128,22 +133,48 @@ def _json_view(view: InboxView, ready: list[TaskView], memory: list[MemoryItem])
     return body
 
 
-def _say(text: str) -> None:
-    ui.console.print(text, markup=False)
+def _say(line: str, *, markup: bool = False) -> None:
+    ui.console.print(line, markup=markup)
 
 
-def _block(prefix: str, text: str) -> str:
-    """`prefix` before the first line; every later line aligned under the text after it."""
-    return prefix + text.replace("\n", "\n" + " " * len(prefix))
+def _block(prefix: str, body: str, *, width: int | None = None) -> str:
+    """`prefix` before the first line; every later line, wrapped or not, aligned under the text
+    after it. A word longer than the room (a command) is never broken."""
+    room = max((width or ui.console.width) - len(prefix), 20)
+    lines: list[str] = []
+    for paragraph in body.split("\n"):
+        lines.extend(
+            textwrap.wrap(paragraph, room, break_long_words=False, break_on_hyphens=False) or [""]
+        )
+    return prefix + ("\n" + " " * len(prefix)).join(lines)
+
+
+def _head(ident: str, pod: str, label: str, *, width: int | None = None) -> str:
+    """An item's first line as markup: ``  <id>  <pod>  <label>``, the label wrapped under
+    itself, at the column where it starts."""
+    lead = f"  {ident}  {pod}  "
+    wrapped = _block(lead, label, width=width)
+    return f"  {ui.styled('accent', ident)}  {escape(pod)}  {escape(wrapped[len(lead) :])}"
+
+
+def _why_failed(item: TaskView, stored: Sequence[EscalationView]) -> str:
+    """Why *item* failed, in the words ``task show`` uses, the unanswered approvals counted
+    (``stored`` is every escalation record, settled ones too)."""
+    mine = [e for e in stored if e.task == item.id]
+    return _task_render.failure_reason(item.reason or "no reason recorded", mine, brief=True)
 
 
 def _render_memory(item: MemoryItem) -> None:
-    _say(f"  memory {item.id}  pod={item.pod}  {item.kind}")
+    _say(_head(item.id, item.pod, f"memory {item.kind}"), markup=True)
     _say(_block("    ", f"{item.subject}: {item.note}"))
     if item.reason:
         _say(_block("    why held: ", item.reason))
-    _say(f"    approve: {_memory_command(item)}")
-    _say(f'    refuse:  docket pod memory refuse {item.id} --pod {item.pod} --reason "<why>"')
+    _say(_block("    approve: ", _memory_command(item)))
+    _say(
+        _block(
+            "    refuse:  ", f'docket pod memory refuse {item.id} --pod {item.pod} --reason "<why>"'
+        )
+    )
 
 
 def _render_call(pause: EscalationView, escalations: list[EscalationView]) -> None:
@@ -155,8 +186,8 @@ def _render_call(pause: EscalationView, escalations: list[EscalationView]) -> No
         label = f"{part.part.index}/{part.part.count}" if part.part else ""
         _say(_block(f"    Q {label}: ", rendered.prompt or ""))
         if rendered.options:
-            _say(f"    options: {options_line(rendered.options)}")
-        _say(f"    answer: {answer_command(part.id, rendered.options)}")
+            _say(_block("    options: ", options_line(rendered.options)))
+        _say(_block("    answer: ", answer_command(part.id, rendered.options)))
 
 
 def _render_pause(item: TaskView | EscalationView, escalations: list[EscalationView]) -> None:
@@ -170,25 +201,24 @@ def _render_pause(item: TaskView | EscalationView, escalations: list[EscalationV
         return
     rendered = render_escalation(pause, _LEVEL)
     if pause.kind == "wait":
-        _say(f"    waiting until {pause.expires_at}")
-        _say(f"    resume:  docket task answer {pause.id} --option resume")
+        _say(f"    waiting until {text.clock(pause.expires_at) if pause.expires_at else '-'}")
+        _say(_block("    resume:  ", f"docket task answer {pause.id} --option resume"))
         return
     if pause.kind == "consult" and pause.part is not None and pause.part.count > 1:
         _render_call(pause, escalations)
         return
+    ref = text.short(item.id) if isinstance(item, TaskView) else pause.id
     if pause.kind in ("consult", "input"):
         _say(_block("    Q: ", rendered.prompt or ""))
         if rendered.options:
-            _say(f"    options: {options_line(rendered.options)}")
-        _say(
-            f"    answer: {answer_command(item.id if isinstance(item, TaskView) else pause.task or pause.id, rendered.options)}"
-        )
+            _say(_block("    options: ", options_line(rendered.options)))
+        asked = text.short(item.id) if isinstance(item, TaskView) else pause.task or pause.id
+        _say(_block("    answer: ", answer_command(asked, rendered.options)))
         return
     if rendered.prompt:
         _say(_block("    asks: ", rendered.prompt))
-    ref = item.id if isinstance(item, TaskView) else pause.id
-    _say(f"    approve: docket task answer {ref} --option approve_once")
-    _say(f"    deny:    docket task answer {ref} --option deny")
+    _say(_block("    approve: ", f"docket task answer {ref} --option approve_once"))
+    _say(_block("    deny:    ", f"docket task answer {ref} --option deny"))
 
 
 def _render_item(
@@ -196,29 +226,31 @@ def _render_item(
     *,
     ready: bool = False,
     escalations: list[EscalationView] | None = None,
+    stored: Sequence[EscalationView] = (),
 ) -> None:
     state, command = _state_and_command(item, ready=ready)
     if isinstance(item, EscalationView):
-        _say(f"  {item.kind} {item.id}  pod={item.pod}  role={item.role}")
+        _say(_head(item.id, item.pod, f"{item.kind} by {item.role}"), markup=True)
         _render_pause(item, escalations or [])
         return
-    _say(f"  task {item.id}  pod={item.pod}  {state.replace('_', ' ')}")
-    label = item.description or item.reason or ""
-    if label:
-        _say(_block("    ", label))
+    label = item.description or item.reason or state.replace("_", " ")
+    _say(_head(text.short(item.id), item.pod, label), markup=True)
+    if item.status == "failed":
+        _say(_block("    why: ", _why_failed(item, stored)))
     if state in ("needs_approval", "needs_answer") and item.escalation:
         _render_pause(item, escalations or [])
     else:
-        _say(f"    next: {command}")
+        _say(_block("    next: ", command.replace(item.id, text.short(item.id))))
 
 
 def _render_decided(view: EscalationView) -> None:
     """One decision the pod took alone, with the task it belongs to."""
     rendered = render_escalation(view, _LEVEL)
-    _say(f"  decided {view.kind} {view.id}  pod={view.pod}  task={view.task or '-'}")
+    task = f" for {text.short(view.task)}" if view.task else ""
+    _say(_head(view.id, view.pod, f"decided {view.kind}{task}"), markup=True)
     if rendered.prompt:
         _say(_block("    ", rendered.prompt))
-    _say(f"    {decision_line(view)}")
+    _say(_block("    ", decision_line(view)))
 
 
 def cmd_inbox(
@@ -243,17 +275,19 @@ def cmd_inbox(
     if json_out:
         _contract.emit_json(_json_view(view, ready, memory))
         return
-    ui.header("Inbox")
+    ui.header("inbox")
+    stored = escalation_views() if view.failed else []
     sections: list[tuple[str, list[tuple[TaskView | EscalationView, bool]]]] = [
         (
             "Needs you",
             [(i, False) for i in view.needs_you] + [(t, True) for t in ready],
         ),
         ("Failed", [(i, False) for i in view.failed]),
-        ("Done", [(i, False) for i in view.done_since]),
         ("Running", [(i, False) for i in view.running]),
+        ("Done", [(i, False) for i in view.done_since]),
     ]
     if not memory and not view.decided and not any(items for _, items in sections):
+        ui.console.print()
         ui.dim("Nothing needs you.")
         return
     for title, items in sections:
@@ -261,7 +295,7 @@ def cmd_inbox(
         if items or decided or (memory and title == "Needs you"):
             ui.section(title)
             for item, is_ready in items:
-                _render_item(item, ready=is_ready, escalations=view.escalations)
+                _render_item(item, ready=is_ready, escalations=view.escalations, stored=stored)
             for decision in decided:
                 _render_decided(decision)
             if title == "Needs you":

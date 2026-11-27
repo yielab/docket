@@ -16,6 +16,7 @@ from typer.testing import CliRunner
 
 from docket.governance import approval as _approval
 from docket.interfaces.cli.app import app as _app
+from docket.interfaces.cli.commands import inbox as _inbox_module
 from docket.kernel.home import current_home
 from docket.kernel.operator_contract import Option, QuestionPart, QuestionV11, Recommendation
 from docket.platform import store as _store
@@ -165,6 +166,102 @@ class TestHumanView:
             assert "docket task answer task-a --option approve_once" in out
             assert "docket task answer task-a --option deny" in out
             assert token not in out
+
+
+class TestSectionOrderAndWrapping:
+    def test_the_sections_run_needs_you_failed_running_done(self, tmp_path: Path) -> None:
+        with _seed(tmp_path):
+            put_tasks(
+                "demo",
+                task(id="t-wait", status="waiting_input"),
+                task(id="t-fail", status="failed", reason="boom"),
+                task(id="t-run", status="running"),
+                task(id="t-done", status="done", completed_at="2026-09-28T01:00:00+00:00"),
+            )
+
+            out = _inbox("--peek").output
+
+            order = [out.index(name) for name in ("Needs you", "Failed", "Running", "Done")]
+            assert order == sorted(order)
+
+    def test_a_long_title_wraps_under_the_column_where_the_text_starts(self) -> None:
+        from rich.text import Text
+
+        head = _inbox_module._head("t-1", "demo", "alpha beta gamma delta epsilon", width=33)
+
+        lines = Text.from_markup(head).plain.split("\n")
+        assert lines[0].startswith("  t-1  demo  alpha")
+        assert len(lines) > 1
+        assert all(ln.startswith(" " * 13) and not ln.startswith(" " * 14) for ln in lines[1:])
+        assert all(len(ln) <= 33 for ln in lines)
+
+    def test_a_short_title_is_one_line(self) -> None:
+        from rich.text import Text
+
+        head = _inbox_module._head("t-1", "demo", "do the thing", width=80)
+
+        assert Text.from_markup(head).plain == "  t-1  demo  do the thing"
+
+
+class TestFailedView:
+    _ID = "task-72c18ef7-3d2d-445e-9607-77b03da61274"
+    _REASON = "implementer hop failed: exceeded wall_clock_timeout_s=300.0"
+
+    def _fail(self, unanswered: int) -> None:
+        put_task("demo", task(id=self._ID, status="failed", reason=self._REASON))
+        for n in range(unanswered):
+            token = _approval.approval_create(
+                "demo", "implementer", f"tool call 'bash': rm {n}", context={"tool": "bash"}
+            )
+            opened = _escalations.open_for_approval(
+                token, kind="approval", task_id=self._ID, caused_by=f"call-{n}"
+            )
+            assert _store.settle_escalation(opened.id, "expired")
+
+    def test_the_header_is_lowercase_and_the_item_is_short_id_pod_text(
+        self, tmp_path: Path
+    ) -> None:
+        with _seed(tmp_path):
+            self._fail(0)
+
+            lines = _inbox("--peek").output.splitlines()
+
+            assert lines[1] == "docket - inbox"
+            assert "  task-72c18ef7-3d2d  demo  do the thing" in lines
+            assert "    next: docket task retry task-72c18ef7-3d2d" in lines
+            assert self._ID not in "\n".join(lines)
+
+    def test_a_task_that_failed_after_unanswered_approvals_says_so(self, tmp_path: Path) -> None:
+        with _seed(tmp_path):
+            self._fail(3)
+
+            out = _inbox("--peek").output
+
+            assert (
+                "    why: 3 approvals went unanswered, then the turn ran out of time "
+                "(300s, turnTimeoutS)"
+            ) in out
+
+    def test_one_unanswered_approval_is_singular(self, tmp_path: Path) -> None:
+        with _seed(tmp_path):
+            self._fail(1)
+
+            assert "why: 1 approval went unanswered, then " in _inbox("--peek").output
+
+    def test_a_failure_with_no_approvals_is_just_its_reason(self, tmp_path: Path) -> None:
+        with _seed(tmp_path):
+            self._fail(0)
+
+            assert f"    why: {self._REASON}\n" in _inbox("--peek").output
+
+    def test_json_keeps_the_full_id_and_command(self, tmp_path: Path) -> None:
+        with _seed(tmp_path):
+            self._fail(2)
+
+            item = json.loads(_inbox("--json", "--peek").stdout)["failed"][0]
+
+            assert item["id"] == self._ID
+            assert item["command"] == f"docket task retry {self._ID}"
 
 
 class TestDecidedView:

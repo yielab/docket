@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import typer
+from rich.markup import escape
 
 from docket.agent.ports import UsageDay
 from docket.governance import policy as _policy
@@ -15,14 +16,11 @@ from docket.hops.application import report as _pod_report
 from docket.hops.application.usage import aggregate_usage, last_activity, usage_history
 from docket.hops.gates import profile as _profile
 from docket.interfaces.cli.commands import contract as _contract
+from docket.interfaces.cli.commands import notices as _notices
 from docket.interfaces.cli.commands import service as _service
-from docket.interfaces.cli.commands.setup_sandbox import (
-    _off_label,
-    print_sandbox_block,
-    sandbox_state,
-)
+from docket.interfaces.cli.commands.setup_sandbox import _off_label, sandbox_state
 from docket.interfaces.cli.commands.target import pod_option
-from docket.interfaces.cli.render import ui
+from docket.interfaces.cli.render import text, ui
 from docket.kernel import clock as _clock
 from docket.kernel.home import current_home
 from docket.models.application.endpoint import resolve_profile
@@ -38,7 +36,10 @@ from docket.teams import pod_settings as _pod_settings
 from docket.teams.apply import review as _review
 from docket.teams.fleet import project_ids
 from docket.teams.models import AgentMeta
-from docket.teams.utils import si_format
+from docket.teams.settings import pod_budget
+
+# The filesystem root as cwd: a pod's path prints in its home form, never as "." or "./x".
+_ROOT = Path("/")
 
 
 def pod_ids() -> list[str]:
@@ -242,17 +243,13 @@ def usage_snapshot() -> dict[str, Any]:
     return {"agents": rows}
 
 
-def _seconds(ms: int | None) -> str:
-    return "—" if ms is None else f"{ms / 1000:.1f}s"
-
-
 def _profile_rows(profile: dict[str, Any] | None) -> list[tuple[str, str]]:
-    """The ``Profile`` row under ``lights-out`` and one indented fix per unmet requirement."""
+    """The ``profile`` row under ``lights-out`` and one indented fix per unmet requirement."""
     if not profile:
         return []
     violations = profile["violations"]
-    rows = [("Profile", "lights-out, all requirements met" if not violations else "lights-out")]
-    rows.extend(("", f"{v['requirement']}: {v['fix']}") for v in violations)
+    rows = [("profile", "lights-out, all requirements met" if not violations else "lights-out")]
+    rows.extend(("", escape(f"{v['requirement']}: {v['fix']}")) for v in violations)
     return rows
 
 
@@ -261,7 +258,7 @@ def _command_rows(commands: dict[str, Any] | None) -> list[tuple[str, str]]:
         return []
     rows = [
         (
-            "Commands",
+            "commands",
             f"{commands['allowed']} allowed on {commands['date']} (code {commands['code']})",
         )
     ]
@@ -270,7 +267,7 @@ def _command_rows(commands: dict[str, Any] | None) -> list[tuple[str, str]]:
             (
                 "",
                 f"{commands['changed']} changed in the repository, waiting for your OK: "
-                "docket run asks",
+                f"{ui.styled('accent', 'docket run asks')}",
             )
         )
     return rows
@@ -284,83 +281,174 @@ def _profiles_text(members: list[dict[str, str]]) -> str:
     return " · ".join(f"{m['role']} {m['modelProfile']}" for m in members)
 
 
+def _task_words(tasks: dict[str, Any]) -> str:
+    """The non-zero task counts, ``none queued`` when every one is zero; a failed count reads in
+    ``error`` and a waiting count in ``warn``."""
+    ready = tasks["approvedReady"]
+    pending = f"{tasks['pending']} pending" if tasks["pending"] else ""
+    if ready:
+        pending = f"{pending} ({ready} approved, ready)" if pending else f"{ready} approved, ready"
+    parts = [
+        pending,
+        *(
+            _count_words(tasks[key], label, role)
+            for key, label, role in (
+                ("running", "running", ""),
+                ("waitingApproval", "waiting approval", "warn"),
+                ("waitingInput", "waiting input", "warn"),
+                ("failed", "failed", "error"),
+            )
+            if tasks[key]
+        ),
+    ]
+    return " · ".join(p for p in parts if p) or "none queued"
+
+
+def _count_words(count: int, label: str, role: str) -> str:
+    words = f"{count} {label}"
+    return ui.styled(role, words) if role else words
+
+
+def _budget_words(project: str) -> str:
+    """``<bar> 41% · 20.9k of 50k`` for the pod's cap and the tokens counted against it over its
+    window; empty when the pod has no cap."""
+    cap = pod_budget(project)
+    if cap is None:
+        return ""
+    budget = _pod_report.pod_summary(project)["budget"]
+    spent = int(budget["used"])
+    window = {"day": " today", "week": " this week"}.get(str(budget["window"]), "")
+    bar = ui.bar(spent / cap)
+    return f"{bar} {int(spent / cap * 100)}% · {text.tokens(spent)} of {text.tokens(cap)}{window}"
+
+
+def _finished_words(outcomes: dict[str, Any]) -> str:
+    """``1 done · 1 failed · mean 3m 32s, p95 6m 33s``; ``none yet`` before any task ended."""
+    parts = [
+        f"{outcomes[key]} {label}"
+        for key, label in (("success", "done"), ("failure", "failed"), ("aborted", "aborted"))
+        if outcomes[key]
+    ]
+    if not parts:
+        return "none yet"
+    if outcomes["meanMs"] is not None and outcomes["p95Ms"] is not None:
+        mean = text.duration(outcomes["meanMs"] / 1000)
+        p95 = text.duration(outcomes["p95Ms"] / 1000)
+        parts.append(f"mean {mean}, p95 {p95}")
+    return " · ".join(parts)
+
+
+def _last_run_words(run: dict[str, Any] | None) -> str:
+    if not run:
+        return "none"
+    outcome = {"failed": "error", "succeeded": "success"}.get(run["state"])
+    words = ui.styled(outcome, run["state"]) if outcome else escape(run["state"])
+    line = f"{ui.styled('accent', text.short(run['id']))} {words}"
+    if run.get("finishedAt"):
+        line += f" · {text.clock(str(run['finishedAt']))}"
+    return line
+
+
+def _service_words(running: bool) -> str:
+    if not running:
+        return f"off · {ui.styled('accent', 'docket start')}"
+    port = _service.running_port()
+    return f"running on :{port}" if port else "running"
+
+
+def _sandbox_words(phrase: str) -> str:
+    """``on (landlock, network none)``, or ``off`` in ``error``."""
+    return escape(phrase) if phrase.startswith("on (") else ui.styled("error", "off")
+
+
 def _render_current(summary: dict[str, Any]) -> None:
-    tasks = summary["tasks"]
     usage = summary["usage"]
-    out = summary["outcomes"]
-    roles = ", ".join(member["role"] for member in summary["members"])
-    run = summary["lastRun"]
+    members = summary["members"]
+    roles = ", ".join(member["role"] for member in members)
     tokens = (
-        f"{si_format(usage['input'])} in / {si_format(usage['output'])} out"
+        f"{text.tokens(usage['input'])} in · {text.tokens(usage['output'])} out"
         if usage["input"] or usage["output"]
         else "none yet"
     )
+    member_text = str(summary["memberCount"]) + (f" ({roles})" if roles else "")
+    budget = _budget_words(summary["id"])
     rows = [
-        ("Path", summary["path"] or "—"),
-        ("Status", summary["status"]),
+        ("path", escape(text.path(summary["path"], cwd=_ROOT)) if summary["path"] else ""),
+        ("status", summary["status"]),
         *(
-            [("Paused", f"{summary['pausedReason'] or 'yes'}: docket run --resume clears it")]
+            [
+                (
+                    "paused",
+                    f"{summary['pausedReason'] or 'yes'} · "
+                    f"{ui.styled('accent', 'docket run --resume')} clears it",
+                )
+            ]
             if summary["paused"]
             else []
         ),
-        ("Members", f"{summary['memberCount']} ({roles})"),
-        *([("Model profiles", _profiles_text(summary["members"]))] if summary["members"] else []),
-        (
-            "Tasks",
-            f"{tasks['pending']} pending · {tasks['running']} running · "
-            f"{tasks['waitingApproval']} waiting approval · {tasks['waitingInput']} waiting input"
-            f" · {tasks['failed']} failed",
-        ),
+        ("members", escape(member_text)),
+        *([("models", escape(_profiles_text(members)))] if members else []),
+        ("tasks", _task_words(summary["tasks"])),
         *_command_rows(summary.get("commands")),
         *_profile_rows(summary.get("profile")),
         *(
-            [("Network", f"open by the operator's grant: {summary['networkGrant']}")]
+            [("network", escape(f"open by the operator's grant: {summary['networkGrant']}"))]
             if summary.get("networkGrant")
             else []
         ),
         *(
-            [("Sends", " · ".join(_quota.row_text(row) for row in summary["quotas"]))]
+            [("sends", " · ".join(escape(_quota.row_text(row)) for row in summary["quotas"]))]
             if summary.get("quotas")
             else []
         ),
-        ("Approved, ready", str(tasks["approvedReady"])),
-        ("Tokens", tokens),
-        (
-            "Done / failed / aborted",
-            f"{out['success']} / {out['failure']} / {out['aborted']}"
-            f" · latency mean {_seconds(out['meanMs'])}, p95 {_seconds(out['p95Ms'])}",
-        ),
-        ("Last run", f"{run['id']} {run['state']}" if run else "none"),
-        ("docket start", "running" if summary["running"] else "not running"),
+        ("tokens", tokens),
+        *([("budget", budget)] if budget else []),
+        ("finished", _finished_words(summary["outcomes"])),
+        ("last run", _last_run_words(summary["lastRun"])),
+        ("sandbox", _sandbox_words(summary["isolation"])),
+        ("service", _service_words(summary["running"])),
     ]
-    print_sandbox_block()
+    ui.header("pod", summary["id"])
     ui.console.print()
-    ui.header("Pod", summary["id"])
-    ui.console.print()
-    for label, value in rows:
-        ui.console.print(f"  {label + ':' if label else '':<26}{value}", markup=False)
+    ui.fields(rows)
+    ui.attention(_standing([summary["tasks"]]))
+
+
+def _standing(task_counts: list[dict[str, Any]]) -> list[ui.Notice]:
+    """The standing notices that hold: no endpoint, sandbox off, and nothing notifying you only
+    while some task failed or waits."""
+    needs_you = any(
+        counts[key]
+        for counts in task_counts
+        for key in ("failed", "waitingApproval", "waitingInput")
+    )
+    found = [_notices.no_endpoint(), _notices.sandbox_off()]
+    if needs_you:
+        found.append(_notices.console_only())
+    return [notice for notice in found if notice is not None]
 
 
 def _render_all(summaries: list[dict[str, Any]]) -> None:
-    print_sandbox_block()
+    ui.header("pods")
     ui.console.print()
     if not summaries:
         ui.warn("No initialized projects. Run docket init inside a project directory.")
-        return
-    rows = []
-    for s in summaries:
-        t = s["tasks"]
-        rows.append(
+    else:
+        ui.table(
             [
-                s["id"],
-                s["status"],
-                str(s["memberCount"]),
-                f"{t['pending']} pending / {t['running']} running / "
-                f"{t['waitingApproval'] + t['waitingInput']} waiting / {t['failed']} failed",
-                s["path"] or "—",
-            ]
+                [
+                    escape(s["id"]),
+                    s["status"],
+                    str(s["memberCount"]),
+                    _task_words(s["tasks"]),
+                    escape(text.path(s["path"], cwd=_ROOT)) if s["path"] else ui.unset(),
+                ]
+                for s in summaries
+            ],
+            ["POD", "STATUS", "MEMBERS", "TASKS", "PATH"],
+            width=ui.console.width,
         )
-    ui.table(rows, ["POD", "STATUS", "MEMBERS", "TASKS", "PATH"])
+    ui.attention(_standing([s["tasks"] for s in summaries]))
 
 
 def _history(pods: list[str], days: int, json_out: bool) -> None:
@@ -399,15 +487,19 @@ def _history(pods: list[str], days: int, json_out: bool) -> None:
         )
         return
     if not ordered:
-        ui.dim("No dated session data yet")
+        ui.note("No dated session data yet")
         return
     ui.table(
         [
-            [r.date, str(r.turns), si_format(r.input_tokens), si_format(r.output_tokens)]
+            [r.date, str(r.turns), text.tokens(r.input_tokens), text.tokens(r.output_tokens)]
             for r in ordered
         ],
         ["DATE", "TURNS", "INPUT", "OUTPUT"],
     )
+    trend = ui.spark([r.input_tokens for r in ordered]) if len(ordered) >= 2 else ""
+    if trend:
+        ui.console.print()
+        ui.fields([("trend", trend)])
 
 
 def cmd_status(

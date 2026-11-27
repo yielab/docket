@@ -96,32 +96,32 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 
 | Specification | Version | Status |
 | ------------- | ------- | ------ |
-| Agent Lifecycle | 4.1.1 | Complete |
+| Agent Lifecycle | 4.1.3 | Complete |
 | Agent Loop | 4.25.3 | Implemented and live |
-| API Keys | 2.3.0 | Complete |
-| Audit | 3.5.1 | Implemented |
-| Config Format | 2.14.0 | Implemented |
-| Cost Tracking | 2.2.0 | Implemented, recorded dollars unavailable |
+| API Keys | 2.3.1 | Complete |
+| Audit | 3.5.2 | Implemented |
+| Config Format | 2.14.1 | Implemented |
+| Cost Tracking | 2.2.2 | Implemented, recorded dollars unavailable |
 | Linear Client | 1.1.0 | Implemented against a fake Linear server; not run on a real workspace |
-| Model Profiles | 7.6.0 | Complete |
+| Model Profiles | 7.6.2 | Complete |
 | Observability Export | 3.3.0 | Implemented and live |
-| Pipeline Format | 4.8.0 | Implemented |
-| Pod Blueprints | 4.16.0 | Implemented |
-| Pod Dispatch | 13.1.0 | Implemented |
-| Role Archetypes | 5.13.1 | Implemented |
-| Security Gates | 3.26.0 | Implemented (gate always on; init turns isolation on where a backend is detected) |
-| Service Client | 1.5.0 | Implemented in part (the document, the tools, the call, the writes handling and the OpenAPI 3 or 2 import; not proven against a real service) |
+| Pipeline Format | 4.9.0 | Implemented |
+| Pod Blueprints | 4.16.2 | Implemented |
+| Pod Dispatch | 13.1.2 | Implemented |
+| Role Archetypes | 5.13.2 | Implemented |
+| Security Gates | 3.26.2 | Implemented (gate always on; init turns isolation on where a backend is detected) |
+| Service Client | 1.5.1 | Implemented in part (the document, the tools, the call, the writes handling and the OpenAPI 3 or 2 import; not proven against a real service) |
 | Pod Records | 1.9.0 | Implemented in part (the store, the document, the CLI, the agent tools and the two HTTP read routes; not proven against a live model) |
 | Session History | 1.24.0 | Implemented and live |
 | Session Scoping | 4.0.1 | Complete |
-| Telegram Integration | 5.0.0 | Implemented |
+| Telegram Integration | 5.0.1 | Implemented |
 | Trace Store | 6.1.1 | Implemented and live |
-| Workspace Structure | 4.3.0 | Complete |
-| CLI Interface | 5.23.0 | Complete |
+| Workspace Structure | 4.3.1 | Complete |
+| CLI Interface | 5.25.0 | Complete |
 | MCP Client | 3.3.1 | Implemented and wired to the live turn path |
 | Runtime Library | 3.0.0 | Implemented (artifact-tested; **not published to any index**) |
 | MCP Server | 3.0.1 | Implemented |
-| CLI JSON Shapes | 6.0.0 | Complete |
+| CLI JSON Shapes | 6.0.2 | Complete |
 | docket-meta schema | 6.0.0 | Complete |
 | Docket Store | 3.5.0 | Implemented |
 | Operator API | 7.32.0 | Implemented (Phase 43, ADR 0027) |
@@ -130,7 +130,7 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 | Input Validation | 2.2.0 | Implemented |
 | Test Framework | 5.8.0 | Active |
 | Starter Journey | 2.1.0 | Implemented |
-| Operator Loop | 3.7.1 | Implemented |
+| Operator Loop | 3.7.3 | Implemented |
 | User Stories | 2.3.1 | Active |
 
 ## Tools

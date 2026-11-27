@@ -1,4 +1,4 @@
-"""The interaction contract every command follows: confirm, emit JSON, hint.
+"""The interaction contract every command follows: confirm, ask, emit JSON, hint.
 
 Off a TTY nothing prompts: a missing confirmation is a one-line refusal naming the flag that
 supplies it.
@@ -21,8 +21,18 @@ def is_tty() -> bool:
     return sys.stdin.isatty()
 
 
+def _read(prompt: str) -> str | None:
+    """One line from the operator; ``None`` on end of input or Ctrl-C, after a newline."""
+    try:
+        return input(prompt)
+    except (EOFError, KeyboardInterrupt):
+        sys.stdout.write("\n")
+        return None
+
+
 def confirm(action: str, *, yes: bool, typed: str | None = None) -> bool:
-    """True when the operator confirmed ``action``; refuses (exit 1) off a TTY without consent."""
+    """True when the operator confirmed ``action``; refuses (exit 1) off a TTY without consent.
+    End of input on a TTY is a refusal."""
     if yes:
         return True
     if not is_tty():
@@ -30,8 +40,22 @@ def confirm(action: str, *, yes: bool, typed: str | None = None) -> bool:
         ui.error(f"{action} needs confirmation", f"Re-run with {flag}")
         raise typer.Exit(1)
     if typed is not None:
-        return input(f"{action}. Type {typed} to confirm: ").strip() == typed
-    return input(f"{action}. Continue? [y/N]: ").strip().lower() in ("y", "yes")
+        reply = _read(f"{action}. Type {typed} to confirm: ")
+        return reply is not None and reply.strip() == typed
+    reply = _read(f"{action}. Continue? [y/N]: ")
+    return reply is not None and reply.strip().lower() in ("y", "yes")
+
+
+def ask(question: str, *, default: bool) -> bool:
+    """One optional yes/no on a terminal. Enter takes ``default``; end of input or Ctrl-C
+    answers no; off a terminal it returns ``default`` without reading."""
+    if not is_tty():
+        return default
+    reply = _read(f"{question} {'[Y/n]' if default else '[y/N]'}: ")
+    if reply is None:
+        return False
+    answer = reply.strip().lower()
+    return default if not answer else answer in ("y", "yes")
 
 
 def emit_json(obj: object) -> None:

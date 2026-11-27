@@ -1,8 +1,7 @@
 EXIT:0
 
-Sandbox
-ok Tool-call gate: always active (policy engine + high-risk command classifier)
-Backend: docker
-Sandbox   off. The agent's commands run with your user's permissions.
-          Turn it on: docket setup sandbox on
-Network: none (default), not enforced: isolation off, egress is open
+docket - sandbox
+  tool-call gate  always active (policy engine + high-risk command classifier)
+  backend         docker
+  isolation       off. The agent's commands run with your user's permissions. Turn it on: docket setup sandbox on
+  network         none (default), not enforced: isolation off, egress is open

@@ -1,10 +1,10 @@
 # Agent Lifecycle Specification
 
-**Version**: 4.1.1
+**Version**: 4.1.3
 **Status**: Complete. Pods and their members are created, shown, added to, reset, removed and
 deleted as described below; `docket init --from` provisions pods from a spec file (see
 Declarative Provisioning).
-**Last Updated**: 2026-11-03
+**Last Updated**: 2026-11-27
 
 ## Purpose
 
@@ -63,8 +63,9 @@ This specification does NOT cover:
 9. **SHOULD** give each member the model the role-to-model policy resolves for its role at
    provisioning time, shown in the creation output (model-profiles.spec.md)
 10. **MUST NOT** bootstrap the workstation home. When no model endpoint is ready, `docket init`
-    **MUST** still build the team and end with a `No model endpoint yet` warning and the single
-    next step `docket setup`; the endpoint, baseline policies and security posture are
+    **MUST** still build the team and say so in its attention zone (`x No model endpoint -
+    docket setup provider add <name>`), ending with the single next step `docket setup`; the
+    endpoint, baseline policies and security posture are
     `docket setup`'s (api/cli-interface.spec.md)
 11. **MAY** initialize a pod with a custom description, only through a `--from` entry's
     `description` field; `docket init` has no description option
@@ -109,8 +110,11 @@ without unregistering anyone.
 1. The pod name and, per member, its id, role and model with where the model comes from (`policy`,
    or `pod overlay` when the pod's own role overlay defines the role)
 2. Each implementer's `verifyCmd`
-3. Every pod setting with its value and source (`set` or `default`), the approval mode the
-   dispatcher will resolve for this caller, the pipeline source and the network mode and scope
+3. The pod settings that are not at their default, each with its value and source (`set`,
+   `pipeline` or `default`) and one line counting the rest (`22 settings at their defaults:
+   docket pod show --all`; `--all` lists every setting), then a dispatch block with the approval
+   mode the dispatcher will resolve for this caller, the pipeline source, the network mode and
+   scope, and the web and search reach
 4. `configSource`, `configDigest` and `drift` when the pod was applied from a directory
 
 `docket pod show <member>` **MUST** display that member's whole effective configuration: workspace
@@ -223,11 +227,19 @@ docket pod delete [--confirm <pod>] [--pod <pod>]
 
 ```bash
 $ docket init mywebsite ~/projects/website
--> Provisioning 'build' pod 'mywebsite' (lead, implementer)...
-ok   mywebsite-lead  [lead]  anthropic/claude-haiku-4-5
-ok   mywebsite-implementer  [implementer]  anthropic/claude-sonnet-4-6
+docket - pod mywebsite
+ok Pod created · 2 members · sandbox on (landlock, network none)
 
-ok Pod 'mywebsite' created with 2 members!
+  lead -> implementer -> (reviewer)
+
+MEMBER                 ROLE         MODEL
+mywebsite-lead         lead         anthropic/claude-haiku-5-5
+mywebsite-implementer  implementer  anthropic/claude-sonnet-5-5
+
+x No model endpoint - docket setup provider add <name>
+! Nothing notifies you beyond this console - docket setup notify enable desktop
+- next steps: docket pod show · docket pod add reviewer
+-> Next: docket setup
 ```
 
 ### Resetting a Member

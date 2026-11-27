@@ -1,8 +1,8 @@
 # API Key Management Specification
 
-**Version**: 2.3.0
+**Version**: 2.3.1
 **Status**: Complete
-**Last Updated**: 2026-11-02
+**Last Updated**: 2026-11-27
 
 ## Purpose
 
@@ -146,8 +146,8 @@ docket setup secret remove <name>                           # Delete a stored se
 ```bash
 $ docket setup provider add anthropic
 Enter value for ANTHROPIC_API_KEY (hidden):
-✓ Provider anthropic: https://api.anthropic.com/v1
-✓ lead -> anthropic/claude-haiku-4-5, implementer -> anthropic/claude-sonnet-4-6
+✓ Provider anthropic · https://api.anthropic.com/v1
+✓ lead -> anthropic/claude-haiku-5-5, implementer -> anthropic/claude-sonnet-5-5
 → Next: docket setup
 ```
 

@@ -159,7 +159,7 @@ Example: docket task add "fix the login redirect"
 - `--pod`, `-p` — Pod name; default: DOCKET_POD, then the pod whose codebase contains the current directory
 
 
-The pod's task queue with status and the worktree path when one exists.
+The pod's task queue: short id, status, priority and what each task is.
 
 Example: docket task list --json
 
@@ -209,6 +209,8 @@ Example: docket task diff task-04ff
 
 - `--tail` — Follow until the session ends
 
+- `--all` — Print every event, not only the steps a person follows
+
 - `--export` — Print the raw JSONL
 
 - `--json` — Emit the events as JSON
@@ -216,7 +218,7 @@ Example: docket task diff task-04ff
 - `--pod`, `-p` — Pod name; default: DOCKET_POD, then the pod whose codebase contains the current directory
 
 
-The task's trace: every tool call, model call, token usage and approval, in order.
+The task's trace: each tool call, model call and approval, in order.
 
 Example: docket task trace task-04ff --tail
 
@@ -375,6 +377,8 @@ Manage this project's pod: members, settings and configuration.
 - `[member]` — A member id, for its full configuration
 
 - `--json` — Emit JSON
+
+- `--all` — List every setting, not only those set away from their default
 
 - `--pod`, `-p` — Pod name; default: DOCKET_POD, then the pod whose codebase contains the current directory
 
@@ -602,7 +606,7 @@ Example: docket pod plan --pipeline review.yaml
 
 - `[text]` — The command, input or output text to judge
 
-- `--role` — Role the call would run as
+- `--role` — Role the call would run as (default: the first member that holds the tool)
 
 - `--hook` — pre_input | pre_tool_call | pre_output (default: `pre_tool_call`)
 
@@ -617,7 +621,7 @@ Example: docket pod plan --pipeline review.yaml
 
 Would the pod's rules allow this? A dry run; no traces are written.
 
-The tool goes through the same gate function a live call does: the command classifier for an exec tool, the high-risk classes for any other tool that acts, an ask for a tool that acts outside the machine, and the policy hook for all. TEXT is the tool's first required argument. With --posture, no text or role: it prints the three powers the pod holds and warns when it holds all three.
+The tool goes through the same gate function a live call does: the command classifier for an exec tool, the high-risk classes for any other tool that acts, an ask for a tool that acts outside the machine, and the policy hook for all. TEXT is the tool's first required argument. Without --role it checks as the pod's first member that holds the tool and says which role that was. With --posture, no text or role: it prints the three powers the pod holds and warns when it holds all three.
 
 Example: docket pod check "git push origin production" --role implementer
 
@@ -882,6 +886,11 @@ Example: docket setup shell zsh
 ### setup provider
 
 **Usage:** `docket setup provider`
+
+**Arguments & options:**
+
+- `--json` — Emit JSON
+
 
 Model endpoints and their credentials.
 
@@ -1897,7 +1906,9 @@ No command emits any other exit code today.
 | `DOCKET_SECRETS_BACKEND` | Stored-secret backend: `file` (default, `secrets.json`) or `keyring` (secret-tool/libsecret) | `file` |
 | `DOCKET_KEYRING_SERVICE` | The libsecret service name secrets are stored under when `DOCKET_SECRETS_BACKEND=keyring` | `docket-cli` |
 | `DOCKET_NO_TRACE` | Set to `1` to disable trace-store writes | unset (tracing on) |
-| `NO_COLOR` | Any value switches output to plain mode (no colour, ASCII symbols) | unset |
+| `NO_COLOR` | Any value switches output to plain mode (no colour, ASCII symbols); wins over `FORCE_COLOR` | unset |
+| `FORCE_COLOR` | Any value but `0` keeps colour when stdout is not a terminal; output still does not wrap | unset |
+| `TERM` | `dumb` switches output to plain mode | (the terminal's) |
 | `DOCKET_POD` | Pod a command acts on when `--pod` is not given | unset (the pod whose codebase contains the current directory) |
 | `DOCKET_NO_HINTS` | Set to `1` to silence the closing `Next:` line | unset |
 | `DOCKET_NO_EXPORT` | Set to `1` to disable every export queue/flush action | unset (export on) |

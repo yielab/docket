@@ -204,6 +204,111 @@ class TestPodShowTextUnchangedWithNoPodScope:
             assert "  Tools denied:  bash, edit, process_output, process_stop, write\n" in text
 
 
+class TestPodShowSettingsAndDispatch:
+    """`pod show` lists what was set; `--all` lists every setting; Dispatch is a field block."""
+
+    def test_a_new_pod_lists_no_setting_and_counts_the_defaults(self, tmp_path: Path) -> None:
+        with _seed(tmp_path):
+            total = len(pod_report.pod_report("demo")["settings"])
+            code, out = _show()
+        assert code == 0, out
+        assert "None" not in out and "False" not in out
+        assert "maxReworkCycles" not in out
+        assert f"{total} settings at their defaults: docket pod show --all" in out
+
+    def test_a_set_setting_is_listed_with_its_source(self, tmp_path: Path) -> None:
+        with _seed(tmp_path):
+            total = len(pod_report.pod_report("demo")["settings"])
+            assert invoke_pod(["set", "maxReworkCycles", "2", "--pod", "demo"]).exit_code == 0
+            code, out = _show()
+        assert code == 0, out
+        row = next(ln for ln in out.splitlines() if ln.strip().startswith("maxReworkCycles"))
+        assert row.split()[:2] == ["maxReworkCycles", "2"] and len(row.split()) == 3
+        assert f"{total - 1} more at their defaults: docket pod show --all" in out
+
+    def test_all_lists_every_setting_and_marks_the_unset_ones(self, tmp_path: Path) -> None:
+        with _seed(tmp_path):
+            keys = list(pod_report.pod_report("demo")["settings"])
+            code, out = _show("--all")
+        assert code == 0, out
+        listed = [ln.split()[0] for ln in out.splitlines() if ln.split()]
+        assert all(key in listed for key in keys)
+        assert "None" not in out and "False" not in out
+        assert "at their defaults" not in out
+
+    def test_dispatch_states_each_fact_with_its_command_on_the_same_row(
+        self, tmp_path: Path
+    ) -> None:
+        with _seed(tmp_path):
+            code, out = _show()
+        assert code == 0, out
+        rows = {ln.split()[0]: ln.strip() for ln in out.splitlines() if ln.split()}
+        assert "Approval mode:" not in out and "Web:" not in out
+        for label in ("approval", "pipeline", "network", "web", "search"):
+            assert label in rows, label
+        assert rows["web"].split("  ", 1)[1].split() == (
+            [
+                "no",
+                "host",
+                "allowed",
+                "docket",
+                "pod",
+                "set",
+                "fetchDomains",
+                "<host>",
+                "--pod",
+                "demo",
+            ]
+        )
+        assert rows["search"].split() == [
+            "search",
+            "none",
+            "docket",
+            "setup",
+            "search",
+            "searxng",
+            "--pod",
+            "demo",
+        ]
+        assert not any("->" in ln for ln in rows.values() if not ln.startswith("needs"))
+
+    def test_a_pod_with_no_researcher_carries_no_search_advice(self, tmp_path: Path) -> None:
+        with _seed(tmp_path):
+            code, out = _show()
+        assert code == 0, out
+        assert "SearXNG" not in out and "Brave" not in out
+
+    def test_a_pod_with_a_researcher_prints_the_search_advice_once_as_a_note_after_the_block(
+        self, tmp_path: Path
+    ) -> None:
+        with _seed(tmp_path):
+            assert invoke_pod(["add", "researcher", "--pod", "demo"]).exit_code == 0
+            code, out = _show()
+        assert code == 0, out
+        lines = out.splitlines()
+        assert out.count("SearXNG") == 1
+        at = next(i for i, ln in enumerate(lines) if "SearXNG" in ln)
+        assert at > next(i for i, ln in enumerate(lines) if ln.strip().startswith("search "))
+        assert lines[at].startswith(("· ", "- "))
+        assert "docket setup search brave --pod demo" in lines[at]
+        needs = [ln.strip() for ln in lines if ln.strip().startswith("needs search-host")]
+        assert needs == [
+            "needs search-host: no search service -> docket setup search searxng --pod demo"
+        ]
+
+    def test_a_pod_with_the_sandbox_off_ends_on_the_attention_line(self, tmp_path: Path) -> None:
+        with _seed(tmp_path):
+            code, out = _show()
+        assert code == 0, out
+        last = out.rstrip().splitlines()[-1]
+        assert "Sandbox off" in last and last.endswith("docket setup sandbox on")
+
+    def test_json_still_carries_the_whole_search_reason(self, tmp_path: Path) -> None:
+        with _seed(tmp_path):
+            report = json.loads(_show("--json")[1])
+        assert report["search"]["reason"].startswith("no search service: SearXNG is free")
+
+
 class TestPodShowScopeLabels:
     """Every resolved value in `--json` names which scope -- built-in, global (the
     operator's `~/.docket` overlay), or pod (this pod's own `config/`) -- produced it."""

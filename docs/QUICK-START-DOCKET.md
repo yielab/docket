@@ -67,22 +67,18 @@ install fails, the previous one keeps working.
 ## 2. Register a model
 
 docket never guesses an endpoint, so the first thing to do is tell it which model to use. Run
-`docket setup`: it prints what is configured and what is missing, and on a terminal asks for the
-missing model endpoint first. Answer `local` for a server on this machine:
+`docket setup`: it prints a checklist of what is configured and what is missing, and on a
+terminal asks for the missing model endpoint first. Answer `local` for a server on this machine:
 
 ```text
 $ docket setup
-docket setup
-PIECE               STATE     DETAIL                              COMMAND
-model endpoint      missing   lead ->                             docket setup provider add <name>
-                              anthropic/claude-haiku-5-5:
-                              ANTHROPIC_API_KEY is required for
-                              the resolved endpoint
-notifications       optional  console only (nobody is told)       docket setup notify enable desktop
-sandbox             optional  off; backend found: landlock        docket setup sandbox on
-shell completion    optional  not enabled                         docket setup shell zsh
-background service  optional  not running                         docket start
-Provider [local]: local
+  (the wordmark)
+x model endpoint      no key for anthropic (ANTHROPIC_API_KEY)  docket setup provider add <name>
+- notifications       console only (nobody is told)             docket setup notify enable desktop
+- sandbox             off; backend found: landlock              docket setup sandbox on
+- shell completion    not enabled                               docket setup shell zsh
+- background service  not running                               docket start
+Provider [local] (also anthropic, openai; all: docket setup provider list): local
 ```
 
 Without a terminal, register the endpoint in one command:
@@ -93,7 +89,7 @@ docket setup provider add local http://127.0.0.1:8081/v1 \
 ```
 
 ```text
-ok Provider local: http://127.0.0.1:8081/v1
+ok Provider local · http://127.0.0.1:8081/v1 · model local-model
 ok Installed 1 baseline policy
 ok lead -> local/local-model, implementer -> local/local-model
 -> Next: docket setup
@@ -104,7 +100,7 @@ ok lead -> local/local-model, implementer -> local/local-model
 provider's preset, so every role resolves to `local/local-model`. Without a preset the built-in
 role policy would still route the Lead and Implementer to a hosted model you may have no key
 for; `--no-preset` skips it and `docket setup model preset <name>` applies one later. Run
-`docket setup` again: the `model endpoint` row now reads ready.
+`docket setup` again: the `model endpoint` line now starts with `ok` and names the roles' models.
 
 An endpoint registered without a credential gets the `local` model profile, which cuts one tool
 result at a small share of the context window you gave with `--ctx`, so a small-context server
@@ -135,11 +131,8 @@ docket init --recipe secure-build
 ```
 
 ```text
--> Provisioning 'build' pod 'myapp' (lead, implementer)...
-ok   myapp-lead  [lead]  local/local-model
-ok   myapp-implementer  [implementer]  local/local-model
 
-docket - Apply plan myapp <- .../templates/recipes/secure-build
+docket - apply plan myapp <- .../templates/recipes/secure-build
 A read-only security vetter gates the Implementer's change behind an explicit APPROVE, with one bounded rework cycle.
   roles 1 · policies 1 · members 1 · pipeline secure-build · plugins 0 · skills 1 · settings 0
   [add] role: security-vetter
@@ -149,29 +142,30 @@ A read-only security vetter gates the Implementer's change behind an explicit AP
   [add] pipeline: pipeline.yaml
 ok Applied 5 change(s) to pod 'myapp' from .../templates/recipes/secure-build.
 
-ok Pod 'myapp' created with 3 members!
-  - myapp-lead
-  - myapp-implementer
-  - myapp-security-vetter
+docket - pod myapp
+ok Pod created · 3 members · sandbox on (landlock, network none)
 
-  docket pod show        # inspect the pod
-  docket pod add reviewer # add a role
+  lead -> implementer -> (reviewer)
 
-! Only console is on, and console sends nothing.
-  A parked task waits unseen until you run docket inbox.
-  Before running unattended, enable a channel:
-    docket setup notify enable desktop                   # this machine
-    docket setup notify enable ntfy --set topic=<topic>  # your phone
+MEMBER                 ROLE             MODEL
+myapp-lead             lead             local/local-model
+myapp-implementer      implementer      local/local-model
+myapp-security-vetter  security-vetter  local/local-model
 
-This machine
-Sandbox   on (landlock, network none)
+! Nothing notifies you beyond this console - docket setup notify enable desktop
+- next steps: docket pod show · docket pod add reviewer
+-> Next: docket setup
 ```
 
 The pod is named after the directory (`myapp`), and each member's id is the pod name plus its
 role. The first `init` on a machine also creates the shared foundation (global state, baseline
 policies). Every later `init` creates one pod for one repository, and from then on every command
 run inside that repository finds its pod by where you stand; outside it, pass `--pod <name>`. The
-last lines say how you will be told when a task needs you (step 7) and whether the sandbox is on.
+first line says whether the sandbox is on. The flow line draws the pod's route (a role the pod
+lacks is shown in parentheses), and the lines after the table are what still needs your
+attention: here, how you will be told when a task needs you (step 7). With no model endpoint
+registered (step 2), a line `x No model endpoint - docket setup provider add <name>` leads that
+zone.
 Two other ways to start:
 
 | You have | Run | You get |
@@ -196,28 +190,28 @@ docket pod plan                       # what would run, resolved against the rea
 ok Set verify command for myapp-implementer: 'python3 -m pytest -q'
 -> Next: docket pod show
 
-docket - Pipeline plan myapp
-Source: bound pipeline (hash 45f7aaf31d1f...)
+docket - plan myapp
+  source  bound pipeline (hash 45f7aaf31d1f...)
 
 Pipeline: secure-build
-  [plan] role=lead -> myapp-lead [gate: none]
-  [build] role=implementer -> myapp-implementer [gate: mechanical(verifyCmd)]
-  [vet] role=security-vetter -> myapp-security-vetter [gate: verdict(approve, rework->build)]
+  1. plan  myapp-lead (role lead)
+  2. build myapp-implementer (role implementer)   gate: its verify command
+  3. vet   myapp-security-vetter (role security-vetter)   gate: approve or send back to build
 
 Limits
-  plan  300s (default)
-  build  900s (step)
-  vet  300s (default)
-  rounds  200 (default)
-  toolCalls  400 (default)
-  budgetTokens  none
+  plan clock    5m 00s (default)
+  build clock   15m 00s (step)
+  vet clock     5m 00s (default)
+  rounds        200 (default)
+  tool calls    400 (default)
+  token budget  none
 ```
 
-Each line under `Pipeline` is one step: its name, the role and member that work it, and the gate
-after it. `mechanical(verifyCmd)` is the exit code of your verify command; `verdict(approve,
-rework->build)` is the vetter's verdict, which can send the task back to `build`. `Limits` shows
-how long each hop may take and where that value comes from, the guards on model rounds and tool
-calls, and the pod's token cap (none yet).
+Each numbered line under `Pipeline` is one step: its name, the member that works it (with its
+role) and the gate after it. `gate: its verify command` is the exit code of your verify command;
+`gate: approve or send back to build` is the vetter's verdict, which can send the task back to
+`build`. `Limits` shows how long each hop may take and where that value comes from, the guards on
+model rounds and tool calls, and the pod's token budget (none yet).
 
 ---
 
@@ -232,19 +226,22 @@ docket run
 ```
 
 ```text
--> Running 1 pending task(s) through: lead → implementer → security-vetter
-ok   [task-6e046891-e910-4778-92ce-4560364bfaa9] done — 3 hop(s)
-ok 1 done · 0 failed · 36.3k tokens
+▶ 1 pending task · lead -> implementer -> security-vetter
+ok task-6e046891-e910 done · 3 hops · 48s
+ok 1 done · 36.3k tokens (35.1k in · 1.2k out)
 -> Next: docket status
-!   Only console is on, and console sends nothing.
-  A parked task waits unseen until you run docket inbox.
-  Before running unattended, enable a channel:
-    docket setup notify enable desktop                   # this machine
-    docket setup notify enable ntfy --set topic=<topic>  # your phone
 ```
 
-The token count is measured, and docket shows no dollar figure. The warning is step 7's subject.
-An agent may also stop to ask you a question instead of guessing; the task then waits as
+The first line is the banner: how many tasks will run and the route they take. Each task gets one
+line, with its short id, its hops and how long it took; the next line is the total, which names
+only the counts that are not zero (`1 done`, or `1 done · 1 failed`). The token count is measured,
+and docket shows no dollar figure. A hop whose member has no verify command gets one note under
+its task line (`no verify command for <member>: the gate was skipped`). On a terminal the run also
+narrates itself on stderr: `▶ <task id> …` when a task starts, `  ▶ <hop> …` as each hop starts,
+and `  ✓ <hop> <time> · <tokens>` as it ends, which replaces the start line (`--progress` asks for
+them through a pipe). When a task fails, waits for you or is blocked, `run` adds one `⚠` line
+after the total and before `→ Next:` if only the console channel is on
+(`! Nothing notifies you beyond this console - …`), and that warning is step 7's subject. An agent may also stop to ask you a question instead of guessing; the task then waits as
 `waiting_input`, `docket inbox` shows the question with its id, and `docket task answer <id>
 --option <option-id>` answers it so the next `docket run` continues the task.
 
@@ -278,8 +275,8 @@ summary: the task's state, its trace (every model call, tool call and token coun
 the audit log (every gate decision, hash-chained so an edit or deletion shows):
 
 ```bash
-docket task list                          # the queue: state, worktree per task
-docket task show <id>                     # one task's whole story: hops, evidence, runs, worktree
+docket task list                          # the queue: id, state, priority, description
+docket task show <id>                     # one task's whole story: hops, runs, worktree, what may ask you
 docket task trace <id> --tail             # that task's session, step by step (Ctrl-C stops watching)
 docket log                                # every gate decision and operator action
 docket log verify                         # the audit chain hashes clean
@@ -317,14 +314,15 @@ docket pod check 'git push origin production' --role implementer
 ```
 
 ```text
-  Hook:   pre_tool_call
-  Role:   implementer
-  Text:   git push origin production
-  Result: ask
-  Reason: matches high-risk action class 'prod-deploy': Production deploys and release pushes
+docket - check myapp
+  hook    pre_tool_call
+  role    implementer
+  text    git push origin production
+  result  ask
+  reason  matches high-risk action class 'prod-deploy': Production deploys and release pushes
 ```
 
-`Result: ask` means the call needs a person's approval before it runs. In a `docket run` from a
+`result  ask` means the call needs a person's approval before it runs. In a `docket run` from a
 terminal, docket shows the request and asks you in place; you can also answer it from anywhere
 with `docket task answer <escalation-id> --option approve_once` (or `deny`), over HTTP, MCP or
 Telegram. Left unanswered, the wait times out and the call is denied, with an
@@ -415,7 +413,7 @@ git add .docket && git commit -m "Add: the myapp agent team"
 With the rule and the route above, the plan reads:
 
 ```text
-docket - Apply plan myapp <- .docket
+docket - apply plan myapp <- .docket
   roles 1 · policies 2 · members 2 · pipeline secure-build · plugins 0 · skills 1 · settings 0
   [skip] role: security-vetter
   [add] policy: no-curl.yaml
@@ -424,6 +422,7 @@ docket - Apply plan myapp <- .docket
   [skip] member: implementer
   [skip] member: security-vetter
   [replace] pipeline: pipeline.yaml
+  [skip] setting: verify
 ```
 
 `docket pod update` applies the directory; `docket start` and routines never read it. `docket
@@ -457,8 +456,9 @@ console sends nothing: it is the terminal you are already looking at. Unattended
 **parks** its task and waits, silently, until you run `docket inbox` or the approval expires
 (after 24 hours by default) and the task fails. The health report of `docket setup --fix` counts
 a home with pods and no
-delivering channel as a critical issue, and `docket init`, `docket run` and `docket start` print
-the same warning. The one shortcut: `init` run from a terminal with a desktop session asks
+delivering channel as a critical issue, `docket start` prints the warning, and `docket init` ends
+its attention lines with `! Nothing notifies you beyond this console`, a line `docket run` repeats
+after a run that left a task failed, waiting or blocked. The one shortcut: `init` run from a terminal with a desktop session asks
 `Enable desktop notifications now? [Y/n]` and, on yes, turns `desktop` on and sends a test
 notification so you see it work. Otherwise, pick the channel you need:
 

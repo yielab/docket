@@ -89,14 +89,15 @@ def _write_trace(task_id: str, *events: tuple[str, dict[str, Any]]) -> None:
 
 
 class TestTaskShow:
-    def test_prints_the_worktree_path_and_the_exact_diff_command(self, tmp_path: Path) -> None:
+    def test_prints_the_worktree_path_and_the_diff_command(self, tmp_path: Path) -> None:
         with _seed_worktree_task(tmp_path) as seeded:
             result = _runner.invoke(app, ["task", "show", seeded["id"], "--pod", "demo"])
 
             assert result.exit_code == 0, result.output
             assert str(seeded["wt"]) in result.output
-            assert f"git -C {seeded['wt']} diff {seeded['base']}" in result.output
-            assert "merge docket/demo/t1" in result.output
+            assert f"docket task diff {seeded['id'][:18]}" in result.output
+            assert "git merge docket/demo/t1" in result.output
+            assert "GIT_DIR=" not in result.output
 
     def test_a_task_without_a_worktree_prints_no_worktree_block(self, tmp_path: Path) -> None:
         with _seed_pod(tmp_path):
@@ -155,7 +156,8 @@ class TestShowRunExitCode:
             result = _runner.invoke(app, ["task", "show", run_id])
 
             assert result.exit_code == 1
-            assert run_id in result.output
+            assert run_id[:17] in result.output
+            assert run_id not in result.output
 
     def test_a_succeeded_run_exits_zero(self, tmp_path: Path) -> None:
         with _seed_pod(tmp_path):
@@ -287,7 +289,33 @@ class TestTaskAdd:
 
             task_id = TaskRepository.for_pod("demo").list()[0].id
             assert result.exit_code == 0, result.output
-            assert f"[{task_id}] Fix [/bold] in [red] mode" in result.output
+            assert "  Fix [/bold] in [red] mode" in result.output.splitlines()
+            assert task_id not in result.output
+
+    def test_the_result_names_the_short_id_and_the_pod_with_the_text_under_it(
+        self, tmp_path: Path
+    ) -> None:
+        with _seed_pod(tmp_path):
+            text = "Add a subtract(a, b) function to calc.py"
+
+            result = _runner.invoke(app, ["task", "add", text, "--pod", "demo"])
+
+            short = TaskRepository.for_pod("demo").list()[0].id[:18]
+            lines = result.output.splitlines()
+            assert lines[:2] == [f"ok Queued {short} for demo", f"  {text}"]
+            assert lines[-1] == "-> Next: docket run"
+
+    def test_a_long_text_stays_whole_on_its_own_line_and_the_result_stays_short(
+        self, tmp_path: Path
+    ) -> None:
+        with _seed_pod(tmp_path):
+            text = "Rename the helper module " * 8
+
+            result = _runner.invoke(app, ["task", "add", text.strip(), "--pod", "demo"])
+
+            lines = result.output.splitlines()
+            assert lines[0].startswith("ok Queued task-") and lines[0].endswith(" for demo")
+            assert lines[1] == f"  {text.strip()}"
 
     def test_an_invalid_brief_enqueues_nothing(self, tmp_path: Path) -> None:
         with _seed_pod(tmp_path):
@@ -315,11 +343,13 @@ class TestTaskAdd:
             assert stored.brief is not None
             assert stored.brief.objective == "fix the flaky test"
 
-    def test_a_clean_pod_says_nothing_will_ask(self, tmp_path: Path) -> None:
+    def test_a_clean_pod_prints_no_forecast(self, tmp_path: Path) -> None:
         with _seed_pod(tmp_path):
             result = _runner.invoke(app, ["task", "add", "x", "--pod", "demo"])
 
-            assert _interruptions.NOTHING_WILL_ASK in result.output
+            assert "may ask you" not in result.output.lower()
+            assert _interruptions.NOTHING_WILL_ASK not in result.output
+            assert len(result.output.splitlines()) == 3
 
     def test_a_pipeline_gate_is_named_in_the_summary(self, tmp_path: Path) -> None:
         with _seed_pod(tmp_path):
@@ -327,8 +357,8 @@ class TestTaskAdd:
 
             result = _runner.invoke(app, ["task", "add", "x", "--pod", "demo"])
 
-            assert "May ask you:" in result.output
-            assert "docket task show" in result.output
+            short = TaskRepository.for_pod("demo").list()[0].id[:18]
+            assert f"- may ask you: 1 pipeline gate - docket task show {short}" in result.output
 
     def test_counts_are_pluralised(self, tmp_path: Path) -> None:
         with _seed_pod(tmp_path):
@@ -343,7 +373,7 @@ class TestTaskAdd:
 
             result = _runner.invoke(app, ["task", "add", "x", "--pod", "demo"])
 
-            assert "May ask you: 1 pipeline gate, 2 policies -- see" in result.output
+            assert "- may ask you: 1 pipeline gate, 2 policies - docket task show" in result.output
 
     def test_the_six_addressing_flags_are_stored_on_the_task(self, tmp_path: Path) -> None:
         with _seed_pod(tmp_path):
@@ -377,7 +407,9 @@ class TestTaskAdd:
             assert (first.exit_code, second.exit_code) == (0, 0)
             assert len(tasks) == 1
             assert "already queued" in second.output
-            assert tasks[0].id in second.output
+            assert tasks[0].id[:18] in second.output
+            assert tasks[0].id not in second.output
+            assert "Next:" not in second.output
 
     @pytest.mark.parametrize(
         "flags",
@@ -394,16 +426,39 @@ class TestTaskAdd:
 
 
 class TestTaskTrace:
-    def test_prints_the_tool_name_on_tool_call_lines(self, tmp_path: Path) -> None:
+    def test_all_prints_the_tool_name_on_tool_call_lines(self, tmp_path: Path) -> None:
         with _seed_pod(tmp_path):
             record = task(description="x")
             put_task("demo", record)
             _write_trace(record.id, ("tool_call", {"tool": "grep", "callId": "c1"}))
 
-            result = _runner.invoke(app, ["task", "trace", record.id, "--pod", "demo"])
+            result = _runner.invoke(app, ["task", "trace", record.id, "--all", "--pod", "demo"])
 
             assert result.exit_code == 0, result.output
             assert "tool=grep" in result.output
+
+    def test_the_default_view_leaves_out_the_machinery_and_shows_the_command(
+        self, tmp_path: Path
+    ) -> None:
+        with _seed_pod(tmp_path):
+            record = task(description="x")
+            put_task("demo", record)
+            call = {"tool": "bash", "callId": "c1", "arguments": json.dumps({"command": "ls -la"})}
+            _write_trace(
+                record.id,
+                ("request_fit", {"status": "unknown_window"}),
+                ("context_composed", {"hop": "lead"}),
+                ("prompt_composed", {"sections": []}),
+                ("tool_call", call),
+                ("tool_result", {"tool": "bash", "callId": "c1", "ok": True}),
+            )
+
+            result = _runner.invoke(app, ["task", "trace", record.id, "--pod", "demo"])
+
+            assert result.exit_code == 0, result.output
+            for hidden in ("request_fit", "context_composed", "prompt_composed"):
+                assert hidden not in result.output
+            assert "bash ls -la" in result.output
 
     def test_model_text_with_markup_tags_prints_literally(self, tmp_path: Path) -> None:
         with _seed_pod(tmp_path):
@@ -412,7 +467,7 @@ class TestTaskTrace:
             text = "ok [/bold] then [red]x[/red] for [task-1]"
             _write_trace(record.id, ("tool_result", {"text": text}))
 
-            result = _runner.invoke(app, ["task", "trace", record.id, "--pod", "demo"])
+            result = _runner.invoke(app, ["task", "trace", record.id, "--all", "--pod", "demo"])
 
             assert f"text={text}" in result.output
 
@@ -423,6 +478,19 @@ class TestTaskTrace:
             _write_trace(record.id, ("session_start", {}), ("session_end", {"status": "done"}))
 
             result = _runner.invoke(app, ["task", "trace", record.id, "--tail", "--pod", "demo"])
+
+            assert result.exit_code == 0, result.output
+            assert "ended: done" in result.output
+
+    def test_tail_with_all_prints_the_event_lines(self, tmp_path: Path) -> None:
+        with _seed_pod(tmp_path):
+            record = task(description="x")
+            put_task("demo", record)
+            _write_trace(record.id, ("session_start", {}), ("session_end", {"status": "done"}))
+
+            result = _runner.invoke(
+                app, ["task", "trace", record.id, "--tail", "--all", "--pod", "demo"]
+            )
 
             assert result.exit_code == 0, result.output
             assert "session_end" in result.output
@@ -520,7 +588,7 @@ class TestShowForecast:
             result = _runner.invoke(app, ["task", "show", record.id, "--pod", "demo"])
 
             assert "step 'implementer' has an approval gate" in result.output
-            assert "approvalMode resolves to" in result.output
+            assert "The task parks until you answer" in result.output
 
     def test_json_lists_the_interruption_kinds(self, tmp_path: Path) -> None:
         with _seed_pod(tmp_path):

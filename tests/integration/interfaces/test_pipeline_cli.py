@@ -113,7 +113,8 @@ class TestPipelinePlanCli:
         assert result.exit_code == 0
         assert "Pipeline: sample" in result.output
         assert "build" in result.output
-        assert f"Source: file '{f}'" in result.output
+        assert "source  file '" in result.output
+        assert str(f) in "".join(result.output.split())  # a long path may wrap inside its column
 
     def test_a_pipeline_file_without_kind_is_planned(self, tmp_path: Path) -> None:
         _write_meta("demo-lead")
@@ -128,13 +129,13 @@ class TestPipelinePlanCli:
         f.write_text(_VALID_PIPELINE.replace("    verify:", "    model: strong\n    verify:"))
         result = _plan("--pipeline", str(f))
         assert result.exit_code == 0
-        assert "model=strong" in result.output
+        assert "model strong" in result.output
 
     def test_default_pipeline_plan_names_the_built_in_source(self) -> None:
         _write_meta("demo-lead")
         result = _plan()
         assert result.exit_code == 0
-        assert "Source: built-in default" in result.output
+        assert "source  built-in default" in result.output
 
     def test_blueprint_pipeline_plan_names_the_blueprint_source(self) -> None:
         _write_meta("demo-lead", {"blueprint": "respond"})
@@ -142,7 +143,7 @@ class TestPipelinePlanCli:
             _write_meta(f"demo-{role}")
         result = _plan()
         assert result.exit_code == 0
-        assert "Source: blueprint 'respond'" in result.output
+        assert "source  blueprint 'respond'" in result.output
 
     def test_bound_pipeline_plan_names_the_bound_source(self, tmp_path: Path) -> None:
         from docket.interfaces.cli.commands.pod_settings import _pod_config_set_pipeline
@@ -156,7 +157,7 @@ class TestPipelinePlanCli:
         result = _plan()
 
         assert result.exit_code == 0
-        assert "Source: bound pipeline (hash " in result.output
+        assert "source  bound pipeline (hash " in result.output
         assert "Pipeline: sample" in result.output
 
     def test_invalid_custom_file_is_an_error(self, tmp_path: Path) -> None:
@@ -173,13 +174,14 @@ class TestPipelinePlanCli:
         f.write_text(_TIMED_PIPELINE)
 
         result = _plan("--pipeline", str(f))
+        flat = " ".join(result.output.split())
 
         assert result.exit_code == 0
-        assert "build  1200s (step)" in result.output
-        assert "review  600s (pod)" in result.output
-        assert "rounds  200 (default)" in result.output
-        assert "toolCalls  400 (default)" in result.output
-        assert "budgetTokens  none" in result.output
+        assert "build clock 20m 00s (step)" in flat
+        assert "review clock 10m 00s (pod)" in flat
+        assert "rounds 200 (default)" in flat
+        assert "tool calls 400 (default)" in flat
+        assert "token budget none" in flat
 
     def test_plan_names_the_default_clock_and_the_pod_token_cap(self, tmp_path: Path) -> None:
         _write_meta("demo-lead", {"budgetTokens": 500000})
@@ -189,9 +191,10 @@ class TestPipelinePlanCli:
         f.write_text(_TIMED_PIPELINE)
 
         result = _plan("--pipeline", str(f))
+        flat = " ".join(result.output.split())
 
-        assert "review  300s (default)" in result.output
-        assert "budgetTokens  500000" in result.output
+        assert "review clock 5m 00s (default)" in flat
+        assert "token budget 500k" in flat
 
     def test_plan_json_carries_the_same_limits(self, tmp_path: Path) -> None:
         _write_meta("demo-lead", {"turnTimeoutS": 600, "budgetTokens": 500000})

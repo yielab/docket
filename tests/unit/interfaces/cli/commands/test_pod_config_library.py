@@ -76,8 +76,8 @@ class TestPodCheck:
                 "check", "git push origin production", "--role", "implementer", "--pod", "demo"
             )
             assert result.exit_code == 0
-            assert "Result:" in result.output
-            assert "Result: allow" not in result.output
+            assert " result " in result.output
+            assert " result  allow" not in result.output
 
     def test_a_read_only_command_is_allowed(self, tmp_path: Path) -> None:
         with _seed_pod(tmp_path):
@@ -92,9 +92,9 @@ class TestPodCheck:
             )
             assert result.exit_code == 2
 
-    def test_the_role_is_required(self, tmp_path: Path) -> None:
+    def test_the_text_is_required(self, tmp_path: Path) -> None:
         with _seed_pod(tmp_path):
-            assert _pod_run("check", "ls", "--pod", "demo").exit_code == 2
+            assert _pod_run("check", "--pod", "demo").exit_code == 2
 
 
 class TestPodApply:
@@ -380,6 +380,58 @@ class TestRecipeRows:
             )
             == "pipelines+records+routines"
         )
+
+
+class TestLibraryTables:
+    """The three library lists are `ui` tables: whole cells, one column grid, no `print(`."""
+
+    def test_every_recipe_row_starts_its_brings_cell_in_the_header_column(self) -> None:
+        names = [r["name"] for r in json.loads(_pod_run("recipes", "--json").output)]
+        assert max(len(n) for n in names) >= 22
+        lines = _pod_run("recipes").output.splitlines()
+        header = next(ln for ln in lines if ln.lstrip().startswith("NAME"))
+        column = header.index("BRINGS")
+        for name in names:
+            row = next(ln for ln in lines if ln.lstrip().startswith(name + " "))
+            assert row[column - 1] == " " and row[column] != " ", row
+
+    def test_recipes_of_one_scope_say_it_once_and_drop_the_column(self) -> None:
+        out = _pod_run("recipes").output
+        assert "docket - recipes" in out
+        assert "SCOPE" not in out
+        assert "shipped recipes" in out and "docket pod recipes <name>" in out
+
+    def test_recipes_of_two_scopes_keep_the_scope_column(self, tmp_path: Path) -> None:
+        with _seed_pod(tmp_path):
+            mine = current_home().user_recipes_dir / "mine"
+            mine.mkdir(parents=True)
+            (mine / "pod.yaml").write_text("kind: pod\nname: mine\n", encoding="utf-8")
+            out = _pod_run("recipes").output
+        assert "SCOPE" in out and "operator" in out
+
+    def test_a_brings_cell_is_comma_separated_words(self) -> None:
+        assert (
+            _pod_config_library._brings_cell(_summary(roles=1, policies=1, members=1))
+            == "roles, policies, members"
+        )
+
+    def test_a_role_description_is_whole(self) -> None:
+        out = _pod_run("roles").output
+        full = {r["name"]: r["description"] for r in json.loads(_pod_run("roles", "--json").output)}
+        assert "Built-in:" not in out and "Starter library:" not in out
+        assert "docket pod roles <name>" in out
+        assert " ".join(full["reviewer"].split()) in " ".join(out.split())
+
+    def test_a_policy_action_and_description_are_whole(self, tmp_path: Path) -> None:
+        with _seed_pod(tmp_path):
+            _policy.install_policies()
+            out = _pod_run("policies", "--pod", "demo").output
+            rows = json.loads(_pod_run("policies", "--json", "--pod", "demo").output)
+        flat = " ".join(out.split())
+        assert "docket - policies" in out
+        for row in rows:
+            assert row["id"] in flat and row["action"] in flat
+            assert " ".join(row["description"].split()) in flat
 
 
 class TestPodExportIntoTeams:

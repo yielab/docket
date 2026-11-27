@@ -148,7 +148,7 @@ def test_init_without_an_endpoint_builds_the_team_and_points_at_setup(
 
         captured = capsys.readouterr()
         assert rc == 0
-        assert "No model endpoint yet" in captured.out
+        assert "No model endpoint" in captured.out
         assert "docket setup" in captured.err
         assert (Home(home).projects_dir / "demo-lead").is_dir()
         assert not Home(home).model_registry_file.exists()
@@ -167,6 +167,6 @@ def test_init_with_an_endpoint_does_not_mention_setup(
 
         captured = capsys.readouterr()
         assert rc == 0
-        assert "No model endpoint yet" not in captured.out
+        assert "No model endpoint" not in captured.out
         assert json.loads(Path(current_home().fleet_file).read_text())["agents"]
         assert os.path.isdir(current_home().projects_dir)

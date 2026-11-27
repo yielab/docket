@@ -1,9 +1,9 @@
 # Role Archetypes Specification
 
-**Version**: 5.13.1
+**Version**: 5.13.2
 **Status**: Implemented. Three built-in and six starter archetypes ship; a pod overlay
 adds or overrides roles; `deniedTools` is enforced by name and by capability on every turn.
-**Last Updated**: 2026-11-15
+**Last Updated**: 2026-11-27
 
 ## Purpose
 
@@ -698,11 +698,19 @@ docket pod roles
 docket pod roles reviewer
 ```
 
+`docket pod roles` prints `docket · roles` and a table with the columns `NAME`, `SOURCE`
+(`built-in`, `starter` or `pod:<p>`), `SCOPE`, `CLASS` (`cheap` or `strong`), `GATE` and
+`DESCRIPTION`, one row per role, then a note counting them by source (`10 roles (3 built-in, 6
+starter): docket pod roles <name> shows one`). `docket pod roles reviewer` prints `docket · role
+reviewer`, a `source:` line and the definition.
+
 ### Applying a custom archetype
 
 ```bash
 docket pod update ./producer.yaml
-# Applied role 'producer' to pod 'myapp'.
+# the plan (`[add] role: producer`), then
+# ok Applied role 'producer' to pod 'myapp'
+# -> Next: docket pod show
 ```
 
 ### Validating before applying

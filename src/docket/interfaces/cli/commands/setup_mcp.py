@@ -63,7 +63,7 @@ def cmd_list(json_out: bool = typer.Option(False, "--json", help="Emit JSON")) -
     if not servers:
         ui.info("No MCP servers configured.")
         return
-    ui.header("MCP servers")
+    ui.header("mcp servers")
     rows = []
     for cfg in servers:
         env = ", ".join(f"{k}=****" for k in sorted(cfg.env)) or "-"
@@ -179,7 +179,7 @@ def cmd_accept(name: str = typer.Argument(..., help="Server name")) -> None:
     except ValueError as exc:
         ui.error(str(exc))
         raise typer.Exit(1) from exc
-    ui.header(f"MCP server '{name}': accepted")
+    ui.header("mcp server", f"{name}: accepted")
     for change in changes:
         if change.kind == "changed" and change.old == change.new:
             ui.info(f"  changed  {change.tool}: input schema changed")

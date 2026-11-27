@@ -1,7 +1,5 @@
 EXIT:0
 
-Guardrail Policies
-
+docket - policies
 ! No policies installed
 -> Run: docket setup
-

@@ -49,7 +49,8 @@ NO_BACKEND = "needs isolation: PDFs, and the web on a folder team, are not read:
 
 
 def _needs_lines(output: str) -> list[str]:
-    return [line.strip() for line in output.splitlines() if line.strip().startswith("needs ")]
+    lines = [line.strip().removeprefix("- ") for line in output.splitlines()]
+    return [line for line in lines if line.startswith("needs ")]
 
 
 def _init_web_research(tmp_path: Path) -> tuple[int, str]:

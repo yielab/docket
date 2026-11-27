@@ -1,9 +1,9 @@
 # Operator Loop Specification
 
-**Version**: 3.7.1
+**Version**: 3.7.3
 **Status**: Implemented. Every requirement area below is on the live path: the inbox, the
 outbound channels, resolve and answers, the interruption forecast, pre-grants and consultations.
-**Last Updated**: 2026-11-08
+**Last Updated**: 2026-11-27
 
 ## Purpose
 
@@ -386,8 +386,9 @@ CloudEvents 1.0 structured-mode shape. Area 6.1 holds the remaining dialects.
     exists and informational otherwise (`--json` carries `checks.notifications {ok,
     delivering}`); bare `docket setup`'s report shows a `notifications` piece (`console only
     (nobody is told)`, command `docket setup notify enable desktop`); `docket start`
-    prints it once at startup; `docket init` prints it after the created summary; `docket run`
-    prints it after the post-run flush when that flush found events. No surface enables a
+    prints it once at startup; `docket init` words it in one line of its attention zone (`!
+    Nothing notifies you beyond this console - docket setup notify enable desktop`); `docket run`
+    prints that line after the total when a task failed, waits or is blocked. No surface enables a
     channel on its own. Two offers are allowed, each acting only on a yes: `docket init` on a
     TTY where desktop notifications are available asks `Enable desktop notifications now?
     [Y/n]` (yes is the default) and then enables `desktop` and delivers one `channel.test` event
@@ -505,19 +506,26 @@ running a dispatch.
      context for how an ask would be handled, never itself something that asks;
    - every enabled `kind: channel` document whose capabilities include `notify`, kind
      `"channel"`.
-2. `docket task show <ref>` MUST render the forecast under `May ask you`: the
-   `"policy"`/`"pipeline_gate"` items (the ones that can pause a task) as the
-   headline list, the resolved `approvalMode`/expiry as one context line, and the high-risk
-   classes (`Always enforced:`) and enabled notifying channels (`Will notify:`) each in their
-   own labelled section, shown regardless of whether the headline is empty. With `--json`, it
-   MUST carry the same items as an `interruptions` list of `{"kind", "description", "detail"}`
-   objects beside the task's other fields. The caller default is `wait` on a TTY, else `park`.
-3. When the headline list is empty, the forecast MUST print `Nothing in this pod will ask you.`
+2. `docket task show <ref>` MUST render the forecast only for a task that has not finished
+   (`pending`, `running`, `waiting_input` or `waiting_approval`), as a `May ask you` section after
+   the task's other sections, in at most three lines: the `"policy"`/`"pipeline_gate"` items (the
+   ones that can pause a task) one per line as `- <description>`, then the resolved
+   `approvalMode`/expiry as one context line. When the items do not fit, the section lists the
+   first ones and ends with `and <n> more: docket task show <short-id> --json`. One note closes
+   the section and names where the rest lives: `always asked: docket setup sandbox classes
+   · who is notified: docket setup notify list`. A task that is `done`, `failed`, `blocked` or
+   `cancelled` MUST print no `May ask you` section. The human view MUST NOT list the high-risk
+   classes (`Always enforced`) or the enabled notifying channels (`Will notify`); the same items
+   (the classes and the channels included) stay complete in the `interruptions` list of
+   `{"kind", "description", "detail"}` objects that `--json` carries beside the task's other
+   fields, whatever the task's state. The caller default is `wait` on a TTY, else `park`.
+3. When the headline list is empty, the section MUST print `Nothing in this pod will ask you.`
    in place of that list.
-4. `docket task add` MUST print one additional summary line after queuing: `Nothing in this pod
-   will ask you.` when the same headline list is empty, else `May ask you: <n> <kind>, ... --
-   see: docket task show <short-id>` (kinds sorted, counts grouped by kind with `_` rendered as
-   a space and the noun pluralised by count: `1 policy`, `2 policies`, `2 pipeline gates`).
+4. `docket task add` MUST print, after the result line `ok Queued <short id> for <pod>` and the
+   task text on the next line, one note only when the headline list is not empty:
+   `may ask you: <n> <kind>, ... · docket task show <short-id>` (kinds sorted, counts grouped by
+   kind with `_` rendered as a space and the noun pluralised by count: `1 policy`, `2 policies`,
+   `2 pipeline gates`). When the headline list is empty it MUST print no such note.
 5. `docket task pregrant <ref> "<command>" [--tool bash]`, `POST /tasks/<id>/pregrants` (body
    `{"pod", "command", "tool"?, "actor"?}`) and MCP `task_pregrant(project, task_id, command,
    tool="bash")` MUST each call `record_pregrant(project, task_id, command, tool=tool,
@@ -789,9 +797,11 @@ keeps no copy of it, and every surface prints from it.
     escalation of the task: the title, the prompt, the option ids with labels and the command
     that answers it (`docket task answer <task> --option <id>` for a question, `docket task answer
     <esc-id> --option approve_once` / `--option deny` otherwise). `docket run`'s progress view
-    prints one line for each pause a task opens during that run, read from the record when
-    `escalation_asked` is traced: for an approval, gate or changed check `⏸ <role> wants: <prompt>
-    · <esc-id> · denies in <time left> · docket task answer <esc-id> --option approve_once`; for a
+    prints each pause a task opens during that run, read from the record when
+    `escalation_asked` is traced: for an approval, up to three lines (`⏸ <role> wants to run: <call>`,
+    `  why: <reason>`, `  answer: docket task answer <esc-id> --option approve_once · denies in
+    <time left>`; a gate or changed check prints `⏸ <role> needs approval: <prompt>` and the
+    answer line); for a
     question `⏸ <role> asks: <title>: <prompt> · options <ids> (recommended <id>) · docket task
     answer <task> --option <id>`, the `options` part only when the pause offers any (a pause
     already open before the run, or a consult the pod decided alone, prints none). On a TTY the

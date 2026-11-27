@@ -97,7 +97,7 @@ class TestPipedReport:
 
             assert result.exit_code == 1
             assert "docket setup provider add" in result.stdout + result.stderr
-            assert "missing" in result.stdout
+            assert "x model endpoint" in result.stdout
             assert _files(home) == before
 
     def test_json_carries_the_report_and_the_same_exit_code(self, tmp_path: Path) -> None:
@@ -118,6 +118,61 @@ class TestPipedReport:
             assert report.endpoint.ok is False
             assert report.endpoint.command
             assert _files(home) == before
+
+
+class TestReportIsAChecklist:
+    def test_the_missing_piece_leads_and_no_column_header_is_drawn(self, tmp_path: Path) -> None:
+        with _home(tmp_path):
+            result = _runner.invoke(app, ["setup"])
+
+            rows = [ln for ln in result.stdout.splitlines() if ln.startswith(("x ", "ok ", "- "))]
+            assert rows[0].startswith("x model endpoint")
+            assert all(not ln.startswith("x ") for ln in rows[1:] if ln.startswith("ok "))
+            assert "PIECE" not in result.stdout and "STATE" not in result.stdout
+
+    def test_a_satisfied_piece_is_ok_after_the_missing_ones(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with _home(tmp_path):
+            _ready_optionals(monkeypatch)
+
+            rows = _runner.invoke(app, ["setup"]).stdout.splitlines()
+
+            marks = [ln.split()[0] for ln in rows if ln.startswith(("x ", "ok "))]
+            assert marks == ["x", "ok", "ok", "ok", "ok"]
+
+    def test_the_first_run_is_a_banner_and_a_later_run_a_header(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with _home(tmp_path):
+            _reachable(monkeypatch)
+            _ready_optionals(monkeypatch)
+            monkeypatch.setattr(_contract, "is_tty", lambda: True)
+
+            first = _runner.invoke(app, ["setup"], input="local\n").stdout.splitlines()
+            later = _runner.invoke(app, ["setup"]).stdout.splitlines()
+
+            assert "docket setup" in first and "docket - setup" not in first
+            assert "docket - setup" in later and "docket setup" not in later
+
+    def test_piped_it_is_a_header_never_a_drawing(self, tmp_path: Path) -> None:
+        with _home(tmp_path):
+            lines = _runner.invoke(app, ["setup"]).stdout.splitlines()
+
+            assert "docket - setup" in lines and "docket setup" not in lines
+
+    def test_the_provider_question_names_three_and_points_at_the_list(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with _home(tmp_path):
+            monkeypatch.setattr(_contract, "is_tty", lambda: True)
+
+            out = _runner.invoke(app, ["setup"], input="").stdout
+
+            assert (
+                "Provider [local] (also anthropic, openai; all: docket setup provider list):" in out
+            )
+            assert "Providers:" not in out
 
 
 class TestScriptedTerminal:
@@ -155,6 +210,32 @@ class TestScriptedTerminal:
 
             assert result.exit_code == 0
             assert "Ready" in result.stdout
+
+    def test_leaving_the_first_question_ends_the_flow_with_the_reports_exit_code(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with _home(tmp_path) as home:
+            monkeypatch.setattr(_contract, "is_tty", lambda: True)
+
+            result = _runner.invoke(app, ["setup"], input="")
+
+            assert result.exit_code == 1
+            assert "Aborted" not in result.stdout + result.stderr
+            assert "docket setup provider add" in result.stdout + result.stderr
+            assert not Home(home).providers_file.exists()
+
+    def test_leaving_an_optional_question_still_ends_ready(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with _home(tmp_path):
+            _reachable(monkeypatch)
+            monkeypatch.setattr(_contract, "is_tty", lambda: True)
+            assert _runner.invoke(app, ["setup"], input="local\n").exit_code == 0
+
+            result = _runner.invoke(app, ["setup"], input="")
+
+            assert result.exit_code == 0
+            assert "Aborted" not in result.stdout + result.stderr
 
     def test_an_unreachable_endpoint_ends_the_flow_with_exit_1(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -195,7 +276,7 @@ class TestTelegramStep:
                 )
 
             monkeypatch.setattr(_setup_notify, "enable_telegram", _record)
-            monkeypatch.setattr(_setup, "_ask", lambda q: q == "Set up Telegram?")
+            monkeypatch.setattr(_contract, "ask", lambda q, *, default: q == "Set up Telegram?")
             monkeypatch.setattr("builtins.input", lambda _p="": "42")
             monkeypatch.setattr(getpass, "getpass", lambda _p="": "t")
             report = _setup.Readiness(

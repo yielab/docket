@@ -130,7 +130,9 @@ class TestProviderAdd:
 
             assert result.exit_code == 0, result.stdout + result.stderr
             out = " ".join(result.output.split())
-            assert "pod shop: implementer local/local-model -> anthropic/" in out
+            assert "Moved 1 agent in 1 pod to this provider's models" in out
+            assert "POD ROLE WAS NOW" in out
+            assert "shop implementer local/local-model anthropic/" in out
             assert "--no-preset" in out
 
     def test_no_preset_leaves_the_role_rows_alone(
@@ -177,6 +179,38 @@ class TestProviderAdd:
             result = _runner.invoke(app, ["setup", "model", "set", "unicorn", "anthropic/claude-x"])
 
             assert result.exit_code == 1
+
+
+class TestBareGroupsAndRanks:
+    def test_a_bare_provider_lists_the_providers_and_exits_0(self, tmp_path: Path) -> None:
+        with _home(tmp_path):
+            bare = _runner.invoke(app, ["setup", "provider"])
+            listed = _runner.invoke(app, ["setup", "provider", "list"])
+
+            assert bare.exit_code == 0, bare.output
+            assert bare.stdout == listed.stdout
+            assert "NAME" in bare.stdout and "anthropic" in bare.stdout
+
+    def test_the_policy_has_a_header_and_one_rank_value_when_all_three_are_one_model(
+        self, tmp_path: Path
+    ) -> None:
+        with _home(tmp_path):
+            same = "local/x"
+            _mp.write_registry({"rank.economy": same, "rank.standard": same, "rank.premium": same})
+
+            out = _runner.invoke(app, ["setup", "model"]).stdout
+
+            assert "docket - models" in out or "docket · models" in out
+            ranks = next(ln for ln in out.splitlines() if ln.strip().startswith("ranks"))
+            assert ranks.split() == ["ranks", same]
+            assert "->" not in ranks
+
+    def test_distinct_ranks_print_as_a_chain(self, tmp_path: Path) -> None:
+        with _home(tmp_path):
+            out = _runner.invoke(app, ["setup", "model"]).stdout
+
+            ranks = next(ln for ln in out.splitlines() if ln.strip().startswith("ranks"))
+            assert ranks.count("->") == 2
 
 
 class TestProviderAddAdvertisedModel:
@@ -231,6 +265,24 @@ class TestProviderAddAdvertisedModel:
             assert result.exit_code == 0, result.stdout + result.stderr
             assert self._row("custom") == "local-model"
             assert "no model advertised" in result.stdout
+
+    def test_a_served_file_path_prints_its_base_name_only(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The note and the success line name the model by base name; the stored id stays whole."""
+        with _home(tmp_path):
+            self._probe(monkeypatch, ("/srv/models/big.gguf", "small", "other"))
+
+            result = _runner.invoke(
+                app, ["setup", "provider", "add", "custom", "http://127.0.0.1:1/v1"]
+            )
+
+            assert result.exit_code == 0, result.stdout + result.stderr
+            assert "big.gguf" in result.stdout
+            assert "/srv/models" not in result.stdout + result.stderr
+            assert "also advertises" not in result.stdout
+            assert "small" in result.stdout and "other" in result.stdout
+            assert self._row("custom") == "/srv/models/big.gguf"
 
     def test_explicit_model_wins_over_the_advertisement(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

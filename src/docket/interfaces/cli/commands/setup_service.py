@@ -53,7 +53,7 @@ def cmd_list(json_out: bool = typer.Option(False, "--json", help="Emit JSON")) -
     if not services:
         ui.info("No services configured.")
         return
-    ui.header("Services")
+    ui.header("services")
     ui.table(
         [
             [
