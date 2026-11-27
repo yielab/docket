@@ -16,6 +16,9 @@ MAX_DESCRIPTION = 20000
 MAX_QUESTION = 500
 MAX_LINE = 120
 MARKER = "docket-ref: "
+UNSEEN_CALL = (
+    "The call being approved is not shown here; read it in docket first: docket inbox --peek.\n"
+)
 APPROVAL_KINDS = frozenset({"approval", "gate", "check_changed"})
 QUESTION_KINDS = frozenset({"consult", "input"})
 _NOTE_KEYS = ("note", "answer", "text")
@@ -76,10 +79,13 @@ def escalation_comment(view: dict[str, Any], task_id: str, privacy: str) -> str:
     kind = str(view.get("kind", ""))
     count = f"{len(options)} option{'' if len(options) == 1 else 's'}"
     tail = marker(task_id, f"esc/{view['id']}")
+    if view.get("outward") is True:
+        return _outward_comment(view, task_id, tail)
+    unseen = UNSEEN_CALL if kind in APPROVAL_KINDS else ""
     if privacy != "actions":
         head = f"docket: task {task_id} is waiting for an answer (escalation {view['id']}, {kind}, {count})."
         reply = "Reply with /answer <number> to choose one; the options are listed in docket."
-        return f"{head}\n{reply}\n\n{tail}"
+        return f"{head}\n{unseen}{reply}\n\n{tail}"
     who = ", ".join(p for p in (_line(view.get("role")), _line(view.get("step"))) if p)
     head = (
         f"docket: task {task_id} asks ({kind}, escalation {view['id']}{'; ' + who if who else ''})."
@@ -91,8 +97,14 @@ def escalation_comment(view: dict[str, Any], task_id: str, privacy: str) -> str:
         label = _line(option.get("label")) or _line(option.get("id"))
         detail = _line(option.get("description")) if kind in QUESTION_KINDS else ""
         parts.append(f"{number}. {label}" + (f" - {detail}" if detail else ""))
-    parts.append("Reply with /answer <number> [note].")
+    parts.append(f"{unseen}Reply with /answer <number> [note].")
     return "\n".join(parts) + f"\n\n{tail}"
+
+
+def _outward_comment(view: dict[str, Any], task_id: str, tail: str) -> str:
+    head = f"docket: task {task_id} is waiting for an approval of an outward action (escalation {view['id']})."
+    rest = "It is decided in docket, where the whole call can be read: docket inbox --peek. Reply with /stop to stop the task."
+    return f"{head}\n{rest}\n\n{tail}"
 
 
 def blocked_comment(task: dict[str, Any]) -> str:

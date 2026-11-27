@@ -118,7 +118,9 @@ class Poller:
             return
         view = self._docket.escalation(asked[-1][1])
         options = view.get("options") or []
-        if view.get("state") != "pending" or not 1 <= command.number <= len(options):
+        if view.get("state") != "pending" or view.get("outward") is True:
+            return
+        if not 1 <= command.number <= len(options):
             return
         content = render.answer_content(view, command.note)
         self._docket.answer(view["id"], options[command.number - 1]["id"], content, actor)

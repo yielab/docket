@@ -24,6 +24,11 @@ was read from, are in `specs/functional/linear-client.spec.md`.
   `/answer <n> [note]` (n is the option's number). Any other comment, and every comment from
   anyone else, is ignored and never reaches docket.
 
+An approval's comment says that the call being approved is not shown in Linear and is to be read
+in docket first (`docket inbox --peek`). An approval of an outward action (one that acts outside
+the machine) cannot be answered from Linear at all: its comment offers only `/stop`, and an
+`/answer` on it is ignored.
+
 It never changes an issue's state, labels or assignee, never merges, and configures no pod.
 
 ## Why `/start` as well as the label

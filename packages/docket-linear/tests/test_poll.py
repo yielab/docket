@@ -330,3 +330,21 @@ def test_an_approval_is_answered_by_its_number_like_any_question(make_rig: MakeR
 
 def test_the_fixtures_the_fake_serves_are_the_captured_bodies() -> None:
     assert fixture("escalation-consult")["prompt"] == QUESTION
+
+
+def test_an_outward_approval_is_never_answered_from_linear(make_rig: MakeRig) -> None:
+    rig = make_rig()
+    issue = handed_over(rig)
+    rig.poll()
+    rig.docket.ask("task-1", "escalation-approval")
+    rig.docket.escalations["esc-1"]["outward"] = True
+    rig.poll()
+
+    rig.linear.say(issue, LISTED, "/answer 1")
+    rig.poll()
+    rig.poll()
+
+    waiting = [c for c in comments(rig, issue) if "esc-1" in c]
+    assert len(waiting) == 1 and "/answer" not in waiting[0]
+    assert rig.docket.posted("/escalations/") == []
+    assert rig.docket.escalations["esc-1"]["state"] == "pending"

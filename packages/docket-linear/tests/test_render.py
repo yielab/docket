@@ -129,3 +129,26 @@ def test_an_answer_note_goes_under_the_field_the_question_declares() -> None:
     assert render.answer_content(view("escalation-input"), "ok") == {"answer": "ok"}
     assert render.answer_content(view("escalation-consult"), "") is None
     assert render.answer_content(view("escalation-consult", requestedSchema=None), "go") is None
+
+
+def test_an_ordinary_approval_says_its_call_is_unseen_at_both_levels() -> None:
+    for level in ("minimal", "actions"):
+        text = render.escalation_comment(view("escalation-approval"), "task-1", level)
+
+        assert "/answer <number>" in text
+        assert "not shown here" in text and "docket inbox --peek" in text
+
+
+def test_a_question_is_not_told_its_call_is_unseen() -> None:
+    assert "not shown here" not in render.escalation_comment(
+        view("escalation-consult"), "t", "actions"
+    )
+
+
+def test_an_outward_approval_is_decided_in_docket_and_offers_only_stop() -> None:
+    for level in ("minimal", "actions"):
+        text = render.escalation_comment(view("escalation-approval", outward=True), "task-1", level)
+
+        assert "outward action" in text and "decided in docket" in text
+        assert "/answer" not in text and "/stop" in text
+        assert render.marker_key(text) == "task-1/esc/esc-1"
