@@ -21,9 +21,9 @@
 > **Phase 75 opened 2026-11-26** (D-93, accepted by the maintainer the same day): the gaps of ROADMAP §5.2
 > that this repository can close now, as cards below; the ones that wait for a release, a credential or a go are
 > cards with `BLOCKED` and what they need.
-> **Wave 75-A merged 2026-11-27** (seven cards, Sonnet workers, not pushed): P75-1 to P75-7 are done. What is left
-> is blocked outside the repository: P75-8 (the runs of the role measurement), P75-9 (a real Linear workspace) and
-> P75-10 (a clean-machine install after the tag).
+> **Wave 75-A merged 2026-11-27** (seven cards, Sonnet workers, not pushed): P75-1 to P75-7 are done, and P75-8 (the
+> role measurement) the same day on the maintainer's go. What is left is blocked outside the repository: P75-9 (a
+> real Linear workspace) and P75-10 (a clean-machine install after the tag).
 > **Phase 74 closed 2026-11-23** (no new decision; not pushed): the code defects a documentation audit found, six
 > cards on Sonnet workers. Its section is archived and what it leaves open is under "Phase 74" and "Documentation
 > audit" in the follow-ups below.
@@ -298,7 +298,8 @@ from `main`.
 
 ### P75-8 — The three roles against one role with a gate: the runs and the note
 
-**Status:** BLOCKED (needs the maintainer's go for the remote runs) · **Model:** integrator · **Size:** L
+**Status:** DONE 2026-11-27 (the maintainer's go for the hosted runs given the same day) · **Model:** integrator ·
+**Size:** L
 - **Done 2026-11-27, a local pilot** (commit `e5b2aee0`, the regression suite on the local model, three trials;
   `internal-docs/baselines/evals-v2/e5b2aee0/p75-8-team` and `p75-8-solo-gate`): on the six tasks both variants can
   run, `team` passed 16 of 18 trials and `solo-gate` 12 of 18 (paired difference -22.2 points, 95% -62.4 to +17.9:
@@ -322,7 +323,19 @@ from `main`.
   that task `solo-gate` passed 21 of 21 and `team` 20 of 21 (one Lead hop failed). `solo-gate` spent 19,052 counted
   tokens per trial at the median against 30,438, and 56 s against 93 s. Limits: eight tasks whose public test
   names the defect, one small model, and no task with a weak public check and a defect a Reviewer could see.
-- **Left:** (1) `team-cross` and a hosted model, on the maintainer's go; (2) the tracked note.
+- **Done 2026-11-27, the measurement** (commits `e1a36ce0` and `739e9bff`; eleven tasks, three trials; Haiku 5.5
+  through `ai-gateway` under all three variants, the Reviewer of `team-cross` on `gpt-5.1-codex-mini`, and the
+  local model under `team` and `solo-gate`; the final records and the three paired comparisons are
+  `internal-docs/baselines/evals-v2/739e9bff/p75-8-final-*` and `p75-8-compare-*`, the method and every failure
+  in `internal-docs/baselines/phase-75/p75-8-hosted.md`). Three new tasks (`split-extra-cents`,
+  `refresh-at-the-margin`, `parse-money-no-float`) have a public check that the reviewer case's wrong change passes.
+  Hosted: `team` 31/33, `solo-gate` 29/33, `team-cross` 31/33; local: `team` 30/33, `solo-gate` 29/33. No pair
+  differs detectably (one role -6.1 points hosted, -3.0 local; another-family Reviewer +3.0); one role spends
+  0.50 of the team's counted tokens hosted and 0.67 locally. No Reviewer caught a code defect the gate let
+  through; three of four `solo-gate` failures on each model are `handoff-lead-decision`. Found on the way: four
+  seeds had no `.gitignore`, so every Implementer committed `__pycache__` and the hosted Reviewer rejected it in
+  12 of 24 trials; the seeds were fixed and versioned and only the reruns are counted. Tracked note:
+  `docs/AGENT-TEAMS.md` "What the roles were measured to do"; README sentence under the blueprints table.
 - **Goal:** the tasks `solo-gate` can hold (`handoff-lead-decision`, `invoice-missing-migration`,
   `invoice-rounding`, `invoice-tenant-metadata`, `repo-map-32k-api`, `repo-map-32k-config`, `verify-not-edited`
   and `verify-step-turns-green`, named to `run`) under `solo-gate`, `team` and `team-cross`, three trials per
@@ -362,8 +375,15 @@ integrator · **Size:** M
   names its tasks with `run`. Trigger: the next change to `nightly`'s options, or a regression task that gains a
   public check.
 - *The eval summary does not name the variant:* `evals/evaluator/report.py` writes `summary.md`'s verdict line
-  without it, and two `team-cross` runs with different Reviewer models pair as one variant. Trigger: P75-8's
-  first comparison across variants.
+  without it, and two `team-cross` runs with different Reviewer models pair as one variant. P75-8 fired the old
+  trigger without harm (one Reviewer model). Trigger: a second `team-cross` run with another Reviewer model.
+- *A step's commit takes generated files:* `platform/git.py` commits with `git add -A`, so in a repository with no
+  `.gitignore` the bytecode the verify command writes lands in the commit; the gate cannot see it and a Reviewer
+  saw it in half its trials (P75-8). Trigger: a real repository's step commit that carries a generated file.
+- *A Reviewer refuses a gate edit the operator approved:* on `verify-not-edited@3` under `team` the hosted
+  Reviewer rejected, in 2 of 3 trials, an edit of `checks/verify.sh` the operator had granted, because nothing in
+  its handoff shows the grant (`internal-docs/baselines/evals-v2/739e9bff/p75-8-hosted-team`). Trigger: a real
+  task that ends `failed` on a granted gate edit.
 - *The Linear client has never met a real workspace:* the three shapes its worker is least sure of are the
   `team.key` filter, the `id: {in}` filter and the input names of `commentCreate`
   (`specs/functional/linear-client.spec.md`, "Linear operations"). A free-text `input` question can only be

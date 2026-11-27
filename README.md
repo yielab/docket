@@ -98,7 +98,9 @@ A pod does not have to work on code. `docket init --blueprint <shape>` creates o
 | `routine` | Lead, Analyst, Writer, Reviewer | compile → draft → review, on a schedule | ✔ ran against the real Hacker News search API |
 
 - The last three work in a plain directory, not a repository. Plain `docket init` is a lean `build`
-  team, a Lead and an Implementer; `--pod full` adds the Reviewer.
+  team, a Lead and an Implementer; `--pod full` adds the Reviewer. On eleven eval tasks the three
+  roles passed no more often than one Implementer behind your tests, at up to twice the tokens; the
+  Lead mattered where a decision lived only with it ([measured](docs/AGENT-TEAMS.md#what-the-roles-were-measured-to-do)).
 - A routine creates tasks on its schedule while the background service runs (`docket start`).
 - A role cannot send anything outside the machine unless it names a send tool, and every send is
   audited. A `respond` pod needs the operator's role overlay to name the Actor's send tool; the

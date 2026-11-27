@@ -70,6 +70,47 @@ docket pod remove myapp-implementer-2   # drop one member
 docket pod delete --confirm myapp       # remove the whole pod (the audit log stays)
 ```
 
+### What the roles were measured to do
+
+On 2026-11-27 the eval lane ran eleven `build` tasks under three teams: one Implementer step gated by
+the task's public check (`solo-gate`), Lead, Implementer and Reviewer on one model (`team`), and the
+same with the Reviewer on a model of another family (`team-cross`). Each task ran three times on
+Claude Haiku 5.5 through the AI Gateway, with `team-cross`'s Reviewer on `gpt-5.1-codex-mini`, and
+`team` and `solo-gate` also ran on a local 35B open-weight model. Three of the tasks were written for
+this measurement: their public check passes a plausible wrong change and only the hidden tests reject
+it.
+
+| | `team` | `solo-gate` | `team-cross` |
+| --- | --- | --- | --- |
+| Hosted, trials passed | 31 / 33 | 29 / 33 | 31 / 33 |
+| Hosted, counted tokens per trial (mean) | 51,406 | 25,481 | 47,790 |
+| Local, trials passed | 30 / 33 | 29 / 33 | not run |
+| Local, counted tokens per trial (mean) | 35,608 | 23,889 | not run |
+
+Paired by task, no team differs detectably from another: one role against the team is -6.1 points
+hosted (95% interval -25.4 to +13.3) and -3.0 locally (-23.6 to +17.5), and the Reviewer on another
+family is +3.0 (-10.8 to +16.8). What each team did differently:
+
+- **One role cannot use what only the Lead knows.** On each model, three of the four `solo-gate`
+  failures are the task whose rule is in the Lead's memory. On the hosted model it stopped to ask in
+  two of three trials instead of guessing.
+- **No Reviewer caught a defect in the code that the gate had let through.** On the hosted model
+  the Implementer met the whole instruction of the three new tasks under every team. On the local model it twice let
+  `decimal.InvalidOperation` escape where the instruction asked for `ValueError`. The local Reviewer
+  approved one of those, and the gate passed the other under `solo-gate`.
+- **The Reviewer did catch generated files.** docket commits a step with `git add -A`. In four seeds
+  that lacked a `.gitignore`, every Implementer committed `__pycache__`. The hosted Reviewer sent it
+  back in 12 of 24 trials, and the gate cannot see it. The seeds now have a `.gitignore`, and the
+  table counts only the runs on the fixed seeds.
+- **A Reviewer costs false rejections.** Under `team` the hosted Reviewer refused, in two of three
+  trials, a gate edit that the operator had approved, because it would not take the Lead's word for
+  the approval. Once, the local Reviewer refused correct work twice.
+
+Limits: eleven small tasks, three trials each, one hosted model family for the Implementer, and
+defects a careful Implementer avoids by reading the instruction. A Reviewer may matter more on larger
+changes or a weaker Implementer, and this measurement does not show either. To repeat it, run the same
+tasks with `--variant` (see [evals/README.md](../evals/README.md)).
+
 ### Roles are data
 
 A role is a **role archetype**: a versioned record of its model class, its identity templates, its
