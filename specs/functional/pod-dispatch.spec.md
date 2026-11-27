@@ -1,10 +1,10 @@
 # Pod Dispatch Pipeline Specification
 
-**Version**: 13.0.0
+**Version**: 13.1.0
 **Status**: Implemented and live. `docket run` and the `docket start` sweep claim a pod's
 queued tasks and drive each through its pipeline, one real agent turn per hop, with locked claims,
 crash resume, gates, parked approvals and questions, task worktrees and per-hop evidence.
-**Last Updated**: 2026-11-15
+**Last Updated**: 2026-11-26
 
 ## Purpose
 
@@ -1971,9 +1971,12 @@ counts to attribute usage to.
    - A task with a recorded worktree `dir`: every change in it, untracked files included and
      `.gitignore` respected, **MUST** be committed on the task branch (`git_commit_all`), so
      `git merge <branch>` (the command `docket task show` prints) brings the work and
-     `docket task prune` keeps the worktree until that branch is merged. The commit's subject is the
-     task description's first line cut to at most 72 characters at a word boundary (the whole line
-     when it fits; a single word longer than 72 is cut at 72), else `docket task <id>`; its body
+     `docket task prune` keeps the worktree until that branch is merged. The commit's subject is
+     the first line of the task's `objective` when its request carries one, else the first line
+     of its description (so a plan of record that sends a profile's instructions first and the
+     work in `objective` gets one subject per task), cut to at most 72 characters at a word
+     boundary (the whole line when it fits; a single word longer than 72 is cut at 72), else
+     `docket task <id>`; its body
      names the task id and the hop; it runs with repository hooks and commit signing disabled
      (bookkeeping, not a gate), as the operator's git identity, else `docket <docket@localhost>`. A
      tree with nothing to commit **MUST NOT** get a commit; `commit` is then its HEAD.
@@ -2759,8 +2762,8 @@ The dispatch state machine, by module (public names first, then private ones for
   `_run_in_envelope`
 - `src/docket/teams/workspace/worktree.py`: the claim's `ensure_task_worktree`, which returns the worktree record or a refusal and
   never touches the queue; `trusted_worktree_dir`; the hop's
-  `hop_diff_probe` (it takes the task's id, description, worktree directory and base commit, not
-  the record), `_pin_hop_tree`
+  `hop_diff_probe` (it takes the task's id, description, objective, worktree directory and base
+  commit, not the record), `_pin_hop_tree`
 - `src/docket/pipeline/domain/plan.py`: `resolve_plan`, `resolve_gate`, `parse_verdict`,
   `normalize_values`, `render_plan`, `run_group`, `ExecutionPlan`, `PlannedUnit`, `PlannedGroup`,
   `DEFAULT_MAX_PARALLEL_WORKERS`, `trace_write_lock`
