@@ -21,6 +21,9 @@
 > **Phase 75 opened 2026-11-26** (D-93, accepted by the maintainer the same day): the gaps of ROADMAP §5.2
 > that this repository can close now, as cards below; the ones that wait for a release, a credential or a go are
 > cards with `BLOCKED` and what they need.
+> **Wave 75-A merged 2026-11-27** (seven cards, Sonnet workers, not pushed): P75-1 to P75-7 are done. What is left
+> is blocked outside the repository: P75-8 (the runs of the role measurement), P75-9 (a real Linear workspace) and
+> P75-10 (a clean-machine install after the tag).
 > **Phase 74 closed 2026-11-23** (no new decision; not pushed): the code defects a documentation audit found, six
 > cards on Sonnet workers. Its section is archived and what it leaves open is under "Phase 74" and "Documentation
 > audit" in the follow-ups below.
@@ -325,6 +328,39 @@ integrator · **Size:** M
 > Re-checked against the code on 2026-10-24; paths are current. Removed as no longer true: notification
 > dedup is persisted (`operator/notify.py`), the `kind:`-less canonical-document advisory is gone, and
 > `_create_workspace` no longer exists. Decisions that belong to the maintainer are in ROADMAP §7.1.
+
+**Phase 75, wave 75-A (2026-11-27).** Found by the workers and at integration, none a card yet:
+
+- *The eval summary does not name the variant:* `evals/evaluator/report.py` writes `summary.md`'s verdict line
+  without it, and two `team-cross` runs with different Reviewer models pair as one variant. Trigger: P75-8's
+  first comparison across variants.
+- *The Linear client has never met a real workspace:* the three shapes its worker is least sure of are the
+  `team.key` filter, the `id: {in}` filter and the input names of `commentCreate`
+  (`specs/functional/linear-client.spec.md`, "Linear operations"). A free-text `input` question can only be
+  declined from a comment. Trigger: P75-9.
+- *`docket task answer <task> --decline` on a pipeline `input` step ends the task `done`* with verdict `declined`
+  (seen while walking the guides; may be intended). Trigger: the next change to how a declined input settles.
+- *`docket start --mcp` needs the optional `mcp` extra* and nobody checked that `install.sh` and the Homebrew
+  formula install it; `docs/DELEGATING.md` shows the missing-extra hint. Trigger: P75-10's clean-machine install.
+- *`specs/data/serve-read-api.spec.md` shows `/health` with `dispatch.on: false` in an example* while its text says
+  every service dispatches. Trigger: the next edit of that spec.
+- *The live home's escalation counter is ahead of its records:* `_seq.json` has issued 29 ids and 17 settled
+  records exist; a grant that was never used leaves no evidence that it was not needed
+  (`internal-docs/baselines/phase-75/measurements.md`). Trigger: a second measurement that needs the missing twelve.
+- *Flakes under load, each passing alone, seen once* with five workers running tests beside the suite:
+  `tests/integration/interfaces/test_serve_reattach.py::TestIdempotencyKey::test_a_retry_with_the_same_key_after_a_failure_returns_the_failed_task`
+  and `tests/integration/interfaces/http/test_service_manager.py::test_the_options_given_to_start_come_back_after_a_stop_and_one_given_replaces_its_own`.
+  `tests/guards/test_no_removed_cli_names.py` failed again under the same load: a second sighting, with the
+  machine shared by five other test runs.
+- *Trigger fired: the two sqlite tests of `test_record_store_conformance.py` sit at the integration ceiling.*
+  `TestRead::test_rows_over_the_bound_are_counted_as_cut[sqlite]` and
+  `TestExport::test_csv_header_is_the_columns_and_the_count_is_every_row[sqlite]` take 8.2 s and 7.9 s alone on
+  an idle machine against the 10 s ceiling, and 17.8 s and 15.5 s in the serial no-sandbox run of 2026-11-27,
+  where they were the only two failures. They failed in four of this wave's five suite runs. Next: a card that
+  makes the two tests cheaper (what they insert to cross the bound), not a higher ceiling.
+- *A loopback of its own inside the Landlock jail:* an unprivileged network namespace is available on the
+  maintainer's machine (`unshare -rn true` exits 0). The decision is ROADMAP §7.1; the anchors are
+  `sandbox/jail.py:38` and `sandbox/landlock.py`'s socket filter.
 
 **Documentation audit (2026-11-15).** Found while checking the guides against the code, none a card yet:
 
