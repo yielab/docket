@@ -16,8 +16,11 @@
 > Parallel lanes are allowed only when they share no file, spec, persisted state or live environment;
 > finishing a card well matters more than running two at once.
 >
-> ## ▶ ACTIVE BOARD — no active phase · Phase 74 (six cards, the documentation audit's code defects) closed 2026-11-23; Phase 73 (D-92, three cards) closed 2026-11-11; Phase 72 (D-76 amended, two cards) closed 2026-11-09; Phase 71 (triage, 15 of 16 cards) closed 2026-11-08; Phases 69 (D-90) and 70 (D-91) closed 2026-11-07; Phases 67 (D-88) and 68 (D-89) closed 2026-11-06, Phase 66 (D-87) closed 2026-11-05
+> ## ▶ ACTIVE BOARD — WAVE 75-A · Phase 75 (D-93, the direction of ROADMAP §5; ten cards) opened 2026-11-26 · Phase 74 (six cards, the documentation audit's code defects) closed 2026-11-23; Phase 73 (D-92, three cards) closed 2026-11-11; Phase 72 (D-76 amended, two cards) closed 2026-11-09; Phase 71 (triage, 15 of 16 cards) closed 2026-11-08; Phases 69 (D-90) and 70 (D-91) closed 2026-11-07; Phases 67 (D-88) and 68 (D-89) closed 2026-11-06, Phase 66 (D-87) closed 2026-11-05
 >
+> **Phase 75 opened 2026-11-26** (D-93, accepted by the maintainer the same day): the gaps of ROADMAP §5.2
+> that this repository can close now, as cards below; the ones that wait for a release, a credential or a go are
+> cards with `BLOCKED` and what they need.
 > **Phase 74 closed 2026-11-23** (no new decision; not pushed): the code defects a documentation audit found, six
 > cards on Sonnet workers. Its section is archived and what it leaves open is under "Phase 74" and "Documentation
 > audit" in the follow-ups below.
@@ -110,6 +113,212 @@ scope in one pass over the same files, parks at least once.
 `main` moves only
 by a fast-forward from `develop` when the maintainer cuts a release. Tags and release jobs originate
 from `main`.
+
+## ▶ PHASE 75 ACTIVE — WAVE 75-A · what the target uses still need (D-93, ROADMAP §5; ten cards)
+
+> **Trigger:** the maintainer's request of 2026-11-26 ("acepto D-93, corta las cartas"), after the market research
+> of 2026-11-23 and the plan of 2026-11-26 (ROADMAP §5; the gap letters below are §5.2's). No new ADR, no contract
+> version bump; every change is additive on API 6. A replaced name is deleted in the same card (no alias).
+> **Waves by file contention:** wave 75-A = P75-1 to P75-7 in parallel, no file in common; the integrator adds the
+> index rows (`docs/README.md`, `specs/README.md`) and owns `ROADMAP.md`, `TODO.md`, `README.md` and `CHANGELOG.md`.
+> P75-8 to P75-10 are blocked on something outside this repository and say what. Workers: Sonnet, each in its own
+> worktree from `develop`'s head, own `DOCKET_HOME` and temp directory. Only P75-6 may call the local model endpoint.
+> **Gaps of §5.2 with no card, on purpose:** B (Tack's tag, another repository), K (routines against real services:
+> on its signal), and the live check of open-model APIs in J (needs keys).
+
+### P75-1 — A task's commit takes its subject from the task's objective
+
+**Status:** IN-PROGRESS (@p75-1) · **Model:** Sonnet · **Size:** S
+- **Trigger (deterministic, gap C):** `teams/workspace/worktree.py::_pin_hop_tree` (line 87) builds the subject
+  from the first line of `description`. A plan of record that sends a profile's instructions first and the work in
+  `task.objective` (`tasks/domain/request.py:24`) gets one subject for every task: four items, four identical
+  subjects in Tack's recorded demo of 2026-11-14. Tack always sends `objective` (the item's title).
+- **Goal:** the pinned commit's subject is the task's `objective` when the task carries one, cut at a word at 72
+  characters as today; with no objective it is the first line of the description, as today.
+- **Non-goals:** the commit body, the branch name, the snapshot commit's shape, any change to what a hop reads.
+- **Files:** `teams/workspace/worktree.py` (`hop_diff_probe`, `_pin_hop_tree`), its one caller
+  `tasks/application/record.py:397`, the owning spec (locate the requirement that describes the pinned hop commit
+  with `rg -n -i 'pin' specs/functional/pod-dispatch.spec.md specs/functional/workspace-structure.spec.md`; if none
+  states the subject, add the requirement where the pin is described and bump that spec's version).
+- **Acceptance (RED first, the unit file whose `SUBJECT` is `docket.teams.workspace.worktree`):** in a temp git
+  repository, a hop pinned with description `"You are a careful engineer.\n\nAdd the export button"` and objective
+  `"Add the export button"` leaves a commit whose subject is `Add the export button`; the same call with no
+  objective leaves `You are a careful engineer.`; an objective of 100 characters is cut at a word boundary at or
+  under 72. One test goes through `record.py`'s caller with a task that carries a request, so the seam is crossed
+  by the real producer.
+- **Gate:** per-commit checks; that unit file and the `record.py` unit file by path; `tests/architecture`;
+  `bash tests/golden/run.sh verify-all` (a golden fixture seeds pinned commits); `bash scripts/validate-specs.sh`.
+
+### P75-2 — The jail's `none` network has no loopback on Landlock: stated, tested, with its way out
+
+**Status:** IN-PROGRESS (@p75-2) · **Model:** Sonnet · **Size:** S
+- **Trigger (read in code, gap D):** on Landlock the `none` network is a seccomp filter that denies
+  `socket(AF_INET)` and `socket(AF_INET6)` (`sandbox/landlock.py:56,161-162`), so a test that binds `127.0.0.1`
+  fails the gate inside the jail and passes outside it (Tack's recorded demo of 2026-11-14). Docker's
+  `--network none` (`sandbox/docker.py:97`) keeps a loopback of its own; Seatbelt is unread.
+- **Goal:** the limit is a spec requirement, a test pins it per backend, and the operator is told the way out.
+  No behaviour change.
+- **Non-goals:** a network namespace or any loopback inside the Landlock jail (a decision for the maintainer,
+  ROADMAP §7.1); a `features` entry (nothing new works).
+- **Files:** `specs/functional/security-gates.spec.md` (the requirement that defines the `none` network: add what
+  loopback does on each backend, read from `sandbox/landlock.py`, `sandbox/seatbelt.py`, `sandbox/docker.py`; bump
+  the version), `tests/integration/sandbox/test_network_lockdown.py` (new tests), `docs/troubleshooting.md` (one
+  entry: "A test that opens a local port fails the gate under the jail", with the three ways out that are true in
+  the code: a Unix socket, the Docker backend, or the recorded `pod set network open --widen`).
+- **Acceptance (`tests/integration/sandbox/test_network_lockdown.py`):** under the Landlock jail with network
+  `none`, a child that binds `127.0.0.1:0` fails with a permission error and a child that binds a Unix socket in
+  its writable root succeeds; with the network open the same TCP bind succeeds (the guard seen passing and
+  failing). Skipped with a reason where Landlock is absent. The Seatbelt statement in the spec is marked as read
+  from the profile, not run, unless the worker runs on macOS.
+- **Gate:** per-commit checks; that integration file by path; `tests/integration/sandbox/test_escape_matrix.py`;
+  `bash scripts/validate-specs.sh`.
+
+### P75-3 — Two guides written from a walk: a first unattended run, and delegating from a conversation
+
+**Status:** IN-PROGRESS (@p75-3) · **Model:** Sonnet · **Size:** M
+- **Trigger (gaps E and F):** the pieces exist and no guide joins them. `interfaces/cli/commands/service_unit.py:63,85`
+  restarts the service on failure; `docket inbox --since` (`interfaces/cli/commands/inbox.py:227`) shows what
+  finished, failed and waits; `docket pod check` judges every tool with the live gate; `docket start --mcp`
+  (`interfaces/cli/commands/mcp.py`) serves `delegate`, `resolve`, `retry`, `inbox`, `tasks`; the chat bot takes
+  `/delegate` and `/answer`.
+- **Goal:** `docs/UNATTENDED-RUNS.md` answers, in order, the five things that go wrong overnight (the run stops on
+  a question nobody reads; the agent says done when it is not; tokens with no cap; the process dies silently; the
+  morning review) with the command and the setting for each. `docs/DELEGATING.md` shows the two doors a
+  conversation has: a coding assistant through the MCP server, and the chat bot.
+- **Non-goals:** new behaviour, a claim about other products, a dollar figure, a promise of automatic merge.
+- **Files:** the two new files only. The index rows in `docs/README.md` and `README.md` are the integrator's.
+- **Acceptance:** every command in the two guides was run in a throwaway `DOCKET_HOME` or, where it needs a
+  model, is read against the code and its spec, and the handoff lists which is which; every option named exists in
+  `docs/commands.md`; a sleeping machine and a dead service that cannot notify are said as limits; the audit log
+  is called tamper-evident, never tamper-proof; isolation is said to be on only where `docket init` recorded it.
+- **Gate:** the agent-lane file that reads the docs for false claims, by path (`rg -l 'tamper' tests/agent`);
+  `uv run python scripts/gen_cli_docs.py --check`.
+
+### P75-4 — Two guides written from the contract: a plan-of-record client, and one home per client
+
+**Status:** IN-PROGRESS (@p75-4) · **Model:** Sonnet · **Size:** M
+- **Trigger (gaps G and L):** `docs/contracts/operator-v2/` holds six schemas and no text; Tack's runner is the
+  only client and its shape is unwritten here. A consultancy's "one client, one home" is what the single-operator
+  design gives and no document says so.
+- **Goal:** `docs/contracts/operator-v2/README.md` walks a client through the loop on API 6, each step with its
+  route, its schema and a captured body from `tests/fixtures/operator-v2/`: probe (`GET /health`, `features`),
+  read a pod's contract (`GET /pods/<pod>`), create a task with an idempotency key (`POST /tasks/<pod>`), follow it
+  (`GET /tasks/<pod>?updatedSince=`, `GET /escalations?since=&task=`), answer (`POST /escalations/<id>` with
+  `actor`), cancel and retry, read the evidence and the diff. A section "One home per client" in
+  `docs/CONFIGURATION.md` says what a separate `DOCKET_HOME` separates (queues, secrets, audit log, token, service
+  port) and what it does not (the machine, the user account, the model endpoint).
+- **Non-goals:** a new route, a client library, a change to any schema.
+- **Files:** `docs/contracts/operator-v2/README.md` (new), `docs/CONFIGURATION.md` (one new section, appended).
+- **Acceptance:** every route named is in `interfaces/http/routes/table.py` with the stated method and auth;
+  every JSON body shown is copied from a fixture file the text names; every `features` key named is in
+  `interfaces/http/routes/health.py::FEATURES`; the handoff lists the claims checked and against which file.
+- **Gate:** the agent-lane file that reads the docs for false claims, by path; `bash scripts/validate-specs.sh`.
+
+### P75-5 — Three measurements from records that already exist (gaps I, M and J)
+
+**Status:** IN-PROGRESS (@p75-5) · **Model:** Sonnet · **Size:** M
+- **Trigger:** ROADMAP §5.2 schedules nothing for I, M or J on a reading of documents; each needs its number.
+- **Goal:** one report, `internal-docs/baselines/phase-75/measurements.md` (gitignored), with method, sample
+  sizes and the files read: (I) in the live home, the tasks with a settled escalation, by kind, and for each
+  whether the answer changed the outcome (the hops after it, the final status); (M) the tasks whose request
+  carried no `doneWhen` and how they ended against those that did; (J) from `internal-docs/baselines/evals-v2/`,
+  the pass rates per model and suite already recorded, the measured wall time of one nightly run, and the size in
+  estimated tokens of the first request of a hop per role under the `local` profile.
+- **Non-goals:** any write under the live home, any model call, any committed file, a conclusion the sample
+  cannot carry (say `n` beside every ratio; say "too few" when it is).
+- **Files:** read-only: the live home's task records, traces and `audit.log`; `internal-docs/baselines/`. A
+  throwaway script lives in the scratchpad and is deleted.
+- **Acceptance:** every figure names its source path and `n`; the report says which of the three gaps the numbers
+  support scheduling and which they do not.
+- **Gate:** none (no tracked file changes); `git status --porcelain` is empty at the end.
+
+### P75-6 — The eval lane runs a suite under a named team variant
+
+**Status:** IN-PROGRESS (@p75-6) · **Model:** Sonnet · **Size:** L
+- **Trigger (gap H, D-93 choice 5):** the three roles have never been measured against one role with a gate. A
+  task may name a `pipeline` (`evals/evaluator/task.py:144`) and the world pins a model per role
+  (`evals/evaluator/world.py:181`), but a run cannot put every task of a suite under one team variant and the
+  record does not name it.
+- **Goal:** `python -m evals.evaluator.run <suite command> --variant solo-gate|team|team-cross` runs every task
+  under that team: `solo-gate` is one Implementer step with the task's verify gate; `team` is today's default;
+  `team-cross` is `team` with the Reviewer pinned to a second model the caller names. The result record names the
+  variant and `compare` refuses to pair runs of different variants unless asked to, and then reports the paired
+  difference in pass@1 and counted tokens.
+- **Non-goals:** a new suite, a new grader, any change under `src/`, a remote run (the maintainer's go).
+- **Files:** `evals/evaluator/run.py`, `world.py`, `record.py`, `compare.py` (only what the variant needs),
+  `evals/tests/` (new tests beside the existing ones), `evals/README.md`, `specs/test-framework.md` section
+  "Agent evals" (the variant, in the spec first; bump the version).
+- **Acceptance (RED first, `evals/tests/`):** with the fake model, a suite run under `solo-gate` dispatches one
+  hop per task and its record carries `variant: solo-gate`; under `team` the record is byte-equal to today's
+  apart from the new key; `compare` of a `team` base against a `solo-gate` run exits non-zero without the flag
+  and prints the paired difference with it; `check-solutions` still passes for every suite. One real trial per
+  variant of one regression task on the local endpoint (check `/slots` is idle first) is named in the handoff
+  with its record path.
+- **Gate:** per-commit checks; `uv run pytest evals/tests -n 4 -q`;
+  `uv run python -m evals.evaluator.run check-solutions`; `bash scripts/validate-specs.sh`.
+
+### P75-7 — A Linear client that polls: issues become tasks, questions become comments
+
+**Status:** IN-PROGRESS (@p75-7) · **Model:** Sonnet · **Size:** XL
+- **Trigger (gap G, D-93 choices 2 to 4):** nothing but Tack drives API 6. The design is ROADMAP §5.3.
+- **Goal:** `packages/docket-linear/`, a standard-library-only Python package (`docket_linear`, run as
+  `python -m docket_linear --config <file.toml>`) that imports nothing from `docket.*` and speaks to docket only
+  over HTTP. Each poll (default 30 s): (1) an issue of a configured team that carries the trigger label, is in an
+  unstarted or started state, was labelled by a listed user and has no task yet becomes `POST /tasks/<pod>` with
+  an idempotency key derived from the issue id, `externalRef` the issue identifier, `task.objective` the title and
+  `task.doneWhen` the lines under a `## Done when` heading of the description when present; (2) each task it
+  follows is read (`GET /tasks/<pod>/<id>`, `GET /escalations?since=&task=`) and a change becomes one comment on
+  the issue: started, waiting with the question and its numbered options, finished with the branch, failed with
+  the failure kind; (3) a comment `/answer <n> [note]` or `/stop` from a listed user becomes
+  `POST /escalations/<id>` (`optionId`, `content`, `actor: linear:<user>`) or `POST /tasks/<pod>/<id>/cancel`; a
+  comment from anyone else is ignored and never reaches docket. `privacy = "minimal"` writes states and ids only;
+  `"actions"` adds the question text, its options, the hop roles and the verdict. No code, diff, prompt or file
+  content is ever written to Linear. The client keeps its own state file (issue to task, last seen cursors); it
+  never changes an issue's state, never merges and configures no pod.
+- **Non-goals:** Linear's agent sessions and OAuth app (after P75-9's spike), webhooks, a second tracker, anything
+  under `src/docket/`, a dependency, the root `pyproject.toml` and CI (return that contention to the integrator).
+- **Files:** `packages/docket-linear/` (`pyproject.toml`, `src/docket_linear/`, `tests/`, `README.md`),
+  `specs/functional/linear-client.spec.md` (new, spec first), one e2e journey
+  `tests/e2e/test_linear_client_over_http.py`. The Linear GraphQL shapes are read from Linear's public API
+  reference and each is named in the spec with the page it came from; none was run against a real workspace, and
+  the spec and the README say so.
+- **Acceptance (RED first):** package tests against a fake Linear GraphQL server and docket bodies copied from
+  `tests/fixtures/operator-v2/`: an issue labelled by an unlisted user creates nothing; the same issue polled
+  twice creates one task; a waiting escalation becomes one comment, not one per poll; `/answer 1` from a listed
+  user posts `optionId` of the first option with `actor`; the same comment from an unlisted user posts nothing;
+  under `minimal` no comment body contains the question text; a Linear 429 or a docket 5xx is retried on the next
+  poll without losing the cursor. The e2e journey crosses the real seam: a real `docket start` with the fake model
+  (`tests/support/e2e`), the client and the fake Linear server; an issue becomes a task, the model's ask becomes a
+  comment, a listed user's `/answer` resolves it, and the last comment names the finished task.
+- **Gate:** per-commit checks; `uv run pytest packages/docket-linear/tests -q -p no:cacheprovider`; the new e2e
+  file by path, then `uv run pytest tests/e2e -n auto -q`; `tests/architecture`; `bash scripts/validate-specs.sh`.
+
+### P75-8 — The three roles against one role with a gate: the runs and the note
+
+**Status:** BLOCKED (needs P75-6 merged; the local runs are the integrator's, about the wall time P75-5 reports
+per run; `team-cross` on a second model family needs the maintainer's go) · **Model:** integrator · **Size:** L
+- **Goal:** the regression suite under `solo-gate`, `team` and `team-cross`, three trials per task, pass@1 and
+  pass^3 with intervals and counted tokens, written up with method and data whatever it shows (D-93 choice 5).
+- **Acceptance:** the three result directories under `internal-docs/baselines/evals-v2/<sha>/` and one tracked
+  note that states the result and its limits; the README sentence about roles agrees with it.
+
+### P75-9 — The Linear client against a real workspace
+
+**Status:** BLOCKED (needs P75-7 merged and a Linear API key from the maintainer, free plan) · **Model:**
+integrator · **Size:** M
+- **Goal:** the journey of P75-7's e2e on a real workspace, and the spike ROADMAP §5.3 names for agent sessions
+  (an app assignable with no webhook address; a delegation visible to a poll).
+- **Acceptance:** a recorded run under `internal-docs/baselines/phase-75/`; every GraphQL shape in the spec
+  marked as run or corrected.
+
+### P75-10 — A clean machine follows the README to a finished task
+
+**Status:** BLOCKED (needs the `0.3.0-beta.1` tag, the maintainer's step, ROADMAP §7.1) · **Model:** integrator ·
+**Size:** M
+- **Goal (gap A):** an install from the public release in a container with no checkout, the README followed to a
+  finished task, once on a hosted model and once on a local one.
+- **Acceptance:** the two transcripts under `internal-docs/baselines/phase-75/` and every README step that did
+  not work as written fixed in the same change.
 
 ## ◇ FOLLOW-UPS WITH TRIGGERS (not cards; triage when a trigger fires)
 
