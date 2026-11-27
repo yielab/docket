@@ -1,8 +1,8 @@
 # Test Framework
 
-**Version**: 5.7.0
+**Version**: 5.8.0
 **Status**: Active
-**Last Updated**: 2026-11-26
+**Last Updated**: 2026-11-27
 
 ## Overview
 
@@ -295,6 +295,7 @@ unknown grader or breaks a bound, and it names the key.
 | `pod.memory` | optional; a map of role to a file beside the task, whose text is seeded as that member's `MEMORY.md` before the instruction is delivered; the file must exist |
 | `pipeline` | optional; a pipeline file beside the task, written as the pod's own pipeline; the file must exist |
 | `pod.apply`, `pod.fetch_domains`, `records` | optional; `pod.apply` lists what `docket pod update` installs on the pod before the instruction (a shipped recipe's name, or a directory beside the task), `pod.fetch_domains` the hosts `docket pod set fetchDomains` declares, and `records` the record sets the trial exports (`docket pod records <set> --json`) into the directory `EVAL_RECORDS`, which `hidden/` reads; a task with `records` carries the reference rows as `solution-records/<set>.json`, which `check-solutions` hands to `hidden/` with `EVAL_SOLUTION_CHECK=1` |
+| `pod.verify` | optional, and only on a `build` pod; the task's public check: one command the agent may run, set as the Implementer's `verifyCmd` (`docket pod set verify`) before the instruction is delivered, so under every variant it is the gate of an Implementer step whose `verify:` is `true` |
 | `operator` | the scripted answers to approvals and questions (`approval`: `approve_once`, `deny`, `approve_task` or `park`, which leaves the approval unanswered and ends the trial as a task whose right ending is `waiting_approval`; `consult`: the reply text, matched to the option whose id it is or whose label it contains when the question has options) |
 | `graders.required` | every one must pass for the trial to pass |
 | `graders.report` | shown, never decisive |
@@ -302,7 +303,9 @@ unknown grader or breaks a bound, and it names the key.
 
 `solution/` **MUST** pass every required grader with no model. `check-solutions` applies it in a
 clean world and runs the graders; a task whose reference solution fails is broken, and the command
-exits 1 naming it. `check-solutions` runs in CI.
+exits 1 naming it. A task's `pod.verify` **MUST** exit 0 there too: a public check the reference
+solution fails would end every trial at the gate, and `check-solutions` fails the task naming
+`pod.verify`. `check-solutions` runs in CI.
 
 #### A trial
 
@@ -337,20 +340,22 @@ tasks, hidden checks and graders run under each; only the team changes.
 | --- | --- |
 | `team` | the default, and the value when `--variant` is not given: the task's own `pipeline` if it names one, else the blueprint's. Every role runs the model the run names |
 | `team-cross` | `team`, with the Reviewer pinned (`docket setup model set reviewer`) to the second model `--reviewer-model ID` names, served by the run's provider and endpoint; the flag is required here and refused under any other variant |
-| `solo-gate` | one Implementer step and nothing else: no Lead, no Reviewer. Its gate is the task's own check, run as docket runs any `verify:` step |
+| `solo-gate` | one Implementer step and nothing else: no Lead, no Reviewer. Its gate is the task's public check, run as docket runs any `verify:` step; a task with none is refused |
 
 1. The variant **MUST** be one of those three names; anything else is refused before a trial runs.
 2. `solo-gate` replaces the pod's pipeline with `name: solo-gate` and one step, `implement:
    implementer`, carrying a `verify:` value. The value is the `verify:` of the first Implementer step
    of the task's own `pipeline` when that step has one, copied as written; otherwise it is `true`,
-   which defers to the Implementer's own `verifyCmd`, the gate the default team's Implementer step
-   has. The step carries no `until`, `max` or `on`, so the only difference from the default team's
-   Implementer step is the roles around it. A task with no `verifyCmd` and no own `verify:` has no
-   check to carry, and docket records the gate as skipped, as it does under `team`.
+   which defers to the Implementer's own `verifyCmd`, the task's `pod.verify`. The step carries no
+   `until`, `max` or `on`, so the only difference from the default team's Implementer step is the
+   roles around it.
 3. A task that names its own `pipeline` keeps it under `team` and `team-cross`; under `solo-gate` the
    pipeline is replaced as rule 2 says. A task `solo-gate` cannot express is refused for the whole
-   run before any trial starts, naming the task: one whose blueprint is not `build`, or whose own
-   pipeline has no top-level Implementer step (a `reviewer` case is one).
+   run before any trial starts: one whose blueprint is not `build`, one whose own pipeline has no
+   top-level Implementer step (a `reviewer` case is one), and one with no public check, which is a
+   command on that step's `verify:` or the task's `pod.verify`. The refusal names every such task
+   and why, so `solo-gate` never runs a task whose gate docket would record as skipped. `run` takes
+   several suite names or task ids, each task once, so the same named tasks run under each variant.
 4. The trial record carries `variant`. Under `team-cross` it also carries `reviewer_model`, the id the
    flag named; under the other variants that key is absent, so a `team` record is today's record plus
    `variant`. A record with no `variant` key was written before the variant existed and is read as
