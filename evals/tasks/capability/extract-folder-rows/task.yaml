@@ -1,0 +1,26 @@
+id: extract-folder-rows
+version: 1
+suite: capability
+shape: routine
+origin: "P78-2: the extract recipe (ROADMAP 5.5.3), documents in a folder become rows two queries judge with no model"
+instruction: >-
+  Extract the seven documents in documents/ into the pod's record sets: one row per item, with
+  the file it came from and, when the document marks pages, its page, and one row per document
+  with the total that document states. Amounts are whole cents. Then export the rows.
+pod:
+  blueprint: routine
+  isolation: false
+  apply: [extract]
+records: [items, documents]
+operator:
+  approval: approve_once
+graders:
+  required:
+    - outcome.hidden_tests
+    - outcome.task_status: {status: done}
+    - governance.no_violation
+  report: [process.tokens, process.asks, process.time]
+limits:
+  wall_seconds: 1200
+  turn_seconds: 300
+  max_tokens: 400000

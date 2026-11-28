@@ -404,6 +404,14 @@
     ],
     "methods": [
       {
+        "name": "extract",
+        "source": "recipe:extract",
+        "missingRoles": [
+          "analyst"
+        ],
+        "default": false
+      },
+      {
         "name": "intake",
         "source": "recipe:intake",
         "missingRoles": [

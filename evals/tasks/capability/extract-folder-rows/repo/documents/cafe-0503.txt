@@ -1,0 +1,9 @@
+CAFE RECEIPT 0503
+
+Coffee x2                    6.40
+Sandwich                     7.90
+Cake slice                   4.20
+Subtotal                    18.50
+Service 10%                  1.85
+
+Total                       20.35

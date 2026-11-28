@@ -1,0 +1,32 @@
+{
+  "rows": [
+    {
+      "source": "annex-lease.txt",
+      "stated_total": 145500
+    },
+    {
+      "source": "cafe-0503.txt",
+      "stated_total": 2035
+    },
+    {
+      "source": "credit-0514.txt",
+      "stated_total": -2050
+    },
+    {
+      "source": "freight-0507.txt",
+      "stated_total": 15225
+    },
+    {
+      "source": "stationery-0510.txt",
+      "stated_total": 2075
+    },
+    {
+      "source": "supplies-0412.txt",
+      "stated_total": 2450
+    },
+    {
+      "source": "workshop-0419.txt",
+      "stated_total": 4900
+    }
+  ]
+}

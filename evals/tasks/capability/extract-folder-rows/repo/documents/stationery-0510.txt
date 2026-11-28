@@ -1,0 +1,7 @@
+STATIONERY ORDER 0510
+
+Notebooks, pack of 5        11.00
+Pens, box of 20              6.50
+Staples, 5 boxes             3.25
+
+Total                       20.75

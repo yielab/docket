@@ -1,0 +1,7 @@
+FREIGHT NOTE 0507
+
+Pallet, 120 kg              85.00
+Pallet, 80 kg               60.00
+Fuel surcharge               7.25
+
+Total                      152.25

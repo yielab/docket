@@ -1,0 +1,10 @@
+kind: records
+name: items
+description: One row per item found in a document of the folder. A worked example; change the columns to what your documents hold.
+key: ref
+columns:
+  - {name: ref, type: string, required: true, description: "The item's identifier, unique across the folder: the document's file name, a colon, then the item's own number or its line, for example notes-1.txt:3. A second add with the same ref changes nothing"}
+  - {name: source, type: string, required: true, description: "The file the row came from, exactly as the folder names it; the documents set holds one row for it"}
+  - {name: page, type: integer, description: "The page or section of the document the item is on, when the document has them"}
+  - {name: label, type: string, required: true, description: "What the item is, as the document words it"}
+  - {name: amount, type: integer, description: "The item's amount in the smallest unit (cents, grams, minutes), a whole number; a discount is negative. Leave empty when the document gives none"}

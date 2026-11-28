@@ -1,0 +1,26 @@
+source,page,ref,label,amount
+annex-lease.txt,1,annex-lease.txt:1,"Base charge, first quarter",60000
+annex-lease.txt,1,annex-lease.txt:2,"Base charge, second quarter",60000
+annex-lease.txt,1,annex-lease.txt:3,"Service charge, first half",12000
+annex-lease.txt,2,annex-lease.txt:4,"Parking, per quarter",9000
+annex-lease.txt,2,annex-lease.txt:5,"Storage, per half",6000
+annex-lease.txt,2,annex-lease.txt:6,Indexation adjustment,-1500
+cafe-0503.txt,,cafe-0503.txt:1,Coffee x2,640
+cafe-0503.txt,,cafe-0503.txt:2,Sandwich,790
+cafe-0503.txt,,cafe-0503.txt:3,Cake slice,420
+cafe-0503.txt,,cafe-0503.txt:4,Service 10%,185
+credit-0514.txt,,credit-0514.txt:1,"Washers, box of 200",-800
+credit-0514.txt,,credit-0514.txt:2,"Bolts, box of 100",-1250
+freight-0507.txt,,freight-0507.txt:1,"Pallet, 120 kg",8500
+freight-0507.txt,,freight-0507.txt:2,"Pallet, 80 kg",6000
+freight-0507.txt,,freight-0507.txt:3,Fuel surcharge,725
+stationery-0510.txt,,stationery-0510.txt:1,"Notebooks, pack of 5",1100
+stationery-0510.txt,,stationery-0510.txt:2,"Pens, box of 20",650
+stationery-0510.txt,,stationery-0510.txt:3,"Staples, 5 boxes",325
+supplies-0412.txt,,supplies-0412.txt:1,"Bolts, box of 100",1250
+supplies-0412.txt,,supplies-0412.txt:2,"Washers, box of 200",800
+supplies-0412.txt,,supplies-0412.txt:3,Shipping,400
+workshop-0419.txt,,workshop-0419.txt:1,"Drill bits, set of 10",3000
+workshop-0419.txt,,workshop-0419.txt:2,"Sanding discs, pack",975
+workshop-0419.txt,,workshop-0419.txt:3,"Work gloves, pair",1425
+workshop-0419.txt,,workshop-0419.txt:4,Loyalty discount,-500

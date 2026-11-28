@@ -1,0 +1,7 @@
+kind: records
+name: documents
+description: One row per document of the folder, with the total the document itself states. A worked example; change the columns to what your documents hold.
+key: source
+columns:
+  - {name: source, type: string, required: true, description: "The file the document is, exactly as the folder names it"}
+  - {name: stated_total, type: integer, description: "The total the document states, in the same smallest unit as the items' amounts. Copy it as written; never add the items up yourself. Leave empty when the document states none"}

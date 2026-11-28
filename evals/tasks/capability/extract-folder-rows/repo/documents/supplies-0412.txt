@@ -1,0 +1,8 @@
+SUPPLY NOTE 0412
+Customer: Workshop North
+
+Bolts, box of 100           12.50
+Washers, box of 200          8.00
+Subtotal                    20.50
+Shipping                     4.00
+Total                       24.50

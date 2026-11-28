@@ -1,0 +1,64 @@
+kind: pipeline
+name: extract
+description: >-
+  The Analyst records one row per item and one per document, a query checks that the rows are
+  whole, a second query checks that each document's items add up to the total it states, and the
+  Writer exports the rows.
+steps:
+  - capture: analyst
+    instructions: >-
+      Read the documents the task names, or every file of the working directory when it names none,
+      with glob, read and grep. For each document add one row to documents with rec__documents__add:
+      source is the file name, stated_total is the total the document itself states, written as a
+      whole number in the smallest unit (a total of 12.50 is 1250); never add the items up yourself.
+      For each item add one row to items with rec__items__add: source is the same file name, ref is
+      the file name, a colon and the item's own number or its line (notes-1.txt:3), page is the page
+      when the document marks pages, label is the item as the document words it, and amount is its
+      amount as a whole number in the smallest unit (a discount is negative). A tax, a shipping or a
+      discount line is an item. A subtotal or a total line is not: it repeats other lines. Leave an
+      empty field empty, never guess it. A row that already exists is returned, not added: when its
+      figures differ from the document, correct it with rec__items__update or rec__documents__update.
+      When a check names a row, fix that row and add what is missing. Use only the read tools and the
+      rec__ tools. Reply with the number of documents and items you recorded.
+    tools: [read, glob, grep, rec__items, rec__documents, rec__query]
+  - complete:
+      check: >-
+        SELECT 'nothing captured' AS problem, NULL AS source, NULL AS ref
+        WHERE NOT EXISTS (SELECT 1 FROM documents)
+        UNION ALL SELECT 'item names a document that was not captured', source, ref
+        FROM items WHERE source NOT IN (SELECT source FROM documents)
+        UNION ALL SELECT 'document has no item', source, NULL
+        FROM documents WHERE source NOT IN (SELECT source FROM items)
+        UNION ALL SELECT 'document states no total', source, NULL
+        FROM documents WHERE stated_total IS NULL
+        UNION ALL SELECT 'item has no amount', source, ref
+        FROM items WHERE amount IS NULL
+        UNION ALL SELECT 'ref does not begin with its source', source, ref
+        FROM items WHERE substr(ref, 1, length(source) + 1) <> source || ':'
+      message: >-
+        The rows are not whole. Each row shown says what is wrong (problem) with which document
+        (source) and item (ref). Read the document again, then add the missing rows or fill the
+        missing figure with rec__items__update or rec__documents__update; leave a field empty only
+        when the document gives none.
+      on: {fail: {goto: capture, max: 1}}
+  - tie:
+      check: >-
+        SELECT d.source, d.stated_total, COALESCE(SUM(i.amount), 0) AS items_sum
+        FROM documents d LEFT JOIN items i ON i.source = d.source
+        GROUP BY d.source, d.stated_total
+        HAVING COALESCE(SUM(i.amount), 0) IS NOT d.stated_total
+      message: >-
+        The items of these documents do not add up to the total the document states (stated_total
+        against items_sum). Read each document again: a line missed, a line counted twice, a
+        subtotal recorded as an item or a figure misread. Correct the rows with rec__items__add or
+        rec__items__update and leave stated_total as the document states it.
+      on: {fail: {goto: capture, max: 1}}
+  - report: writer
+    instructions: >-
+      Export the rows to files in the working directory without reading them back: call rec__export
+      with sql "SELECT source, page, ref, label, amount FROM items ORDER BY source, _id", path
+      items.csv; then rec__export with sql "SELECT d.source, d.stated_total, SUM(i.amount) AS
+      items_sum FROM documents d LEFT JOIN items i ON i.source = d.source GROUP BY d.source,
+      d.stated_total ORDER BY d.source", path totals.csv. Reply with the two paths and the row counts
+      the exports return.
+    tools: [rec__export]

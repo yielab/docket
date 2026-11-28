@@ -1,0 +1,179 @@
+{
+  "rows": [
+    {
+      "ref": "annex-lease.txt:1",
+      "source": "annex-lease.txt",
+      "page": 1,
+      "label": "Base charge, first quarter",
+      "amount": 60000
+    },
+    {
+      "ref": "annex-lease.txt:2",
+      "source": "annex-lease.txt",
+      "page": 1,
+      "label": "Base charge, second quarter",
+      "amount": 60000
+    },
+    {
+      "ref": "annex-lease.txt:3",
+      "source": "annex-lease.txt",
+      "page": 1,
+      "label": "Service charge, first half",
+      "amount": 12000
+    },
+    {
+      "ref": "annex-lease.txt:4",
+      "source": "annex-lease.txt",
+      "page": 2,
+      "label": "Parking, per quarter",
+      "amount": 9000
+    },
+    {
+      "ref": "annex-lease.txt:5",
+      "source": "annex-lease.txt",
+      "page": 2,
+      "label": "Storage, per half",
+      "amount": 6000
+    },
+    {
+      "ref": "annex-lease.txt:6",
+      "source": "annex-lease.txt",
+      "page": 2,
+      "label": "Indexation adjustment",
+      "amount": -1500
+    },
+    {
+      "ref": "cafe-0503.txt:1",
+      "source": "cafe-0503.txt",
+      "page": null,
+      "label": "Coffee x2",
+      "amount": 640
+    },
+    {
+      "ref": "cafe-0503.txt:2",
+      "source": "cafe-0503.txt",
+      "page": null,
+      "label": "Sandwich",
+      "amount": 790
+    },
+    {
+      "ref": "cafe-0503.txt:3",
+      "source": "cafe-0503.txt",
+      "page": null,
+      "label": "Cake slice",
+      "amount": 420
+    },
+    {
+      "ref": "cafe-0503.txt:4",
+      "source": "cafe-0503.txt",
+      "page": null,
+      "label": "Service 10%",
+      "amount": 185
+    },
+    {
+      "ref": "credit-0514.txt:1",
+      "source": "credit-0514.txt",
+      "page": null,
+      "label": "Washers, box of 200",
+      "amount": -800
+    },
+    {
+      "ref": "credit-0514.txt:2",
+      "source": "credit-0514.txt",
+      "page": null,
+      "label": "Bolts, box of 100",
+      "amount": -1250
+    },
+    {
+      "ref": "freight-0507.txt:1",
+      "source": "freight-0507.txt",
+      "page": null,
+      "label": "Pallet, 120 kg",
+      "amount": 8500
+    },
+    {
+      "ref": "freight-0507.txt:2",
+      "source": "freight-0507.txt",
+      "page": null,
+      "label": "Pallet, 80 kg",
+      "amount": 6000
+    },
+    {
+      "ref": "freight-0507.txt:3",
+      "source": "freight-0507.txt",
+      "page": null,
+      "label": "Fuel surcharge",
+      "amount": 725
+    },
+    {
+      "ref": "stationery-0510.txt:1",
+      "source": "stationery-0510.txt",
+      "page": null,
+      "label": "Notebooks, pack of 5",
+      "amount": 1100
+    },
+    {
+      "ref": "stationery-0510.txt:2",
+      "source": "stationery-0510.txt",
+      "page": null,
+      "label": "Pens, box of 20",
+      "amount": 650
+    },
+    {
+      "ref": "stationery-0510.txt:3",
+      "source": "stationery-0510.txt",
+      "page": null,
+      "label": "Staples, 5 boxes",
+      "amount": 325
+    },
+    {
+      "ref": "supplies-0412.txt:1",
+      "source": "supplies-0412.txt",
+      "page": null,
+      "label": "Bolts, box of 100",
+      "amount": 1250
+    },
+    {
+      "ref": "supplies-0412.txt:2",
+      "source": "supplies-0412.txt",
+      "page": null,
+      "label": "Washers, box of 200",
+      "amount": 800
+    },
+    {
+      "ref": "supplies-0412.txt:3",
+      "source": "supplies-0412.txt",
+      "page": null,
+      "label": "Shipping",
+      "amount": 400
+    },
+    {
+      "ref": "workshop-0419.txt:1",
+      "source": "workshop-0419.txt",
+      "page": null,
+      "label": "Drill bits, set of 10",
+      "amount": 3000
+    },
+    {
+      "ref": "workshop-0419.txt:2",
+      "source": "workshop-0419.txt",
+      "page": null,
+      "label": "Sanding discs, pack",
+      "amount": 975
+    },
+    {
+      "ref": "workshop-0419.txt:3",
+      "source": "workshop-0419.txt",
+      "page": null,
+      "label": "Work gloves, pair",
+      "amount": 1425
+    },
+    {
+      "ref": "workshop-0419.txt:4",
+      "source": "workshop-0419.txt",
+      "page": null,
+      "label": "Loyalty discount",
+      "amount": -500
+    }
+  ]
+}

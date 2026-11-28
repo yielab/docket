@@ -1,0 +1,6 @@
+kind: pod
+name: extract
+description: >-
+  Documents in a folder become rows: an Analyst records one row per item and one per document,
+  two queries with no model judge them, and a Writer exports the rows, for a routine pod.
+members: [analyst, writer]

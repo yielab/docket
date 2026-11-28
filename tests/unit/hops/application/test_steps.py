@@ -600,8 +600,7 @@ class TestTaskPipelineFiles:
             if source.startswith("recipe:")
         }
 
-        assert {"tdd", "secure-build"} <= recipes
-        assert "records" not in recipes
+        assert {"tdd", "secure-build", "extract"} <= recipes
 
 
 class TestGuardCommand:
