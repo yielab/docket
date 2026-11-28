@@ -893,7 +893,9 @@ This specification does NOT cover:
 91. A result longer than `DOCKET_TOOL_MAX_OUTPUT_CHARS` after normalization, from any built-in
     tool (`bash`, `verify`, `read`, `glob`, `grep`, `fetch`) or an MCP tool, called through
     `dispatch_tool` for a pod, **MUST** be written whole as plain text to
-    `<pod cache>/artifacts/<sha256 of the text>.txt` (the pod cache is `Home.pod_cache_dir`), and
+    `<pod cache>/artifacts/<sha256 of the text>.txt` (the pod cache is `Home.pod_cache_dir`), in
+    every pod, whatever its roster and whether isolation is on or off (the pod's runtime directory
+    exists from provisioning, and a turn creates it for a pod provisioned before), and
     the cut result **MUST** end with the line
     `[full output: <path> — read it with read(path, offset, limit)]`, a line that counts against the cap
     (the cut keeps the cap minus its length, but at least half of the cap). Equal text is stored once. A

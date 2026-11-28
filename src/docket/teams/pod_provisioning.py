@@ -26,6 +26,7 @@ from docket.kernel.ports import git as _git
 from docket.platform import read_json, read_modify_write, with_lock
 from docket.teams import blueprints as _bp
 from docket.teams import fleet as _fleet
+from docket.teams import isolation_posture as _isolation_posture
 from docket.teams import model_selection as _mp
 from docket.teams import pod
 from docket.teams import pod_settings as _pod_settings
@@ -226,10 +227,13 @@ def _free_pod_allocation(project: str) -> None:
     read_modify_write(current_home().port_alloc_file, free)
 
 
-def _remove_attempt_runtime(project: str, *, scratch_created: bool, work_dir_created: bool) -> None:
+def _remove_attempt_runtime(
+    project: str, *, scratch_created: bool, cache_created: bool, work_dir_created: bool
+) -> None:
     """Remove only Docket runtime paths this failed attempt created."""
     if scratch_created:
         shutil.rmtree(current_home().pod_scratch_dir(project), ignore_errors=True)
+    if scratch_created or cache_created:
         shutil.rmtree(current_home().pod_cache_dir(project), ignore_errors=True)
     if work_dir_created:
         shutil.rmtree(current_home().pod_work_dir(project), ignore_errors=True)
@@ -336,7 +340,7 @@ def provision_members(
     """Provision a fresh pod's members from an already-resolved role list.
 
     Blueprint-agnostic primitive: allocates pod-level resources (port range +
-    scratch dir, only when the roster has an Implementer), provisions each
+    scratch dir, only when the roster has an Implementer; the cache dir, always), provisions each
     member in order (Lead first), and applies ``verify_cmd`` to Implementers
     only. Raises ``PodProvisionError`` with full rollback on failure -- see
     module docstring."""
@@ -352,6 +356,11 @@ def provision_members(
         )
     else:
         port_start, port_count, scratch = 0, 0, ""
+    # Every pod has a cache dir: a tool result over the cap is stored under it. A roster with an
+    # Implementer has it from the allocation above; the others get it here, and own it for rollback.
+    cache_owned = not allocated_resources and not current_home().pod_cache_dir(project).exists()
+    if not allocated_resources:
+        _isolation_posture.ensure_pod_cache(project)
 
     created: list[ProvisionedMember] = []
     try:
@@ -394,6 +403,7 @@ def provision_members(
             _remove_attempt_runtime(
                 project,
                 scratch_created=scratch_owned,
+                cache_created=cache_owned,
                 work_dir_created=work_dir_created,
             )
         if isinstance(exc, PodProvisionError):

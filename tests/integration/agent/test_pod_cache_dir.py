@@ -65,3 +65,18 @@ def test_the_driver_resolves_and_creates_a_members_pod_cache() -> None:
     assert cache == current_home().pod_cache_dir("cachepod")
     assert oct(cache.stat().st_mode & 0o777) == "0o700"
     assert _isolation_posture._pod_cache_dir("not-a-pod-member") is None
+
+
+def test_a_turn_ensures_the_pod_cache_but_the_jail_gets_it_only_with_isolation_on(
+    tmp_path: Path,
+) -> None:
+    from docket.teams import isolation_posture as _isolation_posture
+
+    _prov.provision_members("cachepod", ("lead", "researcher"), work_dir=str(tmp_path))
+    shutil.rmtree(current_home().pods_dir / "cachepod", ignore_errors=True)
+
+    assert _isolation_posture.jail_cache_dir("cachepod-researcher", False) is None
+    assert current_home().pod_cache_dir("cachepod").is_dir()
+    assert _isolation_posture.jail_cache_dir("cachepod-researcher", True) == (
+        current_home().pod_cache_dir("cachepod")
+    )

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 from pathlib import Path
 
 from docket.agent.ports import DOCKET_TASK_NETWORK
@@ -14,25 +15,32 @@ from docket.teams import pod_settings as _pod_settings
 from docket.teams.workspace import prepare as _prepare
 
 
-def _ensure_pod_cache(project: str) -> Path | None:
-    """*project*'s cache dir, created 0700 when missing; ``None`` when it cannot be created."""
+def ensure_pod_cache(project: str) -> Path | None:
+    """*project*'s cache dir, created 0700 (with the pod's directory above it) when missing;
+    ``None`` when it cannot be created."""
     cache = current_home().pod_cache_dir(project)
     try:
         cache.mkdir(mode=0o700, parents=True, exist_ok=True)
     except OSError:
         return None
+    with contextlib.suppress(OSError):
+        # mkdir's mode does not reach the parents it creates; they inherit the umask.
+        current_home().pods_dir.chmod(0o700)
+        cache.parent.chmod(0o700)
     return cache
 
 
 def _pod_cache_dir(agent_id: str) -> Path | None:
     """The agent's pod cache dir, created 0700 if a pod provisioned before it existed lacks one."""
     project = _pod.pod_of(agent_id)
-    return _ensure_pod_cache(project) if project is not None else None
+    return ensure_pod_cache(project) if project is not None else None
 
 
 def jail_cache_dir(agent_id: str, want_sandbox: bool) -> Path | None:
-    """The jail's cache dir for this turn; ``None`` when isolation is off."""
-    return _pod_cache_dir(agent_id) if want_sandbox else None
+    """The jail's cache dir for this turn, ``None`` when isolation is off. The pod's cache dir is
+    ensured either way: a tool result over the cap is stored under it whatever the posture."""
+    cache = _pod_cache_dir(agent_id)
+    return cache if want_sandbox else None
 
 
 def _resolve_sandbox(agent_id: str, role: str) -> tuple[bool, str | None]:
@@ -106,7 +114,7 @@ def resolve_command_jail(project: str, label: str) -> tuple[JailPolicy | None, s
     network_allowed, _ = _resolve_network(project, label, True, project=project)
     return JailPolicy(
         network=network_allowed,
-        cache_dir=_ensure_pod_cache(project),
+        cache_dir=ensure_pod_cache(project),
         read_only=_pod_settings.effective_read_only(project),
     ), None
 
