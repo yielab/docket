@@ -1,0 +1,118 @@
+{
+  "rows": [
+    {
+      "ref": "T-1001",
+      "amount": 8775,
+      "as_written": "8775",
+      "label": "Office rent 01"
+    },
+    {
+      "ref": "T-1002",
+      "amount": 14400,
+      "as_written": "14400",
+      "label": "Insurance 02"
+    },
+    {
+      "ref": "T-1003",
+      "amount": 15425,
+      "as_written": "15425",
+      "label": "Printer toner 03"
+    },
+    {
+      "ref": "T-1005",
+      "amount": 2800,
+      "as_written": "2800",
+      "label": "Cleaning 05"
+    },
+    {
+      "ref": "T-1006",
+      "amount": 31500,
+      "as_written": "31500",
+      "label": "Software seat 06"
+    },
+    {
+      "ref": "T-1007",
+      "amount": 20100,
+      "as_written": "20100",
+      "label": "Training 07"
+    },
+    {
+      "ref": "T-1008",
+      "amount": 8545,
+      "as_written": "8545",
+      "label": "Catering 08"
+    },
+    {
+      "ref": "T-1009",
+      "amount": 17550,
+      "as_written": "17550",
+      "label": "Insurance 09"
+    },
+    {
+      "ref": "T-1010",
+      "amount": 1250,
+      "as_written": "1250",
+      "label": "Catering 10"
+    },
+    {
+      "ref": "T-1011",
+      "amount": 8305,
+      "as_written": "8305",
+      "label": "Training 11"
+    },
+    {
+      "ref": "T-1012",
+      "amount": 8050,
+      "as_written": "8050",
+      "label": "Travel 12"
+    },
+    {
+      "ref": "T-1014",
+      "amount": 9475,
+      "as_written": "9475",
+      "label": "Hosting 14"
+    },
+    {
+      "ref": "T-1015",
+      "amount": 15800,
+      "as_written": "15800",
+      "label": "Printer toner 15"
+    },
+    {
+      "ref": "T-1016",
+      "amount": 8375,
+      "as_written": "8375",
+      "label": "Courier 16"
+    },
+    {
+      "ref": "T-1017",
+      "amount": 29700,
+      "as_written": "29700",
+      "label": "Insurance 17"
+    },
+    {
+      "ref": "T-1018",
+      "amount": 58199,
+      "as_written": "58199",
+      "label": "Travel 18"
+    },
+    {
+      "ref": "T-1019",
+      "amount": 11400,
+      "as_written": "11400",
+      "label": "Cleaning 19"
+    },
+    {
+      "ref": "T-1020",
+      "amount": 12605,
+      "as_written": "12605",
+      "label": "Catering 20"
+    },
+    {
+      "ref": "T-1021",
+      "amount": 3300,
+      "as_written": "3300",
+      "label": "Late fee 21"
+    }
+  ]
+}

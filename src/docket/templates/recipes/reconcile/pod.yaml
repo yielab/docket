@@ -1,0 +1,3 @@
+kind: pod
+name: reconcile
+description: Two record sets for two exports, a set of differences, and a pipeline that finds the differences with a query, has each explained and checks the explanations with no model, for a routine pod.

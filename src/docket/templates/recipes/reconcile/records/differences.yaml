@@ -1,0 +1,11 @@
+kind: records
+name: differences
+description: One row per difference the comparison query finds, with the kind and the amounts the query returned and an explanation.
+key: ref
+scope: task
+columns:
+  - {name: ref, type: string, required: true, description: "The ref the query returned"}
+  - {name: kind, type: string, required: true, description: "One of only_a, only_b, amount_differs, as the query returned it"}
+  - {name: amount_a, type: integer, description: "The amount in side_a, as the query returned it; empty when the ref is only in side_b"}
+  - {name: amount_b, type: integer, description: "The amount in side_b, as the query returned it; empty when the ref is only in side_a"}
+  - {name: explanation, type: string, description: "Why the two lines differ, from reading them; never that the difference is acceptable"}

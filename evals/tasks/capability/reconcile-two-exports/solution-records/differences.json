@@ -1,0 +1,39 @@
+{
+  "rows": [
+    {
+      "ref": "T-1004",
+      "kind": "only_a",
+      "amount_a": 11905,
+      "amount_b": null,
+      "explanation": "T-1004 (Catering 04) is in first.csv and has no line in second.csv."
+    },
+    {
+      "ref": "T-1007",
+      "kind": "amount_differs",
+      "amount_a": 21000,
+      "amount_b": 20100,
+      "explanation": "first.csv has 210.00 and second.csv has 20100 for Training 07; the digits differ."
+    },
+    {
+      "ref": "T-1013",
+      "kind": "only_a",
+      "amount_a": 8145,
+      "amount_b": null,
+      "explanation": "T-1013 (Printer toner 13) is in first.csv and has no line in second.csv."
+    },
+    {
+      "ref": "T-1016",
+      "kind": "amount_differs",
+      "amount_a": 8735,
+      "amount_b": 8375,
+      "explanation": "first.csv has 87.35 and second.csv has 8375 for Courier 16; the digits differ."
+    },
+    {
+      "ref": "T-1021",
+      "kind": "only_b",
+      "amount_a": null,
+      "amount_b": 3300,
+      "explanation": "T-1021 (Late fee 21) is in second.csv and has no line in first.csv."
+    }
+  ]
+}

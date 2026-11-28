@@ -1,0 +1,55 @@
+kind: pipeline
+name: reconcile
+description: >-
+  The Analyst loads two exports into two sets, a query finds every difference between them, the
+  Analyst explains each one, a second query checks the differences with no model, and the Writer
+  exports them with the totals of each side.
+steps:
+  - load: analyst
+    instructions: |-
+      The task names two files in this folder and says how each writes its amounts. Read the
+      first with read (a long file in parts) and add one row to side_a for every data line, not the
+      header, with rec__side_a__add. Then do the same for the second file into side_b with
+      rec__side_b__add. Per line: ref is the identifier cell as written; label is the description
+      cell as written; as_written is the amount cell exactly as written; amount is that same text
+      as an integer in the smallest unit. An amount written with two decimals (12.50) becomes the
+      integer you get by deleting the point (1250); an amount written as a whole number in the
+      smallest unit is copied (1250). Do no other arithmetic and compare nothing. If an add answers
+      created false, the file repeats that ref: say so in your reply. If the task does not say how
+      a file writes its amounts, stop and ask. Reply with the number of rows you added to each set
+      and the refs that repeated.
+  - loaded:
+      check: >-
+        WITH cur AS (SELECT _task AS id FROM side_a ORDER BY _id DESC LIMIT 1) SELECT 'side_a' AS side, ref, 'amount does not follow as_written' AS problem FROM side_a WHERE _task = (SELECT id FROM cur) AND CAST(replace(as_written, '.', '') AS INTEGER) IS NOT amount UNION ALL SELECT 'side_b', ref, 'amount does not follow as_written' FROM side_b WHERE _task = (SELECT id FROM cur) AND CAST(replace(as_written, '.', '') AS INTEGER) IS NOT amount UNION ALL SELECT 'side_a', '', 'no row from this task' WHERE NOT EXISTS (SELECT 1 FROM side_a WHERE _task = (SELECT id FROM cur)) UNION ALL SELECT 'side_b', '', 'no row from this task' WHERE NOT EXISTS (SELECT 1 FROM side_b WHERE _task = (SELECT id FROM cur)) ORDER BY side, ref
+      message: "rows the load step got wrong or never wrote (side, ref, problem)"
+      on: {fail: {goto: load, max: 1}}
+  - match: analyst
+    instructions: |-
+      The comparison is made by a query, not by you. Run this with rec__query, exactly as written:
+      WITH cur AS (SELECT _task AS id FROM side_a ORDER BY _id DESC LIMIT 1), a AS (SELECT ref, amount FROM side_a WHERE _task = (SELECT id FROM cur)), b AS (SELECT ref, amount FROM side_b WHERE _task = (SELECT id FROM cur)), d AS (SELECT a.ref AS ref, 'only_a' AS kind, a.amount AS amount_a, NULL AS amount_b FROM a LEFT JOIN b ON b.ref = a.ref WHERE b.ref IS NULL UNION ALL SELECT b.ref, 'only_b', NULL, b.amount FROM b LEFT JOIN a ON a.ref = b.ref WHERE a.ref IS NULL UNION ALL SELECT a.ref, 'amount_differs', a.amount, b.amount FROM a JOIN b ON b.ref = a.ref WHERE a.amount <> b.amount), k AS (SELECT ref, kind, amount_a, amount_b, explanation FROM differences WHERE _task = (SELECT id FROM cur)) SELECT ref, kind, amount_a, amount_b FROM d WHERE ref NOT IN (SELECT ref FROM k) ORDER BY ref
+      Each row it returns is a difference not yet recorded. For each row, add one row to
+      differences with rec__differences__add: ref, kind, amount_a and amount_b exactly as the row
+      gives them (leave an amount empty where the row has none), and an explanation. Write the
+      explanation by finding the ref's line in each file with grep and reading both: say what
+      differs (for only_a or only_b, which file has no line for the ref and what the other file's
+      line says; for amount_differs, the two amounts and what the lines' descriptions suggest). Never add,
+      subtract or compare amounts yourself, never record a difference the query did not return,
+      and never say a difference is acceptable or can be ignored. Run the query again and repeat
+      until it returns no row. If a GATE FAILED section follows, fix what it names: a ref missing
+      from differences is added; one whose kind or amounts differ from the query is corrected with
+      rec__differences__update, using the values the query gives; one with no explanation gets one
+      with rec__differences__update. Reply with how many differences you recorded.
+  - explained:
+      check: >-
+        WITH cur AS (SELECT _task AS id FROM side_a ORDER BY _id DESC LIMIT 1), a AS (SELECT ref, amount FROM side_a WHERE _task = (SELECT id FROM cur)), b AS (SELECT ref, amount FROM side_b WHERE _task = (SELECT id FROM cur)), d AS (SELECT a.ref AS ref, 'only_a' AS kind, a.amount AS amount_a, NULL AS amount_b FROM a LEFT JOIN b ON b.ref = a.ref WHERE b.ref IS NULL UNION ALL SELECT b.ref, 'only_b', NULL, b.amount FROM b LEFT JOIN a ON a.ref = b.ref WHERE a.ref IS NULL UNION ALL SELECT a.ref, 'amount_differs', a.amount, b.amount FROM a JOIN b ON b.ref = a.ref WHERE a.amount <> b.amount), k AS (SELECT ref, kind, amount_a, amount_b, explanation FROM differences WHERE _task = (SELECT id FROM cur)) SELECT ref, 'missing from differences' AS problem FROM d WHERE ref NOT IN (SELECT ref FROM k) UNION ALL SELECT ref, 'not a difference the query finds' FROM k WHERE ref NOT IN (SELECT ref FROM d) UNION ALL SELECT k.ref, 'kind or amounts differ from the query' FROM k JOIN d ON d.ref = k.ref WHERE k.kind IS NOT d.kind OR k.amount_a IS NOT d.amount_a OR k.amount_b IS NOT d.amount_b UNION ALL SELECT ref, 'no explanation' FROM k WHERE explanation IS NULL OR trim(explanation) = '' ORDER BY ref
+      message: "differences that are missing, invented, copied wrongly or unexplained (ref, problem)"
+      on: {fail: {goto: match, max: 1}}
+  - report: writer
+    instructions: |-
+      Write the report with rec__export, which writes a query's rows straight to a file: nothing
+      you type is in it. First the differences, into differences.md (format md), sql exactly:
+      WITH cur AS (SELECT _task AS id FROM side_a ORDER BY _id DESC LIMIT 1) SELECT ref, kind, amount_a, amount_b, explanation FROM differences WHERE _task = (SELECT id FROM cur) ORDER BY ref
+      Then the totals of each side, into report.md (format md), sql exactly:
+      WITH cur AS (SELECT _task AS id FROM side_a ORDER BY _id DESC LIMIT 1), a AS (SELECT ref, amount FROM side_a WHERE _task = (SELECT id FROM cur)), b AS (SELECT ref, amount FROM side_b WHERE _task = (SELECT id FROM cur)), d AS (SELECT a.ref AS ref, 'only_a' AS kind, a.amount AS amount_a, NULL AS amount_b FROM a LEFT JOIN b ON b.ref = a.ref WHERE b.ref IS NULL UNION ALL SELECT b.ref, 'only_b', NULL, b.amount FROM b LEFT JOIN a ON a.ref = b.ref WHERE a.ref IS NULL UNION ALL SELECT a.ref, 'amount_differs', a.amount, b.amount FROM a JOIN b ON b.ref = a.ref WHERE a.amount <> b.amount), k AS (SELECT ref, kind, amount_a, amount_b, explanation FROM differences WHERE _task = (SELECT id FROM cur)) SELECT (SELECT COUNT(*) FROM a) AS lines_a, (SELECT SUM(amount) FROM a) AS total_a, (SELECT COUNT(*) FROM b) AS lines_b, (SELECT SUM(amount) FROM b) AS total_b, (SELECT SUM(amount) FROM a) - (SELECT SUM(amount) FROM b) AS gap, (SELECT COUNT(*) FROM d) AS differences
+      Do not write, edit or retype either file, and compute nothing. Reply with the two row counts
+      rec__export returned.

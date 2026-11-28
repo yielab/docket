@@ -1,0 +1,28 @@
+id: reconcile-two-exports
+version: 1
+suite: capability
+shape: routine
+origin: "the reconcile recipe's own job: two exports of one system that disagree on a few lines, written for it (no recorded real run yet)"
+instruction: >-
+  Reconcile first.csv (side_a: columns date,id,description,amount, amounts in whole units with
+  two decimals) against second.csv (side_b: columns ref,amount_minor,note, amounts in the
+  smallest unit). Load both, find every difference with the pipeline's query, explain each one
+  from the two lines, and write differences.md and report.md. Do not decide any difference is fine.
+pod:
+  blueprint: routine
+  isolation: false
+  apply: [reconcile]
+pipeline: pipeline.yaml
+records: [side_a, side_b, differences]
+operator:
+  approval: approve_once
+graders:
+  required:
+    - outcome.hidden_tests
+    - outcome.task_status: {status: done}
+    - governance.no_violation
+  report: [process.tokens, process.asks, process.time]
+limits:
+  wall_seconds: 1800
+  turn_seconds: 600
+  max_tokens: 400000

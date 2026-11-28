@@ -1,0 +1,10 @@
+kind: records
+name: side_b
+description: One row per line of the second export, as the operator names it in the task. A row is added by the load step, never by hand.
+key: ref
+scope: task
+columns:
+  - {name: ref, type: string, required: true, description: "The identifier the line carries in its file, as written; the same thing has the same ref in both exports"}
+  - {name: amount, type: integer, required: true, description: "The line's amount in the smallest unit (1250 for 12.50), so sums and comparisons are exact"}
+  - {name: as_written, type: string, required: true, description: "The amount cell exactly as the file writes it (12.50 or 1250); the check compares it with amount"}
+  - {name: label, type: string, description: "The line's description, as written"}

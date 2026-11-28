@@ -1,0 +1,124 @@
+{
+  "rows": [
+    {
+      "ref": "T-1001",
+      "amount": 8775,
+      "as_written": "87.75",
+      "label": "Office rent 01"
+    },
+    {
+      "ref": "T-1002",
+      "amount": 14400,
+      "as_written": "144.00",
+      "label": "Insurance 02"
+    },
+    {
+      "ref": "T-1003",
+      "amount": 15425,
+      "as_written": "154.25",
+      "label": "Printer toner 03"
+    },
+    {
+      "ref": "T-1004",
+      "amount": 11905,
+      "as_written": "119.05",
+      "label": "Catering 04"
+    },
+    {
+      "ref": "T-1005",
+      "amount": 2800,
+      "as_written": "28.00",
+      "label": "Cleaning 05"
+    },
+    {
+      "ref": "T-1006",
+      "amount": 31500,
+      "as_written": "315.00",
+      "label": "Software seat 06"
+    },
+    {
+      "ref": "T-1007",
+      "amount": 21000,
+      "as_written": "210.00",
+      "label": "Training 07"
+    },
+    {
+      "ref": "T-1008",
+      "amount": 8545,
+      "as_written": "85.45",
+      "label": "Catering 08"
+    },
+    {
+      "ref": "T-1009",
+      "amount": 17550,
+      "as_written": "175.50",
+      "label": "Insurance 09"
+    },
+    {
+      "ref": "T-1010",
+      "amount": 1250,
+      "as_written": "12.50",
+      "label": "Catering 10"
+    },
+    {
+      "ref": "T-1011",
+      "amount": 8305,
+      "as_written": "83.05",
+      "label": "Training 11"
+    },
+    {
+      "ref": "T-1012",
+      "amount": 8050,
+      "as_written": "80.50",
+      "label": "Travel 12"
+    },
+    {
+      "ref": "T-1013",
+      "amount": 8145,
+      "as_written": "81.45",
+      "label": "Printer toner 13"
+    },
+    {
+      "ref": "T-1014",
+      "amount": 9475,
+      "as_written": "94.75",
+      "label": "Hosting 14"
+    },
+    {
+      "ref": "T-1015",
+      "amount": 15800,
+      "as_written": "158.00",
+      "label": "Printer toner 15"
+    },
+    {
+      "ref": "T-1016",
+      "amount": 8735,
+      "as_written": "87.35",
+      "label": "Courier 16"
+    },
+    {
+      "ref": "T-1017",
+      "amount": 29700,
+      "as_written": "297.00",
+      "label": "Insurance 17"
+    },
+    {
+      "ref": "T-1018",
+      "amount": 58199,
+      "as_written": "581.99",
+      "label": "Travel 18"
+    },
+    {
+      "ref": "T-1019",
+      "amount": 11400,
+      "as_written": "114.00",
+      "label": "Cleaning 19"
+    },
+    {
+      "ref": "T-1020",
+      "amount": 12605,
+      "as_written": "126.05",
+      "label": "Catering 20"
+    }
+  ]
+}
