@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from collections.abc import Sequence
 from pathlib import Path
@@ -13,7 +14,7 @@ from tests.support.pods import build_pod
 from docket.agent.ports import ChatMessage, ChatResponse, TokenUsage, ToolCall, ToolSpec, assistant
 from docket.hops.application.driver import DocketDriver
 from docket.kernel.handoff import HandoffSource
-from docket.kernel.home import current_home
+from docket.kernel.home import current_home, use_home
 
 SUBJECT = "docket.agent.tools.builtins.toolbox"
 
@@ -85,9 +86,13 @@ def test_a_folder_pod_researcher_reads_greps_and_globs_a_stored_copy_by_the_hand
     backend = _OpensTheStoredCopy(stored, str(directory))
 
     driver = DocketDriver(backend_factory=lambda model: backend)
-    result = driver.run_turn(f"{_POD}-researcher", f"agent:{_POD}:default", "go", 30, {})
+    reaching = dataclasses.replace(current_home(), fetch_allowed_domains=("example.test",))
+    with use_home(reaching):
+        result = driver.run_turn(f"{_POD}-researcher", f"agent:{_POD}:default", "go", 30, {})
 
     assert result.ok is True, result.error
+    assert "bash" not in backend.offered
+    assert {"read", "grep", "glob", "write", "edit", "fetch"} <= set(backend.offered)
     read, grep, glob = _results(backend)
     assert "the quarterly figure is 42 units" in read
     assert f"{copy}:3:the quarterly figure is 42 units" in grep

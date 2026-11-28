@@ -146,7 +146,9 @@ STARTER_ARCHETYPES: dict[str, RoleArchetype] = {
         gate_contract=GateContract(kind="none"),
         description="gathers and synthesizes source material",
         token_budget=8000,
-        denied_tools=(),
+        # Reads pages nobody vetted and writes notes: `write`, `edit`, `fetch`, `read`, `grep` and
+        # `glob` cover that. A stored copy opens with `read`; a shell computed nothing in live runs.
+        denied_tools=("bash",),
     ),
     "analyst": RoleArchetype(
         name="analyst",
@@ -158,7 +160,8 @@ STARTER_ARCHETYPES: dict[str, RoleArchetype] = {
         gate_contract=GateContract(kind="none"),
         description="analyzes data/evidence and draws conclusions",
         token_budget=8000,
-        denied_tools=(),
+        # Reads the researcher's stored copies and writes its analysis, with no shell.
+        denied_tools=("bash",),
     ),
     "writer": RoleArchetype(
         name="writer",

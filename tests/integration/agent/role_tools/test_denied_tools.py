@@ -63,9 +63,12 @@ class TestArchetypeDeniedToolsAreData:
             "bash",
         )
 
-    def test_starter_write_roles_have_full_access(self) -> None:
-        for name in ("researcher", "analyst", "operator"):
-            assert _builtin_roles.STARTER_ARCHETYPES[name].denied_tools == ()
+    def test_the_operator_has_full_access(self) -> None:
+        assert _builtin_roles.STARTER_ARCHETYPES["operator"].denied_tools == ()
+
+    def test_the_researcher_and_the_analyst_deny_bash_and_nothing_else(self) -> None:
+        for name in ("researcher", "analyst"):
+            assert _builtin_roles.STARTER_ARCHETYPES[name].denied_tools == ("bash",)
 
     def test_the_starter_writer_denies_bash_and_fetch_and_nothing_else(self) -> None:
         assert _builtin_roles.STARTER_ARCHETYPES["writer"].denied_tools == ("bash", "fetch")
@@ -108,6 +111,18 @@ class TestRegistryForRole:
         assert "edit" not in narrowed
         assert "bash" not in narrowed
         assert "read" in narrowed and "glob" in narrowed and "grep" in narrowed
+
+    def test_researcher_and_analyst_registries_hold_no_shell_and_keep_files(
+        self,
+    ) -> None:
+        for role in ("researcher", "analyst"):
+            narrowed = _role_composer.registry_for_role(builtin_registry(), role)
+            assert "bash" not in narrowed
+            for kept in ("write", "edit", "read", "glob", "grep"):
+                assert kept in narrowed, f"{role} lost {kept}"
+
+    def test_the_implementer_registry_still_holds_bash(self) -> None:
+        assert "bash" in _role_composer.registry_for_role(builtin_registry(), "implementer")
 
     def test_implementer_registry_is_unchanged(self) -> None:
         base = builtin_registry()

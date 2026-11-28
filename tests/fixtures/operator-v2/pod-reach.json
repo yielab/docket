@@ -113,19 +113,15 @@
         "verifyCmd": "",
         "capabilities": {
           "kinds": [
-            "exec",
             "read",
             "write"
           ],
           "tools": [
-            "bash",
             "consult",
             "edit",
             "fetch",
             "glob",
             "grep",
-            "process_output",
-            "process_stop",
             "read",
             "skill",
             "write"

@@ -19,11 +19,21 @@ PROBE = """name: probe
 steps:
   - compile: analyst
 """
+SHELL_PROBE = """name: probe
+steps:
+  - compile: operator
+"""
 SECRET = "the private notes of the pod"
 
 
-def _probe(world: Callable[..., World], model: FakeModel) -> tuple[World, str]:
-    w, work_dir = workdir_pod(world, model, pipeline_yaml=PROBE)
+def _probe(
+    world: Callable[..., World],
+    model: FakeModel,
+    *,
+    blueprint: str = "routine",
+    pipeline: str = PROBE,
+) -> tuple[World, str]:
+    w, work_dir = workdir_pod(world, model, blueprint=blueprint, pipeline_yaml=pipeline)
     (work_dir / "MEMORY.md").write_text(f"{SECRET}\n", encoding="utf-8")
     (work_dir / "src").mkdir()
     (work_dir / "src" / "app.py").write_text("print('app')\n", encoding="utf-8")
@@ -64,15 +74,15 @@ def test_a_shell_read_of_a_private_control_file_waits_for_a_person_with_isolatio
     world: Callable[..., World], fake_model: Callable[..., FakeModel]
 ) -> None:
     model = fake_model(
-        script={"analyst": [call("bash", "cat", command="cat MEMORY.md"), say("never reached")]}
+        script={"operator": [call("bash", "cat", command="cat MEMORY.md"), say("never reached")]}
     )
 
-    w, task_id = _probe(world, model)
+    w, task_id = _probe(world, model, blueprint="operate", pipeline=SHELL_PROBE)
 
     assert w.task(task_id)["task"]["status"] == "waiting_approval"
     asked = _audited(w, "tool.ask")
     assert len(asked) == 1 and "private control path" in asked[0]["detail"]
-    assert len(model.by_role("analyst")) == 1
+    assert len(model.by_role("operator")) == 1
 
 
 def test_an_ordinary_file_in_the_same_root_is_read(

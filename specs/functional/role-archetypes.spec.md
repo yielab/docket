@@ -300,6 +300,12 @@ This specification does NOT cover:
     page its hop read as `Sources read: <url> (read: <path>)`), and not to `fetch` a page a stored
     copy already holds; the analyst checks a sample of the sources the handoff lists from their
     stored copies, and a page the handoff does not list is the analyst's to fetch.
+12. The `researcher` and the `analyst` **MUST** deny `bash` and nothing else (`deniedTools`
+    `["bash"]`): the two roles read pages and stored copies with `read`, `grep` and `glob`, and
+    write their notes and report with `write` and `edit`, so a shell computes nothing for them.
+    They keep `fetch` (the researcher's reach is its pod's, agent-loop requirement 83), the
+    declared services and the records tools. Their identity prompts **MUST NOT** tell the role to
+    run a shell command.
 
 ### Hop instructions
 
@@ -671,8 +677,8 @@ applies to the persisted wire object.
 
 | Name | Scope | modelClass | gateContract | tokenBudget | deniedTools |
 | --- | --- | --- | --- | --- | --- |
-| `researcher` | pod | strong | none | 8000 | *(none)* |
-| `analyst` | pod | cheap | none | 8000 | *(none)* |
+| `researcher` | pod | strong | none | 8000 | bash |
+| `analyst` | pod | cheap | none | 8000 | bash |
 | `writer` | pod | cheap | none | 6000 | bash, fetch |
 | `operator` | pod | strong | mechanical | 8000 | *(none)* |
 | `monitor` | pod | cheap | approval | 4000 | write, edit, bash |
