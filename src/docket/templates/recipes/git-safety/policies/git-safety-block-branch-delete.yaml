@@ -1,0 +1,8 @@
+kind: policy
+name: git-safety-block-branch-delete
+description: Block `git branch -D`, the forced delete of a branch whether or not it was merged. A plain `git branch -d` refuses an unmerged branch by itself and stays allowed.
+appliesTo: ["*"]
+when:
+  command: {program: git, verb: [branch], args: [-D]}
+then: block
+message: git branch -D deletes a branch whether or not it was merged and is blocked by the git-safety recipe.

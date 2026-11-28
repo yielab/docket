@@ -11,9 +11,13 @@ pod-blueprints.spec.md ("Pod manifests: apply").
 from __future__ import annotations
 
 import json
+import re
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+import yaml
 from tests.support.cli import invoke_pod
 from tests.support.cli import pod_cli as _pod_cli
 from tests.support.fakes import FakeDriver
@@ -23,12 +27,18 @@ from tests.support.trace import trace_events as _trace_events
 
 import docket.kernel.templates as _templates
 from docket.agent import ports as _rd
+from docket.agent.ports import ToolCall
+from docket.agent.tools import registry as _tools
+from docket.agent.tools.builtins.toolbox import ToolOutcome
+from docket.governance import approval_pregrant as _pregrant
 from docket.governance import audit as _audit
 from docket.governance import gate as _gate
 from docket.governance import policy as _policy
 from docket.hops.application import compose as _compose
 from docket.hops.application import sweep as _sweep
+from docket.kernel.clock import use_clock
 from docket.kernel.home import Home, current_home, use_home
+from docket.kernel.operator_contract import canonical_args_digest
 from docket.pipeline.domain import plan as _orch
 from docket.pipeline.domain import spec as _pipeline
 from docket.tasks.application import queue as _queue
@@ -315,23 +325,192 @@ def test_git_safety_recipe_plans_policy_items_only(tmp_path: Path) -> None:
         assert all(item.kind == "policy" for item in plan.items), plan.items
 
 
-def test_git_safety_blocks_force_push_after_apply(tmp_path: Path) -> None:
-    """After ``apply``, a force-push is blocked for the implementer regardless of the exec
-    allowlist -- ``git`` is allowlisted, so only the recipe's structured ``tool``/``matches``
-    predicate over the call catches this, never the command classifier alone."""
-    project = "leangit2"
+def _pod_check(project: str, command: str) -> tuple[str, str]:
+    """``(result, policy)`` of ``docket pod check COMMAND --role implementer``: the verdict and
+    the policy it names, ``""`` when no policy decided."""
+    shown = invoke_pod(["check", command, "--role", "implementer", "--pod", project])
+    assert shown.exit_code == 0, shown.output
+    flat = " ".join(str(shown.output).split())
+    result = flat.split(" result ", 1)[1].split(" ", 1)[0]
+    named = re.search(r"policy '([^']+)'", flat)
+    return result, named.group(1) if named else ""
+
+
+@dataclass
+class _FixedClock:
+    """A clock that stays at one morning, so a day's window never rolls over mid-test."""
+
+    at: datetime = field(default_factory=lambda: datetime(2026, 11, 28, 9, 0, tzinfo=UTC))
+
+    def now(self) -> datetime:
+        return self.at
+
+    def monotonic(self) -> float:
+        return self.at.timestamp()
+
+
+GIT_SAFETY_POLICIES = {
+    "git-safety-ask-protected-branch-push",
+    "git-safety-block-branch-delete",
+    "git-safety-block-global-config",
+}
+
+
+def test_git_safety_ships_three_policies_and_none_that_reads_the_text_of_bash() -> None:
+    """One source per check: the three it ships are structured ``command`` predicates, and none
+    is a regular expression over the call's text (``block-destructive`` decides force-push,
+    ``reset --hard`` and a forced ``clean``)."""
+    files = _policy_yaml_files(RECIPES_DIR / "git-safety")
+
+    assert {f.stem for f in files} == GIT_SAFETY_POLICIES
+    for file in files:
+        document = yaml.safe_load(file.read_text(encoding="utf-8"))
+        assert "matches" not in json.dumps(document["when"]), file.name
+
+
+@pytest.mark.parametrize(
+    ("command", "result", "policy"),
+    [
+        ("git push origin main", "ask", "git-safety-ask-protected-branch-push"),
+        ("git push origin production", "ask", "git-safety-ask-protected-branch-push"),
+        ("git push origin feature:main", "ask", "git-safety-ask-protected-branch-push"),
+        ("git -C sub push origin master", "ask", "git-safety-ask-protected-branch-push"),
+        ("git branch -D x", "deny", "git-safety-block-branch-delete"),
+        ("git -C sub branch -D x", "deny", "git-safety-block-branch-delete"),
+        ("git branch -vD x", "deny", "git-safety-block-branch-delete"),
+        ("git config --global user.name x", "deny", "git-safety-block-global-config"),
+        ("git -c a=b config --global user.name x", "deny", "git-safety-block-global-config"),
+    ],
+)
+def test_git_safety_decides_what_no_other_source_decides(
+    tmp_path: Path, command: str, result: str, policy: str
+) -> None:
+    project = "gitdecides"
     with _seed_fixture_pod(tmp_path, project):
-        recipe_dir = RECIPES_DIR / "git-safety"
-        _write.apply(_pod_apply.plan_apply(project, recipe_dir))
+        _write.apply(_pod_apply.plan_apply(project, RECIPES_DIR / "git-safety"))
 
-        command = "git push --force origin main"
-        text = _gate.render_tool_call("bash", {"command": command})
-        call = _policy.ToolCallFacts(tool="bash", args={"command": command}, branch_of=lambda: "")
+        assert _pod_check(project, command) == (result, policy)
 
-        action = _policy.policy_test(
-            "pre_tool_call", "implementer", text, project=project, call=call
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git push origin feature",
+        "git push",
+        "git status",
+        "git branch -d merged",
+        "git branch --delete --force x",
+        "git branch -d -f x",
+        "git branch -fd x",
+        "git push origin HEAD:refs/heads/main",
+        "git config --system user.name x",
+        "git config user.name x",
+        "git config --local user.name x",
+        "git push --force origin feature",
+        "git reset --hard HEAD~1",
+        "git clean -fd",
+    ],
+)
+def test_git_safety_names_no_policy_for_what_it_does_not_decide(
+    tmp_path: Path, command: str
+) -> None:
+    """The three the default policy decides (force-push, ``reset --hard``, forced ``clean``) are
+    not the recipe's; the spellings of a branch delete it misses are stated in its README."""
+    project = "gitmisses"
+    with _seed_fixture_pod(tmp_path, project):
+        _write.apply(_pod_apply.plan_apply(project, RECIPES_DIR / "git-safety"))
+
+        assert not _pod_check(project, command)[1].startswith("git-safety")
+
+
+def test_a_force_push_is_decided_by_block_destructive_and_not_by_the_recipe(
+    tmp_path: Path,
+) -> None:
+    project = "gitforce"
+    with _seed_fixture_pod(tmp_path, project):
+        _write.apply(_pod_apply.plan_apply(project, RECIPES_DIR / "git-safety"))
+        _policy.install_policies()
+
+        for command in (
+            "git push --force origin feature",
+            "git reset --hard HEAD~1",
+            "git clean -fd",
+        ):
+            assert _pod_check(project, command) == ("ask", "block-destructive"), command
+
+
+@pytest.mark.parametrize(("branch", "result"), [("main", "require_approval"), ("feature", "allow")])
+def test_a_bare_push_asks_only_from_a_protected_branch(
+    tmp_path: Path, branch: str, result: str
+) -> None:
+    """The ``branch`` predicate reads the worktree's own branch, so ``git push`` with no branch
+    named asks from ``main`` and not from a feature branch."""
+    project = "gitbranch"
+    with _seed_fixture_pod(tmp_path, project):
+        _write.apply(_pod_apply.plan_apply(project, RECIPES_DIR / "git-safety"))
+        call = _policy.ToolCallFacts(
+            tool="bash", args={"command": "git push"}, branch_of=lambda: branch
         )
-        assert action == "block"
+
+        hit = _policy.policy_eval_detail(
+            "implementer", "pre_tool_call", "git push", project=project, call=call
+        )
+
+        assert hit.action == result
+        assert hit.policy_id == (
+            "git-safety-ask-protected-branch-push" if result == "require_approval" else ""
+        )
+
+
+def test_outward_ships_the_send_quota_and_nothing_else() -> None:
+    """A ``send`` asks whatever a policy says, so the recipe keeps only the cap."""
+    assert [f.name for f in _policy_yaml_files(RECIPES_DIR / "outward")] == ["send-quota.yaml"]
+
+
+def _mail_send_tool(sent: list[dict[str, object]]) -> _tools.Tool:
+    def handler(args: dict[str, object], _ctx: _tools.ToolContext) -> ToolOutcome:
+        sent.append(args)
+        return ToolOutcome(ok=True, content="sent")
+
+    return _tools.Tool(
+        "mcp__mail__send", "send", {"type": "object", "properties": {}}, handler, kind="send"
+    )
+
+
+def test_an_outward_send_asks_with_no_recipe_policy_and_the_eleventh_of_a_day_is_refused(
+    tmp_path: Path,
+) -> None:
+    project = "outsend"
+    sent: list[dict[str, object]] = []
+    registry = _tools.ToolRegistry()
+    registry.register(_mail_send_tool(sent))
+    ctx = _tools.ToolContext(
+        agent_id=f"{project}-actor", role="actor", project=project, approval_mode="refuse"
+    )
+    with (
+        use_clock(_FixedClock()),
+        _seed_fixture_pod(tmp_path, project),
+    ):
+        _write.apply(_pod_apply.plan_apply(project, RECIPES_DIR / "outward"))
+        tool = registry.get("mcp__mail__send")
+        assert tool is not None
+
+        asked = _gate.evaluate_tool_call(tool, {"to": "a@example.test"}, ctx)
+        assert (asked.decision, asked.policy_id) == ("ask", "")
+
+        outcomes = []
+        for n in range(11):
+            args = {"to": "a@example.test", "n": n}
+            digest = canonical_args_digest(tool.name, args)
+            token = _pregrant.create_pregrant(project, "actor", tool.name, digest, channel="cli")
+            ctx.pregrants = (*ctx.pregrants, _tools.Pregrant(token, tool.name, digest))
+            call = ToolCall(f"c{n}", tool.name, json.dumps(args))
+            outcomes.append(_tools.dispatch_tool(call, ctx, registry))
+
+    assert [o.executed for o in outcomes] == [True] * 10 + [False]
+    assert len(sent) == 10
+    assert outcomes[10].policy_id == "outward-send-quota"
+    assert "10/10 per day" in outcomes[10].reason
 
 
 def test_secrets_guard_blocks_env_write_and_allows_a_plain_write(tmp_path: Path) -> None:

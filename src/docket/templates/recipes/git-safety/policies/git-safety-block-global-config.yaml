@@ -1,0 +1,8 @@
+kind: policy
+name: git-safety-block-global-config
+description: Block `git config --global`, which edits the operator's own git configuration for every repository on the machine rather than the repository the pod works in.
+appliesTo: ["*"]
+when:
+  command: {program: git, verb: [config], args: [--global]}
+then: block
+message: git config --global edits the machine's git configuration for every repository and is blocked by the git-safety recipe.
