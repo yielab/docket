@@ -75,7 +75,7 @@ plans      edits on its own  your test    approves or    nothing lands
 | **Role** | What an agent is, what it is told and which tools it lacks. A reviewer without a write tool *cannot* write; it is not merely asked not to. |
 | **Pipeline** | Who works a task, in what order, and the gate after each step: the exit code of your verify command or of an independent verifier, or a reviewer's `APPROVE` / `REQUEST-CHANGES`. A step closes with a structured handoff (summary, verdict, files changed) that is all the next step reads. A pipeline can route on an outcome, skip a step on a condition, run a command, or stop and ask you. |
 | **Policy** | A rule checked on every tool call, by every agent: allow it, ask a human, or deny it. |
-| **Recipe** | A ready-made team, policy pack or method added with one command: test-first (`tdd`), spec-first, mutation testing, a read-only vetter (`secure-build`), a builder on one provider's model checked by a reviewer on another's (`cross-family-review`). |
+| **Recipe** | A ready-made team, policy pack or method added with one command: a research team with a search service (`research`), test-first (`tdd`), a read-only vetter (`secure-build`), a policy pack for git or for secrets (`git-safety`, `secrets-guard`). |
 
 Day to day:
 
@@ -126,9 +126,9 @@ A pod does not have to work on code. `docket init --blueprint <shape>` creates o
   cannot see, or a Reviewer on another model family when you want a second reading
   ([the measurement](docs/AGENT-TEAMS.md#what-the-roles-were-measured-to-do)).
 - A routine creates tasks on its schedule while the background service runs (`docket start`).
-- A role cannot send anything outside the machine unless it names a send tool, and every send is
-  audited. A `respond` pod needs the operator's role overlay to name the Actor's send tool; the
-  `outward` recipe adds a daily quota per pod and makes the sender ask a person first.
+- A role cannot send anything outside the machine unless it names a send tool; every send asks a
+  person first and is audited. A `respond` pod needs the operator's role overlay to name the
+  Actor's send tool; the `outward` recipe adds a daily quota per pod.
 
 ## Install
 
