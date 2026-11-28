@@ -857,12 +857,10 @@ full page, generated from the recipes themselves, is [the recipe library](recipe
 
 | Kind | Recipes | What `pod update` plans on a lean pod |
 |---|---|---|
-| Team | `secure-build`, `research-review`, `intake` | roles and members it needs, a pipeline, sometimes a policy |
-| Policy pack | `git-safety`, `no-egress`, `secrets-guard`, `outward` | policy items only: no roster change, no pipeline change |
-| Methodology | `tdd`, `spec-first`, `spec-writer`, `reflexion`, `cross-family-review`, `frugal` | the members the practice needs from the built-in and starter roles, and the smallest pipeline that *is* the practice (`frugal` also sets a budget) |
-| Check | `anti-tautology`, `mutation` | a pipeline with a `run:` step that fails the task when its tests prove nothing (`mutation` needs mutmut installed) |
-| Tooling | `code-intel` | MCP servers for the pod (structural search, read-only language intelligence) |
-| Records | `records` | for a pod on the `routine` blueprint: a set (`records/`), a capture pipeline and a weekly report routine; no member, no role |
+| Team | `secure-build`, `research`, `intake` | roles and members it needs, a pipeline, sometimes a policy or a service (`research` carries the search service) |
+| Policy pack | `git-safety`, `no-egress`, `secrets-guard`, `outward` | policy items only: no roster change, no pipeline change (`outward` is a daily send quota) |
+| Method | `tdd` | the pipeline that is the practice: a `red` step whose verify command must fail, then a `green` step whose verify command must pass, and the setting `requireVerify`; it names no test runner |
+| Records | `records`, `hacker-news` | for a pod on the `routine` blueprint: a set (`records/`), a pipeline and a weekly report routine, with no member and no role (`hacker-news` adds a service for one public source) |
 
 ```bash
 docket pod recipes                        # every recipe reachable by name, what each brings
@@ -1067,7 +1065,7 @@ docket pod show myapp-implementer                # ... Skills: release-checklist
 ```
 
 `secure-build` ships one (`security-review`, a concrete review checklist the vetter can pull);
-`tdd` and `spec-first` ship `test-first` and `writing-a-spec`. Instructions from the repository,
+`tdd` ships `test-first`. Instructions from the repository,
 `AGENTS.md` and skills alike, are read live and screened; rules from the repository (roles,
 policies, pipelines, settings) are still applied only by an operator command (§3.11).
 

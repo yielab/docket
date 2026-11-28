@@ -114,7 +114,7 @@ tasks with `--variant` (see [evals/README.md](../evals/README.md)).
 ### Roles are data
 
 A role is a **role archetype**: a versioned record of its model class, its identity templates, its
-gate, the tools it is denied and its tool profile. The three built-in roles are archetypes, a
+gate, the tools it is denied and the tools it holds. The three built-in roles are archetypes, a
 starter library ships six more, and you can add your own without changing code.
 
 | Name | Source | Class | Gate | Denied tools |
@@ -355,10 +355,17 @@ them and what each brings; [the recipe library](recipes.md) describes each one.
 
 | Blueprint | Recipes it takes | What the recipe adds |
 |---|---|---|
-| `build` | `tdd`, `intake` and the other code recipes | `tdd` is a red-then-green pipeline whose check fails the task if the new test already passes; `intake` is a Lead step that writes a typed brief and checks resources before any code changes |
-| `respond` | `outward` | the policy pack: ask a person before every `send` tool, and cap the sends |
+| `build` | `tdd`, `intake`, `secure-build`, `research` | `tdd` is two verified Implementer steps: `red`, after which the pod's own verify command must fail, then `green`, after which it must pass; `intake` is a Lead step that writes a typed brief and checks resources before any code changes; `secure-build` adds a read-only Security Vetter after the Implementer; `research` is a research team with its own pipeline (below) |
+| `respond` | `outward`, `research` | `outward` caps the pod's sends per day; `research` replaces the pipeline with the research one |
 | `operate` | none | the blueprint already carries its approval step and Reviewer; the built-in high-risk list (`docket setup sandbox classes`) asks before a production deploy, a payment or a secret write |
-| `routine` | `records` | a record set, a capture pipeline and a weekly report routine |
+| `routine` | `records`, `hacker-news` | `records` adds a record set, a capture pipeline and a weekly report routine; `hacker-news` adds a service, a record set, a digest pipeline and a weekly routine for one source |
+
+Three recipes are policy packs that take any shape and change no roster or pipeline: `git-safety`
+(asks before a push that names or is made from `main`, `master`, `production` or `prod`; blocks
+`git branch -D` and `git config --global`; a force-push, a hard reset and a forced clean stay with
+the default policy `block-destructive`), `no-egress` (asks before a network client, a package
+install or a `fetch`) and `secrets-guard` (blocks a write to a secret-shaped path and a call that
+carries a credential).
 
 ```bash
 docket init --recipe secure-build        # a new pod that starts from a recipe
@@ -366,25 +373,37 @@ docket init my-books --blueprint routine
 docket pod update records --pod my-books # apply a recipe to a pod that exists
 ```
 
-### The standard teams of a small business
+### Jobs that ship
 
-The four shapes cover most departments. A department is an instance: a shape, the recipes that
-fit it, and what only you can supply. docket ships no blueprint named after a department; the
-table is a starting point.
+Three jobs have been run for real, each on a shape and a recipe. What a recipe cannot know, you add.
 
-| Department | Shape | Recipes | What you add |
-|---|---|---|---|
-| software | `build` | `tdd`, `intake` | the repository and its verify command; instructions in `INSTRUCTIONS.md`; a policy such as `git-safety` |
-| ops | `operate` | none | a service or MCP server for each system it changes; the runbook as instructions; the input its Monitor watches |
-| support | `respond` | `outward` | a service or MCP server to read the queue and one to send a reply; a role file that gives the Actor that send tool; tone and escalation rules; a send quota |
-| growth | `respond` | `outward` | a service or MCP server for the channel it publishes on; the Actor's role file; audience and voice; a quota |
-| revenue | `respond` | `outward` | the CRM or billing system as a declared service (reads open, writes behind approval); the Actor's role file; the rules it must not break |
-| finance | `routine` | `records` | the ledger's columns in the `records/` document; a read-only service or MCP server for the books; a policy that asks before anything leaves the machine |
-| insight | `routine` | `records`, or `hacker-news` as a worked example | the sources it compiles from; the report's instructions; the routine's schedule |
+**Code.** A `build` pod in a repository: Lead, Implementer and Reviewer, with `tdd` or `intake` if
+you want the method. You add the repository, its verify command (`docket pod set verify "<cmd>"
+--member <implementer>`, the one gate that cannot be talked past), instructions in
+`INSTRUCTIONS.md`, and a policy pack such as `git-safety`.
 
-A `respond` pod's Actor holds no send tool until you give it one: its role file names the send
-tool, and the `outward` recipe makes every send ask a person and caps them. A department that
-needs a role the roster lacks gets it with `docket pod add <role>` or a role file.
+**Research.** The `research` recipe: a Researcher who searches and reads, an Analyst, a Writer and a
+Reviewer who must approve the report. It carries a search service and asks you for three things:
+the hosts whose pages may be read (`docket pod set fetchDomains '*.wikipedia.org'`), a search host
+that answers (`docket setup search searxng` or `docket setup search brave`) and isolation on
+(`docket setup sandbox on`). `docket pod update research` reports each of the three and, for any
+that is missing, the command that fixes it. The Reviewer's verdict is a model's, and nothing in docket
+opens a cited page to confirm it says what the report claims. For a task on a folder pod,
+`docket task show` and `GET /tasks/<pod>/<id>/evidence` add two lists: `sources`, the addresses its
+hops read, and `unreadCitations`, the `http` or `https` addresses in the files its hops wrote that
+no hop read. They are found by text, they say nothing about whether a sentence is on its page, and
+no gate reads them; they tell you which citations to check by hand.
+
+**A scheduled digest.** The `hacker-news` recipe on a `routine` pod: a public service, a record set
+of stories with a summary and the discussion of each, a digest pipeline, and a routine that writes a
+weekly report from the rows. You add the schedule (`schedule` and `tz` in
+`routines/weekly-report.yaml`) and the record set's columns for your own source, and keep
+`docket start` running so the routine fires. The `records` recipe is the same shape with an empty
+set for your own data.
+
+`respond`'s send and `operate` ship and are tested, against a local fake service, but they have
+not yet been run against a real system. Try them on one low-stakes system first. A role the roster
+lacks comes with `docket pod add <role>` or a role file.
 
 ---
 
@@ -420,8 +439,62 @@ What an operation may do follows from its method. A `GET` is a read; `POST`, `PU
 `DELETE` are `send` operations, which reach only a role whose own `tools` list names them
 (`svc__crm__create_contact`, or `svc__crm` for all of them) and ask a person before every call. The
 token is resolved when the call runs and never enters the prompt, the trace or the audit log; the
-call can reach only the service's own hosts. The full rules, including quotas and the one-call-at-a-
-time `DELETE`, are in [Security: reaching a service you declared](SECURITY-SIMPLE.md#reaching-a-service-you-declared-a-document-not-a-program).
+call can reach only the service's own hosts. Every call carries `X-Docket-Task`, the id of the task
+it serves, and a document that declares `idempotencyHeader` also sends a key on each call. The full
+rules, including quotas and the one-call-at-a-time `DELETE`, are in [Security: reaching a service
+you declared](SECURITY-SIMPLE.md#reaching-a-service-you-declared-a-document-not-a-program).
+
+### Reaching outside through an MCP server
+
+A service is one way out; an MCP server is the other, for a system with no HTTP API of its own or
+one that a program must wrap. Declare each server with a kind, because docket does not read what a
+tool does and `--kind` is your assertion, not a check. A mailbox is two servers, one per kind:
+
+```bash
+docket setup mcp add inbox --kind read -- <mail-reader-mcp-server-command>
+docket setup mcp add outbox --kind send --tools send -- <mail-sender-mcp-server-command>
+```
+
+Token refresh and OAuth are the wrapping server's job.
+
+### How a pod keeps what it reads apart from what it sends
+
+- A `send` tool (a tool of an MCP server declared `--kind send`, or a write operation of a declared
+  service) reaches a role only when that role's own `tools` list names it. The Researcher, Writer
+  and Reviewer name none. The starter Actor holds `read` and `glob` only, and your role overlay adds
+  its send tool and nothing that reads the web.
+- `docket pod update` and `docket pod validate` refuse a role whose `tools` name a `send` tool and
+  that still holds `fetch` or a tool of a `read` server. A step's `tools` can satisfy the rule when
+  every step that runs the role declares them.
+- A `send` always asks a person before it runs, whatever the tool is called: the kind decides, so a
+  new tool of the same sender is covered with no policy. `docket task show <escalation>` prints the
+  whole call, credentials removed, under "What leaves", and `GET /escalations/<id>` returns it as
+  `call`. The inbox, notifications and Telegram keep the redacted text, and the call is deleted
+  when the approval is settled. `docket task answer <escalation> --option approve_once` lets that
+  one call through.
+
+### Give the Actor its send tool
+
+The Actor holds no send tool until a role file names one. Put `roles/actor.yaml` and
+`roles/actor.md` in a directory and apply it with `docket pod update <directory>`:
+
+```yaml
+# roles/actor.yaml
+kind: role
+name: actor
+description: sends the approved draft through the pod's send tool
+model: strong
+cannot: [write, edit, bash]
+tools: [read, glob, mcp__outbox__send]
+instructions: actor.md
+```
+
+`actor.md` holds the Actor's instructions: what it may send and when to stop. It replaces the
+Actor's whole `SOUL.md`, so start it with who the agent is, as the shipped identity does (`You are
+the **${role}** of the **${project}** pod.`). For a declared service, name its operation in place of
+the MCP tool: `tools: [read, glob, svc__crm__create_contact]`. `docket pod update` checks the roster,
+the read and send rule and the policies before it writes anything, and `--dry-run` shows the plan
+without writing.
 
 Limits: a header token only (no OAuth), JSON in and out, and one name is never both a service and
 an MCP server.

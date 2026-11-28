@@ -271,7 +271,7 @@ every other tool, and what it may do follows from its method:
   as one count.
 - **A `DELETE` is approved one call at a time.** Its approval offers `approve_once` and `deny`, never
   `approve_task`. An agent that vets the call before the person is a pipeline step, as in the
-  `outward` recipe.
+  `respond` blueprint.
 - **The perimeter is the service's host, enforced by docket.** The call is made by docket's own
   process, as `fetch` is. Another host, a redirect off the document's hosts, and a private, loopback
   or link-local address are refused unless the document lists that host; a path parameter is

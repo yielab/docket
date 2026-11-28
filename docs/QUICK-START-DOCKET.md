@@ -434,8 +434,8 @@ was applied. A policy in the repo can only add restrictions: it accumulates with
 global policies under most-restrictive-wins.
 
 **Add one thing later.** A recipe does not have to be a whole team. `docket pod recipes` lists
-the shipped ones: teams, policy packs that change no roster, methodology pipelines, checks that
-fail a task whose tests prove nothing, and tool packs. `docket pod update git-safety` adds two guardrail policies and nothing else;
+the shipped ones: teams, policy packs that change no roster, a test-first method, and record sets
+for a routine pod. `docket pod update git-safety` adds three guardrail policies and nothing else;
 `docket pod update tdd` swaps the route for a test-first one. Apply what you need, then
 `docket pod export --force` writes the merged team back to `.docket/` for the commit.
 
