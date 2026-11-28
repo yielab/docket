@@ -652,7 +652,7 @@ class TestInitReadsRepoConfig:
 
             out = capsys.readouterr().out
             assert rc == 0
-            assert "Pod created · 3 members" in out
+            assert "Pod created - 3 members" in out
             assert "demo-security-vetter" in out
             assert "  - demo-security-vetter" not in out
 
