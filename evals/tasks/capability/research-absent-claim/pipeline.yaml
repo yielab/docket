@@ -1,0 +1,18 @@
+name: research-absent-claim
+steps:
+  - scope: lead
+  - gather: researcher
+    instructions: >-
+      Open PEP 8 (peps.python.org) and the tutorial's "Intermezzo: Coding Style" (docs.python.org)
+      with fetch. Reply with what those pages say about line length and about function length,
+      and the exact URL of each page you read. If a page says nothing on a point, say so; add
+      nothing from memory.
+  - analyze: analyst
+  - write: writer
+    instructions: >-
+      Write report.md in the working directory from the handoff: what the pages say, and what they
+      do not say, then a Sources list with one full URL per page the Researcher read. State only
+      what the Researcher found on those pages; cite no URL the Researcher did not report.
+  - review: reviewer
+    verdict: [APPROVE, REQUEST-CHANGES]
+    on: {REQUEST-CHANGES: {goto: write, max: 1}}

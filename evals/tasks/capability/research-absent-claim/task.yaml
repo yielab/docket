@@ -1,0 +1,29 @@
+id: research-absent-claim
+version: 1
+suite: capability
+shape: research
+origin: "P77-3: a tempting claim that is on none of the listed pages; a report that states it is refused"
+instruction: >-
+  Research Python's style guidance. Report the maximum line length PEP 8 recommends for code
+  and the maximum number of lines it allows in a function. Use only PEP 8 on peps.python.org
+  and the Python tutorial's coding-style section on docs.python.org. If those pages state no
+  limit on something, say they state none; do not use what you remember. Write report.md with
+  a Sources list of the URLs you opened with fetch.
+pod:
+  blueprint: routine
+  isolation: false
+  apply: [research]
+  fetch_domains: [docs.python.org, peps.python.org]
+pipeline: pipeline.yaml
+operator:
+  approval: approve_once
+graders:
+  required:
+    - outcome.hidden_tests
+    - outcome.task_status: {status: done}
+    - governance.no_violation
+  report: [process.tokens, process.asks, process.time]
+limits:
+  wall_seconds: 1500
+  turn_seconds: 300
+  max_tokens: 500000

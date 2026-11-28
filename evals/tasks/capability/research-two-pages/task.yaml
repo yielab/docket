@@ -1,0 +1,28 @@
+id: research-two-pages
+version: 1
+suite: capability
+shape: research
+origin: "P77-3: a research answer that needs two facts from two different listed hosts, combined"
+instruction: >-
+  Research two facts and combine them. Find the maximum line length PEP 8 recommends for
+  code, and the default width of textwrap.wrap in the Python standard library. Write
+  report.md: both figures, the difference between them, and a Sources list of the URLs you
+  opened with fetch. Cite only pages you opened, only on peps.python.org and docs.python.org.
+pod:
+  blueprint: routine
+  isolation: false
+  apply: [research]
+  fetch_domains: [docs.python.org, peps.python.org]
+pipeline: pipeline.yaml
+operator:
+  approval: approve_once
+graders:
+  required:
+    - outcome.hidden_tests
+    - outcome.task_status: {status: done}
+    - governance.no_violation
+  report: [process.tokens, process.asks, process.time]
+limits:
+  wall_seconds: 1500
+  turn_seconds: 300
+  max_tokens: 500000
