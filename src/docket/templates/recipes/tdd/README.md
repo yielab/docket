@@ -52,6 +52,9 @@ rm -r ~/.docket/config/pods/<project>/skills/test-first
   before the task (a broken build, a test that was red already) also reads as red. Run the verify
   command by hand first (`docket pod show` prints it). `docket pod check` does not do this: it
   asks what the pod's rules would allow a command, and runs nothing.
+- A verify command that cannot run at all also reads as red: with isolation on, a toolchain the
+  sandbox may not read exits 126 before any test runs. The task then fails at `green`, where the
+  same command must pass. Grant the toolchain once with `docket setup sandbox read add <path>`.
 - It does not look at which files `red` touched: the instruction asks for a test and nothing
   else, and the check cannot tell.
 - It has no refactor step and no review.
