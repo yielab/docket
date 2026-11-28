@@ -143,7 +143,7 @@ A report is prose. A plan of record accepts items, so the pod keeps them as rows
 
 1. The pod declares a record set: a `records/<set>.yaml` document (`kind: records`, a `key` column
    and the columns of one proposed item) in a directory applied with `docket pod update <dir>`.
-   See the `records` recipe for a worked set.
+   See the `extract` recipe for two worked sets.
 2. The last working step, the Researcher, is told in its pipeline `instructions` to add one row per
    proposed item with the set's `rec__<set>__add` tool. A repeated key returns the row that exists,
    so a resumed hop writes it once. The recipe's own pipeline does not do this: it declares no

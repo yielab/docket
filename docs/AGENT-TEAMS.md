@@ -220,7 +220,9 @@ steps:
   - report: writer
 ```
 
-A returned row fails the step, and the message with the first five rows reaches the step it routes
+A query may name one parameter, `:task`, bound to the id of the task the step runs in: over a set
+with `scope: task`, `WHERE _task = :task` makes the check judge the rows this task wrote and not an
+earlier task's. A returned row fails the step, and the message with the first five rows reaches the step it routes
 back to. `docket pod update` refuses a `check` that is not a single `SELECT`, and a `check` step on
 a pod that declares no record set. A query the store cannot run (an unknown table or column) fails
 the task when the step runs; it is not checked at `pod update`.
@@ -377,7 +379,7 @@ them and what each brings; [the recipe library](recipes.md) describes each one.
 | `build` | `tdd`, `intake`, `secure-build`, `research` | `tdd` is two verified Implementer steps: `red`, after which the pod's own verify command must fail, then `green`, after which it must pass; `intake` is a Lead step that writes a typed brief and checks resources before any code changes; `secure-build` adds a read-only Security Vetter after the Implementer; `research` is a research team with its own pipeline (below) |
 | `respond` | `outward`, `research` | `outward` caps the pod's sends per day; `research` replaces the pipeline with the research one |
 | `operate` | none | the blueprint already carries its approval step and Reviewer; the built-in high-risk list (`docket setup sandbox classes`) asks before a production deploy, a payment or a secret write |
-| `routine` | `records`, `hacker-news` | `records` adds a record set, a capture pipeline and a weekly report routine; `hacker-news` adds a service, a record set, a digest pipeline and a weekly routine for one source |
+| `routine` | `extract`, `watch`, `review`, `produce`, `reconcile` | each is a job with record sets and a pipeline whose `check` steps are queries: `extract` turns the documents of a folder into rows; `watch` reads public sources on a schedule into rows and a digest; `review` judges every item against a checklist and puts a sample to a person; `produce` drafts a deliverable with every requirement answered from a source; `reconcile` compares two exports by a query and explains each difference |
 
 Three recipes are policy packs that take any shape and change no roster or pipeline: `git-safety`
 (asks before a push that names or is made from `main`, `master`, `production` or `prod`; blocks
@@ -389,7 +391,7 @@ carries a credential).
 ```bash
 docket init --recipe secure-build        # a new pod that starts from a recipe
 docket init my-books --blueprint routine
-docket pod update records --pod my-books # apply a recipe to a pod that exists
+docket pod update extract --pod my-books # apply a recipe to a pod that exists
 ```
 
 ### Jobs that ship
@@ -415,12 +417,24 @@ hops read, and `unreadCitations`, the `http` or `https` addresses in the files i
 no hop read. They are found by text, they say nothing about whether a sentence is on its page, and
 no gate reads them; they tell you which citations to check by hand.
 
-**A scheduled digest.** The `hacker-news` recipe on a `routine` pod: a public service, a record set
-of stories with a summary and the discussion of each, a digest pipeline, and a routine that writes a
-weekly report from the rows. You add the schedule (`schedule` and `tz` in
-`routines/weekly-report.yaml`) and the record set's columns for your own source, and keep
-`docket start` running so the routine fires. The `records` recipe is the same shape with an empty
-set for your own data.
+**A scheduled digest.** The `watch` recipe on a `routine` pod: one service document per public
+source (two ship: a news site's search and a government's publications), a record set of items with
+a summary each, a digest pipeline whose `check` step sends back a row with no address, day or
+summary, and two routines (a daily digest, a weekly report from the rows). You delete the source you
+do not want or add your own as one more service document, set `schedule` and `tz` in `routines/`,
+and keep `docket start` running so the routines fire.
+
+**Four more jobs for a folder.** Each ships with one recorded run on a hosted model and its own
+README, which gives its queries, what they catch and what they cannot:
+
+| Recipe | What you hand over | The check with no model |
+|---|---|---|
+| `extract` | a folder of documents | every row is whole, and each document's items add up to the total it states |
+| `review` | items and a checklist | every item has a verdict on every criterion; then a person re-reads a sample |
+| `produce` | a brief and a library of sources | every requirement has an answer and names a source; then a Reviewer, then a person accepts |
+| `reconcile` | two exports of one thing | no difference left out, invented or unexplained |
+
+None of them decides about a person, files anything with an authority or sends anything.
 
 `respond`'s send and `operate` ship and are tested, against a local fake service, but they have
 not yet been run against a real system. Try them on one low-stakes system first. A role the roster

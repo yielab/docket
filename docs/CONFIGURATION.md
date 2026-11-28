@@ -860,7 +860,7 @@ full page, generated from the recipes themselves, is [the recipe library](recipe
 | Team | `secure-build`, `research`, `intake` | roles and members it needs, a pipeline, sometimes a policy or a service (`research` carries the search service) |
 | Policy pack | `git-safety`, `no-egress`, `secrets-guard`, `outward` | policy items only: no roster change, no pipeline change (`outward` is a daily send quota) |
 | Method | `tdd` | the pipeline that is the practice: a `red` step whose verify command must fail, then a `green` step whose verify command must pass, and the setting `requireVerify`; it names no test runner |
-| Records | `records`, `hacker-news` | for a pod on the `routine` blueprint: a set (`records/`), a pipeline and a weekly report routine, with no member and no role (`hacker-news` adds a service for one public source) |
+| Job | `extract`, `watch`, `review`, `produce`, `reconcile` | for a pod on the `routine` blueprint: record sets (`records/`), a pipeline whose `check` steps are queries over them, the members it needs, and for `watch` a service per source and two routines |
 
 ```bash
 docket pod recipes                        # every recipe reachable by name, what each brings

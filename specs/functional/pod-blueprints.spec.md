@@ -1,6 +1,6 @@
 # Pod Blueprints Specification
 
-**Version**: 4.20.0
+**Version**: 4.21.0
 **Status**: Implemented
 **Last Updated**: 2026-11-28
 
@@ -134,8 +134,8 @@ This specification does NOT cover:
     job is named after the work (`extract`), never after a trade or a department.
     `tests/guards/test_shipped_recipes_neutral.py` fails when a shipped recipe's pipeline has a
     `run` step or a step `model` that is not a class.
-    The shipped library is `git-safety`, `hacker-news`, `intake`, `no-egress`, `outward`,
-    `records`, `research`, `secrets-guard`, `secure-build` and `tdd`, and
+    The shipped library is `extract`, `git-safety`, `intake`, `no-egress`, `outward`, `produce`,
+    `reconcile`, `research`, `review`, `secrets-guard`, `secure-build`, `tdd` and `watch`, and
     a name outside it is an unknown recipe (requirement 8 of "Pod manifests: apply").
 
 ### Workspace kind and the working directory
@@ -721,6 +721,11 @@ requirement 1). The shipped library groups by what a directory contains, not by 
 | --- | --- | --- |
 | Team | `secure-build` | roles (`security-vetter`, read-only) + policies + members + pipeline + skills (`security-review`) |
 | Team | `research` | members (`researcher`, `reviewer`) + pipeline: `researcher` (searches, reads and writes the report itself) -> `reviewer` (APPROVE/REQUEST-CHANGES, one rework to the Researcher); no Lead, Analyst or Writer step; `services/search.yaml` and the `needs` `fetch-hosts`, `search-host`, `isolation` |
+| Job | `extract` | for a `routine` pod: members (`analyst`, `writer`); sets `items` and `documents`; a pipeline: `capture` (Analyst) -> `complete` (a `check` step: every row whole) -> `tie` (a `check` step: each document's items add up to the total it states) -> `report` (Writer, `rec__export`); both checks route back to `capture` once |
+| Job | `watch` | for a `routine` pod: one service document per public source (`services/hn.yaml`, `services/govuk.yaml`; GET only, no key); the set `items` (`id`, `source`, `title`, `url`, `captured`, `summary`; the id is `<service>:<the source's id>`); `pipelines/digest.yaml`: `capture` (Analyst, for each declared service) -> `complete` (a `check` step: no row without an address, a valid day and a summary; back to `capture` once) -> `review` (Reviewer, one rework); `routines/daily-digest.yaml` and `routines/weekly-report.yaml` |
+| Job | `review` | for a `routine` pod: members (`analyst`, `writer`); skills (`judge-against-a-checklist`); sets `criteria`, `items`, `findings` (scope `task`); a pipeline: `judge` (Analyst, `model: strong`) -> `covered` (a `check` step over `:task`: no cell missing, a verdict of `meets`, `fails` or `unclear`, a quote on `meets` and `fails`; back to `judge` once) -> `sample` (an `input` step) -> `apply` (Lead writes the person's corrections into the rows) -> `report` (Writer) |
+| Job | `produce` | for a `routine` pod: members (`analyst`, `writer`, `reviewer`); the set `requirements` (`ref`, `text`, `answer`, `source`; scope `task`); a pipeline: `list` (Analyst) -> `draft` (Writer) -> `covered` (a `check` step over `:task`: no requirement without an answer and a source; back to `draft` once) -> `review` (Reviewer, one rework) -> `accept` (an `input` step; a decline goes back to `draft` once) |
+| Job | `reconcile` | for a `routine` pod: sets `side_a`, `side_b`, `differences` (scope `task`); `pipelines/reconcile.yaml`: `load` (Analyst) -> `loaded` (a `check` step over `:task`: each amount follows the text it was copied from, neither side empty) -> `match` (Analyst adds one row per result of the difference query) -> `explained` (a `check` step over `:task`: no difference left out, invented, copied wrongly or unexplained) -> `report` (Writer, `rec__export`) |
 | Policy pack | `outward` | policies only: a send quota for a `respond` pod (a `send` already asks whatever a policy says); no MCP server ships |
 | Policy pack | `git-safety` | policies only: ask before a push that names or is made from a protected branch, block `git branch -D`, block `git config --global` |
 | Policy pack | `no-egress` | policies only |
@@ -791,8 +796,8 @@ The settable keys of `docket pod set` / `unset` are: `budgetTokens`, `maxReworkC
 `build`'s `defaultPipeline` declares a `reviewer` step (inherited verbatim from the built-in default
 pipeline) that a lean `build` pod, the one `docket init` provisions, never reaches at dispatch time;
 which roles a pod actually has is a runtime/executor concern (see `pipeline-format.spec.md`). A pod
-that widens its roster (`--pod full`) reaches it. The `records` recipe adds `routine`'s set, its
-`capture` pipeline and its routine.
+that widens its roster (`--pod full`) reaches it. The job recipes (`extract`, `watch`, `review`,
+`produce`, `reconcile`) add `routine`'s record sets and the pipeline that checks them.
 
 ### `.docket-meta.json` fields blueprints add (schema authority: `docket-meta.spec.md`)
 

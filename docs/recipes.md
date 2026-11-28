@@ -23,16 +23,200 @@ over a shipped recipe of the same name. Composition: apply as many recipes as yo
 
 | Recipe | Brings | Description |
 | --- | --- | --- |
+| [`extract`](#extract) | 2 members, 2 record sets, pipeline `extract` | Documents in a folder become rows: an Analyst records one row per item and one per document, two queries with no model judge them, and a Writer exports the rows, for a routine pod. |
 | [`git-safety`](#git-safety) | 3 policies | Block unattended-unsafe git commands and ask before a push that touches a protected branch. |
-| [`hacker-news`](#hacker-news) | 1 named pipeline, 1 record set, 1 routine | A service for the public Hacker News search API, a set of the most commented stories with a summary and the discussion of each, a digest pipeline and a weekly report routine, for a routine pod. |
 | [`intake`](#intake) | 1 member, pipeline `intake` | The Lead reasons about a task before any code changes: a typed brief, a deterministic resource check, and an operator question when something only a human can answer. |
 | [`no-egress`](#no-egress) | 3 policies | Ask before a bash-run network client, package install, or fetch call leaves the workspace. |
 | [`outward`](#outward) | 1 policy | The policy pack of a respond pod - the pod's sends are capped per day. |
-| [`records`](#records) | 1 named pipeline, 1 record set, 1 routine | A set the pod keeps its entries in, a capture pipeline that adds rows from a task's input, and a weekly report routine, for a routine pod. |
+| [`produce`](#produce) | 3 members, 1 record set, pipeline `produce` | A set of the brief's requirements with the answer and the source of each, and a pipeline that drafts a deliverable from a brief and a library of sources, checks with no model that every requirement is answered, has a Reviewer open the sources, and asks a person to accept it, for a routine pod. |
+| [`reconcile`](#reconcile) | 1 named pipeline, 3 record sets | Two record sets for two exports, a set of differences, and a pipeline that finds the differences with a query, has each explained and checks the explanations with no model, for a routine pod. |
 | [`research`](#research) | 2 members, pipeline `research` | A Researcher who searches the web (a search service and fetch) and the repository and writes the report, and a Reviewer whose APPROVE/REQUEST-CHANGES verdict gates it, with one rework cycle back to the Researcher. |
+| [`review`](#review) | 2 members, 1 skill, 3 record sets, pipeline `review` | Every item judged against every criterion of a checklist, one row per item and criterion with the words it rests on; a query finds a cell nobody judged, and a person re-reads a sample. |
 | [`secrets-guard`](#secrets-guard) | 2 policies | Block writes to credential-shaped paths and credential-shaped text. |
 | [`secure-build`](#secure-build) | 1 role, 1 policy, 1 member, 1 skill, pipeline `secure-build` | A read-only security vetter gates the Implementer's change behind an explicit APPROVE, with one bounded rework cycle. |
 | [`tdd`](#tdd) | 1 skill, 1 setting, pipeline `tdd` | Test-driven development as a pipeline: a failing test is written first, and the pod's own verify command must fail before any implementation exists. |
+| [`watch`](#watch) | 1 named pipeline, 1 record set, 2 routines | A service for each public source the pod watches (a news site's search API and a government's search API ship), a set of the items it found with a summary of each, a digest pipeline whose check is a query, a daily digest and a weekly report routine, for a routine pod. |
+
+## extract
+
+Documents in a folder become rows: an Analyst records one row per item and one per document, two queries with no model judge them, and a Writer exports the rows, for a routine pod.
+
+**Brings:** 2 members, 2 record sets, pipeline `extract`. **Summary line:** `roles 0 · policies 0 · members 2 · pipeline extract · plugins 0 · skills 0 · settings 0 · records documents, items`
+
+```bash
+docket init --recipe extract
+docket pod update extract
+```
+
+### What it is for
+
+Turn the documents in a folder into rows, and know with no model whether the rows are whole and
+add up. The work delegated is reading each document and recording what it holds: one row per item
+and one row per document, with the total the document itself states. Two queries judge the rows,
+and the report is the rows exported to files without passing back through a model.
+
+It is for a `routine` pod (a pod that works in a folder). The pipeline has four steps:
+
+1. `capture`: the Analyst reads the folder with `glob`, `read` and `grep`, and records the rows
+   with `rec__documents__add` and `rec__items__add`, each item with its `source`. It holds no
+   shell.
+2. `complete`: a query that must return no row (a check step, no model, no tokens). A row it
+   returns sends the task back to `capture` once, with its message.
+3. `tie`: a second query of the same kind: the items of each document add up to the total that
+   document states. It also sends the task back once.
+4. `report`: the Writer exports the rows with `rec__export` into `items.csv` and `totals.csv` in the
+   working directory. It holds no shell and no tool to add a row, and the rows never pass through
+   the model.
+
+### The checks that judge it, with no model
+
+The first query, `complete`, returns one row for each of these, and the task passes the step when
+it returns none:
+
+- nothing is captured (the `documents` set is empty);
+- an item names a document that no `documents` row stands for (a mistyped source);
+- a document has no item;
+- a document states no total;
+- an item has no amount;
+- an item's `ref` does not begin with its `source`.
+
+```sql
+SELECT 'nothing captured' AS problem, NULL AS source, NULL AS ref
+WHERE NOT EXISTS (SELECT 1 FROM documents)
+UNION ALL SELECT 'item names a document that was not captured', source, ref
+FROM items WHERE source NOT IN (SELECT source FROM documents)
+UNION ALL SELECT 'document has no item', source, NULL
+FROM documents WHERE source NOT IN (SELECT source FROM items)
+UNION ALL SELECT 'document states no total', source, NULL
+FROM documents WHERE stated_total IS NULL
+UNION ALL SELECT 'item has no amount', source, ref
+FROM items WHERE amount IS NULL
+UNION ALL SELECT 'ref does not begin with its source', source, ref
+FROM items WHERE substr(ref, 1, length(source) + 1) <> source || ':'
+```
+
+The second query, `tie`, returns the documents whose items do not add up to the total the document
+states, with both figures. It catches a line missed, a line counted twice, a subtotal recorded as an
+item, and a figure misread:
+
+```sql
+SELECT d.source, d.stated_total, COALESCE(SUM(i.amount), 0) AS items_sum
+FROM documents d LEFT JOIN items i ON i.source = d.source
+GROUP BY d.source, d.stated_total
+HAVING COALESCE(SUM(i.amount), 0) IS NOT d.stated_total
+```
+
+When a query returns rows, the Analyst's next hop is given the step's message and the first five
+rows, in a `--- GATE FAILED: <step> ---` section. A step that sends the task back more than once
+fails the task, so a task that ends `failed` at `complete` or `tie` names the rows still wrong.
+
+A query that the store refuses (a column that does not exist, say) fails the task with the store's
+message and routes nowhere.
+
+### Amounts are whole numbers
+
+`amount` and `stated_total` are integers in the smallest unit: cents, grams, minutes. A total of
+12.50 is `1250`; a discount is a negative amount. SQLite adds decimal numbers as binary floating
+point, where 0.1 + 0.2 is not 0.3, so a `tie` over decimals can fail on documents that are right, or
+pass on ones that are not. Whole numbers add exactly. If your documents hold something that is not a
+number (a count with a unit, a range), store it as text and compare it exactly in a query of your
+own; do not add it.
+
+### What it adds
+
+- `records/items.yaml`: the set `items`, key `ref`: `ref`, `source`, `page` (empty when the document
+  has no pages), `label` and `amount`. `ref` is the file name, a colon and the item's own number or
+  line (`notes-1.txt:3`), so two documents never share a key and a second add of the same item
+  returns the row that exists.
+- `records/documents.yaml`: the set `documents`, key `source`: `source` and `stated_total`.
+- `pipeline.yaml`, bound as the pod's pipeline, with the four steps above.
+- `pod.yaml` names the members `analyst` and `writer`, each added only if the pod has none: the
+  `routine` blueprint has both. Its Lead and Reviewer are not used. Both are starter or built-in
+  roles, so the recipe ships no role file.
+
+`amount` and `stated_total` are not `required` on purpose. A required column makes the add tool
+refuse a row, and an item the model cannot read disappears, which `tie` then reports as a sum that
+does not match. A row with the figure empty is recorded, and `complete` names it.
+
+### How to use it
+
+```bash
+docket init <name> <folder> --blueprint routine --recipe extract   # a new pod on the folder
+docket pod update extract                                          # onto an existing routine pod
+docket task add "Extract the items and totals of every document in this folder"
+docket run
+docket pod records items                                           # the rows
+```
+
+`docket pod update` checks every document and the pipeline before it writes anything and is safe to
+run again; `--dry-run` shows the plan without writing. `docket pod plan` lists the four steps; the
+two checks read `checks records: ...` with `gate: no row`. The files `items.csv` and `totals.csv`
+are written in the folder.
+
+### What the operator edits
+
+The sets and the two queries are one piece of work: edit them together.
+
+- **The set's columns.** The shipped columns are a worked example. Change `records/items.yaml` and
+  `records/documents.yaml` in the recipe directory (or in the pod's own `records/` folder) to what
+  your documents hold, then run `docket pod update`. An update only adds a column; it never removes,
+  renames or retypes one, so a column you do not want stays unused.
+- **The two queries.** `complete` and `tie` are written against the shipped column names. Rename a
+  column and the query that names it fails the task with SQLite's message. Add a column that a
+  document must always have, and add an arm to `complete` for it (`UNION ALL SELECT 'item has no
+  <column>', source, ref FROM items WHERE <column> IS NULL`). Put the totals your documents state
+  (a net, a tax, a gross) in `documents` as columns and add a `tie` query for each.
+- **The instruction of `capture`**, which says what a document's items and its stated total are in
+  your work, and the two `rec__export` statements of `report`.
+
+### Limits
+
+- The checks read both sets whole, not one task's rows, and the report exports them whole. A second
+  task over another folder adds to the same sets. Use one pod for one batch, or filter the export
+  by `_task` or `source`.
+- `complete` cannot see an item the Analyst never recorded in a document that has other items; only
+  `tie` can, and only when the document states a total. A document with no stated total cannot be
+  tied: it is reported by `complete`.
+- A row that already exists is returned, not replaced. When a later task finds the document changed,
+  the Analyst corrects the row with `rec__items__update`.
+- `read` opens text. A scanned page or a photograph is not read.
+- The checks prove the rows agree with each other and with the totals the documents state. They do
+  not prove the Analyst read a figure right when a wrong figure and a wrong total are consistent.
+- Nothing here samples rows for a person to look at. Open `items.csv` against a few documents before
+  you rely on a batch.
+
+### The work it mirrors
+
+Each is a pod on a folder, one row per item and a total to tie.
+
+- Invoices and receipts: one item per line, the invoice's stated total; the tie is the invoice's
+  own arithmetic.
+- Leases and contracts: one row per payment or term, the amount the document states for the period.
+- Forms: one row per answer, a count the form states; the tie is the number of answers.
+- Survey answers: one row per respondent's answer, the number of respondents a summary page states.
+- Catalogue rows: one row per product line in a supplier's sheet, the page's stated count or sum.
+
+### What is not taken, and why
+
+- Medical coding, and a decision on a claim or on coverage: a person signs these, and the liability
+  does not transfer to a pipeline that agrees with itself.
+- Anything filed with an authority (a tax return, a customs declaration, a court filing): the rows
+  would be a draft for a person to check and sign, not a result.
+
+### What it does not do
+
+- It does not send the rows anywhere. They stay in the pod's `records.sqlite` and the two files.
+- It does not read a document a second time to confirm a figure: the check is arithmetic over what
+  the Analyst recorded.
+- Rows cannot be deleted. A wrong row is corrected with an update; to start clean, use a new pod.
+
+To undo:
+
+```bash
+docket pod unset pipeline
+```
+
+The rows are the pod's own data and stay in its `records.sqlite`.
 
 ## git-safety
 
@@ -111,74 +295,6 @@ To undo:
 ```bash
 rm ~/.docket/config/pods/<project>/policies/git-safety-*.yaml
 ```
-
-## hacker-news
-
-A service for the public Hacker News search API, a set of the most commented stories with a summary and the discussion of each, a digest pipeline and a weekly report routine, for a routine pod.
-
-**Brings:** 1 named pipeline, 1 record set, 1 routine. **Summary line:** `roles 0 · policies 0 · members 0 · pipeline none · plugins 0 · skills 0 · settings 0 · pipelines digest · records stories · routines weekly-report`
-
-```bash
-docket init --recipe hacker-news
-docket pod update hacker-news
-```
-
-### What it is for
-
-A team that watches Hacker News: it records the most commented stories with a summary and the
-discussion of each, and reports on the last week and on everything it has recorded. It runs on
-the `routine` blueprint (`docket init --blueprint routine`): Lead, Analyst, Writer and Reviewer on a
-working directory. The Analyst collects and summarises, the Writer writes the two report files,
-and the Reviewer checks and cannot write.
-
-### What it adds
-
-- `services/hn.yaml`: the service `hn`, the public Hacker News search API at
-  `https://hn.algolia.com/api/v1` (no key, host `hn.algolia.com`). Two `GET` operations, both
-  read: `svc__hn__search` (the front page, or the stories since a date) and `svc__hn__comments`
-  (the comments of one story). A service document cannot fix a query value, so every parameter is
-  optional and the pipeline's instructions name the exact values; `attributesToHighlight=none` and
-  `attributesToRetrieve` keep a response to a few kilobytes, which a small local model needs.
-- `records/stories.yaml`: the set `stories`, keyed by the story's `id`, with `title`, `url`,
-  `points`, `comments`, `captured` (the day the story was posted), `summary` and `discussion`. A
-  story already in the set is returned, not added again, so a second digest of the same page
-  leaves one row per story. The row's `_at` says when docket captured it.
-- `pipelines/digest.yaml`: a named pipeline. The Analyst reads the front page and adds the five
-  most commented stories, then reads each story's comments and fills `summary` and `discussion`
-  (what people agree on, dispute, and the notable objections). The Reviewer lists the newest rows
-  with `rec__query` and answers `APPROVE` or `REQUEST-CHANGES`, with one rework.
-- `routines/weekly-report.yaml`: on Mondays at 08:00 UTC (set `tz` for another time zone) the
-  service queues a task on the blueprint's own pipeline (compile -> draft -> review). The Analyst
-  compiles with `rec__query`; the Writer exports the stories captured in the last seven days into
-  `report.md` with `rec__export`, most commented first, with each story's summary and discussion,
-  and writes `analysis.md` over everything the set holds.
-- No member and no role: the blueprint has them.
-
-### How to use it
-
-```bash
-docket init --blueprint routine                          # a new pod on the current directory
-docket pod update hacker-news                            # adds the service, the set, the pipeline and the routine
-docket task add "Digest the front page" --pipeline digest
-docket run
-docket pod records stories                               # the rows
-```
-
-`docket pod update` checks every document before it writes anything and is safe to run again;
-`--dry-run` shows the plan without writing. The routine fires only while the service is running
-(`docket start`); the same report can be run once by hand with `docket task add`.
-
-To undo, delete `routines/weekly-report.yaml`, `pipelines/digest.yaml` and `services/hn.yaml`
-from `~/.docket/config/pods/<project>/`. The rows stay in the pod's `records.sqlite`.
-
-### What it does not do
-
-- It does not open the linked article: a summary rests on the title and on the comments the API
-  returns (four per story).
-- The service is reached by docket's own process, not from the jail, and only on
-  `hn.algolia.com`.
-- The search API is public and rate limited; a digest makes about six calls (one search, and one
-  comments call per story).
 
 ## intake
 
@@ -365,66 +481,296 @@ To undo:
 rm ~/.docket/config/pods/<project>/policies/send-quota.yaml
 ```
 
-## records
+## produce
 
-A set the pod keeps its entries in, a capture pipeline that adds rows from a task's input, and a weekly report routine, for a routine pod.
+A set of the brief's requirements with the answer and the source of each, and a pipeline that drafts a deliverable from a brief and a library of sources, checks with no model that every requirement is answered, has a Reviewer open the sources, and asks a person to accept it, for a routine pod.
 
-**Brings:** 1 named pipeline, 1 record set, 1 routine. **Summary line:** `roles 0 · policies 0 · members 0 · pipeline none · plugins 0 · skills 0 · settings 0 · pipelines capture · records entries · routines weekly-report`
+**Brings:** 3 members, 1 record set, pipeline `produce`. **Summary line:** `roles 0 · policies 0 · members 3 · pipeline produce · plugins 0 · skills 0 · settings 0 · records requirements`
 
 ```bash
-docket init --recipe records
-docket pod update records
+docket init --recipe produce
+docket pod update produce
 ```
 
 ### What it is for
 
-Give a `routine` pod something to keep between runs: a record set, a pipeline that adds rows to it
-from a task's input, and a weekly report built from it. The `routine` blueprint
-(`docket init --blueprint routine`) is Lead, Analyst, Writer and Reviewer on a working directory,
-with the pipeline compile -> draft -> review; it keeps nothing between runs until a set is
-declared.
+Draft a deliverable from a brief, with every requirement of the brief answered from a library of
+sources. What is delegated is the drafting: the Analyst reads the brief and lists its requirements,
+the Writer writes the deliverable and, for each requirement, the answer and the library entry it
+rests on, and the Reviewer opens those entries. What stays a person's is accepting the result.
 
-### What it adds
+The pod is a `routine` pod on a folder that holds the brief and the library. The recipe adds
+`analyst`, `writer` and `reviewer` to a pod that has none of them.
 
-- `records/entries.yaml`: the set `entries`, with `ref` (the key), `title` and `amount`.
-  `docket pod update` creates its table in the pod's `records.sqlite`. Edit the columns to fit your
-  data; an update only ever adds a column, never removes, renames or retypes one.
-- `pipelines/capture.yaml`: a named pipeline.
-  - The Analyst adds a row for each entry in the task's input with `rec__entries__add`. A repeated
-    `ref` returns the row that exists, so a resumed hop that repeats its call writes once.
-  - The Reviewer counts the rows this task added with `rec__query`, compares them with the input,
-    and answers `APPROVE` or `REQUEST-CHANGES`. Its step offers only `read`, `glob`, `grep` and
-    `rec__query`, so it can check the set but not change it.
-- `routines/weekly-report.yaml`: on Mondays at 08:00 UTC the service queues a task on the
-  blueprint's own pipeline, and the Writer exports the set into `report.md` with `rec__export`,
-  without the rows passing through the model. Set `tz` for another time zone, or change `schedule`
-  and the description.
-- No member and no role: the blueprint has them.
+### The pipeline
 
-### How to use it
+1. `list` (Analyst): one row in the `requirements` set for each requirement of the brief, numbered
+   as the brief numbers them. It invents none, merges none and splits none.
+2. `draft` (Writer): `deliverable.md`, one section per requirement, and for each row its `answer`
+   and its `source`. A requirement the library holds nothing for gets the source `none` and an
+   answer that says what is missing; the Writer is told not to answer it from its own knowledge.
+3. `covered` (a check with no model, described below). A requirement left without an answer or a
+   source sends the task back to `draft` once, with the message and the refs.
+4. `review` (Reviewer): `APPROVE` or `REQUEST-CHANGES`, with one rework back to `draft`. It opens
+   every source a row names and checks that the answer says what the entry says.
+5. `accept` (a question to a person): the task parks until someone answers. An answer accepts the
+   deliverable and ends the task `done`. A decline sends the task back to `draft` once.
 
-```bash
-docket init --blueprint routine                 # a new pod on the current directory
-docket pod update records                       # adds the set, the pipeline and the routine
-docket task add "<entries>" --pipeline capture  # add rows from the task's text
-docket run
-docket pod records entries                      # the rows
+### The check with no model
+
+`covered` runs this query on the pod's records, with no agent turn and no token, and passes when it
+returns no row:
+
+```sql
+SELECT '(no requirement was listed)' AS ref WHERE NOT EXISTS (SELECT 1 FROM requirements WHERE _task = :task) UNION ALL SELECT ref FROM requirements WHERE _task = :task AND (trim(coalesce(answer, '')) = '' OR trim(coalesce(source, '')) = '')
 ```
 
-`docket pod update` checks every document before it writes anything and is safe to run again;
-`--dry-run` shows the plan without writing. The routine fires only while the service is running
-(`docket start`); the same report can be run once by hand with `docket task add`.
+It reads the rows of the task the step runs in (`:task`), so a brief left half answered by an earlier
+task does not hold up the next one, and a task whose `list` step wrote no row fails the check. A returned row is a requirement with no answer or no source; the
+Writer's next hop is shown the message and the first five.
 
-To undo, delete `routines/weekly-report.yaml` and `pipelines/capture.yaml` from
-`~/.docket/config/pods/<project>/`. The rows are the pod's own data and stay in its
-`records.sqlite`.
+What it catches: a requirement the Analyst listed and the Writer never answered, an answer with no
+source, a source left blank. What it cannot: it knows that a source is named, not that the file
+exists, and not that the answer is true to it. The word `none` is a source as far as the query is
+concerned. Those two judgements are the Reviewer's step, and then the person's. The check also
+cannot tell a listing that missed a requirement from a complete one; the Reviewer is told to count
+the brief's requirements against the rows.
+
+### What the operator provides
+
+- **The brief**, `brief.md` in the pod's folder, with its requirements numbered. Name another file in
+  the task's text if you like.
+- **The library**, a folder of short documents the answers may rest on, `library/` by default; name
+  another folder in the task's text. Headings and line numbers make a source easy to open. When two
+  documents disagree, mark which is newer or final in the document itself: the Writer follows the one
+  the library marks.
+- **The task**, for example `docket task add "Draft the answer sheet from brief.md and the library
+  folder"`. The last step asks a person, so the task needs level L3 (a pod's attended default); under a
+  lights-out profile the task is refused until you add `--autonomy L3`.
+
+The operator edits: the `instructions` of `list` and `draft` for the deliverable's form (a letter, a
+table, a translation), the columns of `records/requirements.yaml` (an update only ever adds a
+column), and the `accept` message.
+
+```bash
+docket init --blueprint routine --recipe produce   # a new pod on the current folder
+docket pod update produce                          # onto an existing routine pod
+docket task add "Draft the answer sheet from brief.md and the library folder"
+docket run
+docket pod records requirements                    # each requirement, its answer and its source
+docket task answer <task> "Accepted"               # accept; add --decline to send it back
+```
+
+To send the deliverable back with changes, write them into `feedback.md` beside the brief and decline:
+a decline carries no text of its own, and the Writer reads `feedback.md` when it exists.
+
+### Limits
+
+- The Reviewer's verdict is a model's. It opens the sources it is told to open, and a model can still
+  approve an answer that stretches its source.
+- A decline is allowed once; a second decline fails the task.
+- The rows of a task belong to that task (`scope: task`): a second brief with the same numbers adds
+  its own rows.
+- One brief at a time: the queries the Reviewer and the report run read the task that wrote the
+  newest row (only a check step can name its own task).
 
 ### What it does not do
 
-- On a pod from another blueprint it still validates, but it expects the `routine` roster:
-  `analyst`, `reviewer`, and a `writer` for the report.
-- Denying `write` to a role does not stop it from changing a set: a row is changed by a `rec__`
-  tool, not by `write`. Limit the step's `tools` instead, as `capture` does for the Reviewer.
+- It sends nothing and files nothing. The deliverable is `deliverable.md` in the folder; submitting
+  it, signing it and sending it are a person's, after the `accept` step.
+- It does not check an answer against its source without a model, and it does not check a source
+  file exists.
+- It does not fetch anything: the Writer holds no web access, so the library is what is in the
+  folder.
+
+### The work it mirrors
+
+- A proposal or a grant draft from an answer library: a requirement is a question of the call, a
+  source is the passage of an earlier approved answer.
+- Catalogue descriptions from a product sheet: a requirement is a field the listing needs, a source
+  is the line of the sheet that states it.
+- A translation checked against a glossary: a requirement is a passage to render or a term to use, a
+  source is the glossary entry that fixes it.
+
+### What is not taken, and why
+
+- Text written in volume to rank in a search engine: the check proves every point is sourced, not
+  that the text is worth reading, and there is no person accepting each piece.
+- A court filing: a filing is signed by someone who answers for each line, and a model's review is
+  not that.
+- An application whose funder refuses generated text: that is the funder's rule, and the recipe
+  cannot make a draft acceptable to it.
+
+To undo:
+
+```bash
+docket pod unset pipeline
+docket pod remove <project>-analyst   # only the members this recipe added
+```
+
+## reconcile
+
+Two record sets for two exports, a set of differences, and a pipeline that finds the differences with a query, has each explained and checks the explanations with no model, for a routine pod.
+
+**Brings:** 1 named pipeline, 3 record sets. **Summary line:** `roles 0 · policies 0 · members 0 · pipeline none · plugins 0 · skills 0 · settings 0 · pipelines reconcile · records differences, side_a, side_b`
+
+```bash
+docket init --recipe reconcile
+docket pod update reconcile
+```
+
+### What it is for
+
+Compare two exports of the same things (two lists of lines, each with an identifier and an amount)
+and say, line by line, where they disagree and why. The work delegated is the reading of each
+file into a set, the explanation of each difference by reading the two lines, and a report. The
+comparison itself is not delegated: a query finds every difference, so no number in the result
+comes from a model. It is for a `routine` pod (`docket init --blueprint routine`), a pod that works
+in a folder.
+
+### What it adds
+
+- `records/side_a.yaml`, `records/side_b.yaml`: one set per export, with `ref` (the key: the
+  identifier as the file writes it), `amount` (an integer in the smallest unit, so sums and
+  comparisons are exact), `as_written` (the amount cell as the file writes it) and `label`. The
+  names are `side_a` and `side_b` and not `left` and `right`, which are join keywords in SQL and
+  would need quoting in every query.
+- `records/differences.yaml`: one row per difference, with `ref` (the key), `kind` (`only_a`,
+  `only_b` or `amount_differs`, as the query returns it: a column is a string, the set format has no
+  closed values, so the check below holds the three), `amount_a`, `amount_b` and `explanation`.
+- All three sets have scope `task`: a ref is unique within a task, so the next period's exports can
+  carry the same refs. The two checks read the rows of the task they run in (`:task`); the queries
+  the Analyst and the Writer run read the newest task that wrote `side_a` (the CTE `cur`), since
+  only a check step can name its own task.
+- `pipelines/reconcile.yaml`, five steps:
+  1. `load` (Analyst): reads the two files the task names, one row per data line, into `side_a` and
+     `side_b`, the text of each line copied as written. The task says how each file writes its
+     amounts. An amount with two decimals becomes the integer without the point (`12.50` is `1250`);
+     an amount already in the smallest unit is copied.
+  2. `loaded` (a check, no model): a row that is returned is a line whose `amount` does not follow
+     its `as_written` text, or a set with no row from this task. It sends the task back to `load`
+     once.
+  3. `match` (Analyst): runs the difference query below with `rec__query`, adds one `differences`
+     row per result with the kind and amounts the query returned, and explains each by reading the
+     two lines in the files. It does no arithmetic and never decides that a difference is fine. It
+     runs the query again until it returns no row, so a result cut at the tool's row or character
+     bound does not hide a difference: the next run returns the rest.
+  4. `explained` (a check, no model): the completeness query below. It sends the task back to
+     `match` once, naming the refs, and a second failure fails the task.
+  5. `report` (Writer): exports `differences` into `differences.md` and the totals query into
+     `report.md`, both with `rec__export`, so no row and no number passes through the model. The
+     Writer holds no `rec__query` (its role denies `fetch`, and the records query is a read tool, so
+     the denial takes it too), which is why it quotes nothing: it exports.
+- No member and no role: the `routine` blueprint has the Analyst and the Writer.
+
+### The check with no model
+
+The difference query (what `match` runs; it returns the differences not yet recorded):
+
+```sql
+WITH cur AS (SELECT _task AS id FROM side_a ORDER BY _id DESC LIMIT 1), a AS (SELECT ref, amount FROM side_a WHERE _task = (SELECT id FROM cur)), b AS (SELECT ref, amount FROM side_b WHERE _task = (SELECT id FROM cur)), d AS (SELECT a.ref AS ref, 'only_a' AS kind, a.amount AS amount_a, NULL AS amount_b FROM a LEFT JOIN b ON b.ref = a.ref WHERE b.ref IS NULL UNION ALL SELECT b.ref, 'only_b', NULL, b.amount FROM b LEFT JOIN a ON a.ref = b.ref WHERE a.ref IS NULL UNION ALL SELECT a.ref, 'amount_differs', a.amount, b.amount FROM a JOIN b ON b.ref = a.ref WHERE a.amount <> b.amount), k AS (SELECT ref, kind, amount_a, amount_b, explanation FROM differences WHERE _task = (SELECT id FROM cur)) SELECT ref, kind, amount_a, amount_b FROM d WHERE ref NOT IN (SELECT ref FROM k) ORDER BY ref
+```
+
+It is a full comparison by two `LEFT JOIN`s and a `JOIN`, joined with `UNION ALL`: a ref only in
+`side_a`, a ref only in `side_b`, and a ref in both with different amounts.
+
+The completeness query (the `explained` step; one row is a failure):
+
+```sql
+WITH cur AS (SELECT :task AS id), a AS (SELECT ref, amount FROM side_a WHERE _task = (SELECT id FROM cur)), b AS (SELECT ref, amount FROM side_b WHERE _task = (SELECT id FROM cur)), d AS (SELECT a.ref AS ref, 'only_a' AS kind, a.amount AS amount_a, NULL AS amount_b FROM a LEFT JOIN b ON b.ref = a.ref WHERE b.ref IS NULL UNION ALL SELECT b.ref, 'only_b', NULL, b.amount FROM b LEFT JOIN a ON a.ref = b.ref WHERE a.ref IS NULL UNION ALL SELECT a.ref, 'amount_differs', a.amount, b.amount FROM a JOIN b ON b.ref = a.ref WHERE a.amount <> b.amount), k AS (SELECT ref, kind, amount_a, amount_b, explanation FROM differences WHERE _task = (SELECT id FROM cur)) SELECT ref, 'missing from differences' AS problem FROM d WHERE ref NOT IN (SELECT ref FROM k) UNION ALL SELECT ref, 'not a difference the query finds' FROM k WHERE ref NOT IN (SELECT ref FROM d) UNION ALL SELECT k.ref, 'kind or amounts differ from the query' FROM k JOIN d ON d.ref = k.ref WHERE k.kind IS NOT d.kind OR k.amount_a IS NOT d.amount_a OR k.amount_b IS NOT d.amount_b UNION ALL SELECT ref, 'no explanation' FROM k WHERE explanation IS NULL OR trim(explanation) = '' ORDER BY ref
+```
+
+What they catch: a difference the query finds that `differences` lacks (a difference left out), a
+`differences` row the query does not find (an invented one), a row whose kind or amounts were
+copied wrongly, and a row with no explanation. What they cannot catch: whether an explanation is
+true, or sensible (any non-empty text passes), and whether the load step copied the files faithfully.
+
+The load check (the `loaded` step):
+
+```sql
+WITH cur AS (SELECT :task AS id) SELECT 'side_a' AS side, ref, 'amount does not follow as_written' AS problem FROM side_a WHERE _task = (SELECT id FROM cur) AND CAST(replace(as_written, '.', '') AS INTEGER) IS NOT amount UNION ALL SELECT 'side_b', ref, 'amount does not follow as_written' FROM side_b WHERE _task = (SELECT id FROM cur) AND CAST(replace(as_written, '.', '') AS INTEGER) IS NOT amount UNION ALL SELECT 'side_a', '', 'no row from this task' WHERE NOT EXISTS (SELECT 1 FROM side_a WHERE _task = (SELECT id FROM cur)) UNION ALL SELECT 'side_b', '', 'no row from this task' WHERE NOT EXISTS (SELECT 1 FROM side_b WHERE _task = (SELECT id FROM cur)) ORDER BY side, ref
+```
+
+It catches an amount that was converted wrongly relative to the text the load step itself wrote in
+`as_written`, and an empty set. It cannot compare a row with the file: nothing in docket reads a file
+without a model, so what the recipe guarantees about loading is that every row it wrote is internally
+consistent, not that every line of the file is there. Count them yourself: the number of rows
+`docket pod records side_a` shows against the lines of the file.
+
+The totals query (exported as `report.md`; the gap is subtracted by the query):
+
+```sql
+WITH cur AS (SELECT _task AS id FROM side_a ORDER BY _id DESC LIMIT 1), a AS (SELECT ref, amount FROM side_a WHERE _task = (SELECT id FROM cur)), b AS (SELECT ref, amount FROM side_b WHERE _task = (SELECT id FROM cur)), d AS (SELECT a.ref AS ref, 'only_a' AS kind, a.amount AS amount_a, NULL AS amount_b FROM a LEFT JOIN b ON b.ref = a.ref WHERE b.ref IS NULL UNION ALL SELECT b.ref, 'only_b', NULL, b.amount FROM b LEFT JOIN a ON a.ref = b.ref WHERE a.ref IS NULL UNION ALL SELECT a.ref, 'amount_differs', a.amount, b.amount FROM a JOIN b ON b.ref = a.ref WHERE a.amount <> b.amount), k AS (SELECT ref, kind, amount_a, amount_b, explanation FROM differences WHERE _task = (SELECT id FROM cur)) SELECT (SELECT COUNT(*) FROM a) AS lines_a, (SELECT SUM(amount) FROM a) AS total_a, (SELECT COUNT(*) FROM b) AS lines_b, (SELECT SUM(amount) FROM b) AS total_b, (SELECT SUM(amount) FROM a) - (SELECT SUM(amount) FROM b) AS gap, (SELECT COUNT(*) FROM d) AS differences
+```
+
+The export query (the rows of `differences.md`):
+
+```sql
+WITH cur AS (SELECT _task AS id FROM side_a ORDER BY _id DESC LIMIT 1) SELECT ref, kind, amount_a, amount_b, explanation FROM differences WHERE _task = (SELECT id FROM cur) ORDER BY ref
+```
+
+### How to use it
+
+Put the two exports in the pod's folder (CSV or any text with one line per record), then:
+
+```bash
+docket init --blueprint routine --recipe reconcile     # a new pod on the current directory
+docket pod update reconcile                            # onto an existing routine pod
+docket task add "Reconcile first.csv (side_a, amounts in whole units with two decimals) against second.csv (side_b, amounts in the smallest unit)" --pipeline reconcile
+docket run
+docket pod records differences                         # each difference and its explanation
+docket pod records side_a --sql "SELECT COUNT(*) FROM side_a"   # compare with the file's lines
+```
+
+`differences.md` and `report.md` are written in the folder. `docket pod update` checks every
+document before it writes anything and is safe to run again; `--dry-run` shows the plan.
+
+What you provide: the two exports, and in the task text which file is `side_a`, which is `side_b` and
+how each writes its amounts. What you edit: the columns of the sets and the three queries
+together (a different key, a date to match on, a tolerance) in `records/` and in
+`pipelines/reconcile.yaml`; a query that no longer agrees with a column fails the step when it runs.
+
+### Limits
+
+- A ref must be written the same way in both files; `INV-001` and `inv-1` are two refs.
+- Amounts are integers in the smallest unit; the load check understands an integer or exactly two
+  decimals (`12.50`), nothing else. A thousands separator, a currency sign or another number of
+  decimals fails `loaded`.
+- A ref repeated inside one file keeps its first line: the add answers `created false`, the load
+  step reports it, and nothing else does.
+- `rec__query` returns at most 200 rows (default 50), and the characters of its answer are bound by
+  the turn's tool-output cap (a few thousand on a small local model). `match` reads the query until it
+  returns no row, which makes the bound a cost and not a loss; the check reads at most five rows and
+  fails on any.
+- There is no delete: a `differences` row the model invented stays, fails `explained` until the
+  second try and fails the task. Queue a new task: its rows are its own.
+- A task whose `load` wrote nothing fails `loaded`. One comparison at a time: the queries the
+  Analyst and the Writer run read the newest task that wrote `side_a`.
+
+### What it does not do
+
+- It does not correct either side, post an entry, file anything or send a message. It reads two files
+  and writes two files.
+- It does not decide that a difference is acceptable, and it does not match a line to a line with a
+  different ref (a payment split in two, a date shifted by a day): both show as differences.
+- It does not check an explanation against the files.
+
+### The work it mirrors
+
+- Bank lines against invoices: `side_a` the statement, `side_b` the open invoices; a difference is a
+  payment with no invoice, an invoice with no payment, or a payment of another amount.
+- E-invoices against a ledger: `side_a` the invoices received, `side_b` the entries booked; a
+  difference is an invoice not booked, an entry with no invoice, or a booked amount that is not the
+  invoiced one.
+- Stock against orders: `side_a` the counted quantities, `side_b` the quantities the orders imply; a
+  difference is an item counted and not ordered, ordered and not counted, or counted in another quantity.
+
+### What is not taken
+
+- A live bank feed: it needs an OAuth consent and a second identity; a file export gives the same
+  lines with neither.
+- Filing the result with an authority (a return, a declaration): the person who signs it carries the
+  liability, and no check here makes it the pod's.
 
 ## research
 
@@ -580,7 +926,7 @@ A report is prose. A plan of record accepts items, so the pod keeps them as rows
 
 1. The pod declares a record set: a `records/<set>.yaml` document (`kind: records`, a `key` column
    and the columns of one proposed item) in a directory applied with `docket pod update <dir>`.
-   See the `records` recipe for a worked set.
+   See the `extract` recipe for two worked sets.
 2. The last working step, the Researcher, is told in its pipeline `instructions` to add one row per
    proposed item with the set's `rec__<set>__add` tool. A repeated key returns the row that exists,
    so a resumed hop writes it once. The recipe's own pipeline does not do this: it declares no
@@ -621,6 +967,202 @@ docket setup secret remove brave-search   # the Brave key, if you stored one
     that is storage beyond a single turn unless your plan or an Order Form allows it. docket does
     not train or evaluate a model on results. SearXNG involves no Brave term; the public engines
     it queries have their own.
+
+## review
+
+Every item judged against every criterion of a checklist, one row per item and criterion with the words it rests on; a query finds a cell nobody judged, and a person re-reads a sample.
+
+**Brings:** 2 members, 1 skill, 3 record sets, pipeline `review`. **Summary line:** `roles 0 · policies 0 · members 2 · pipeline review · plugins 0 · skills 1 · settings 0 · records criteria, findings, items · shape routine`
+
+```bash
+docket init --recipe review
+docket pod update review
+```
+
+### What it is for
+
+Judge every item of a batch against every criterion of a checklist, and put what the judgment
+rests on in front of a person. The work delegated is one verdict per item and criterion
+(`meets`, `fails` or `unclear`), each with a reason and the exact words of the item it rests on;
+the Writer then reports the findings. The pod is a `routine` pod: it works in a folder that holds
+the items and the checklist file.
+
+The jobs this mirrors, in neutral terms: a contract against a playbook, a document against a
+policy, a change against a security checklist.
+
+### The checks
+
+Two checks judge the work, and only one of them is a query. The other is a person.
+
+**The coverage check, with no model.** The `covered` step runs one `SELECT` over the pod's own
+records, no agent turn and no token. It passes when the query returns no row, and a row names what
+is wrong:
+
+| Row | What it catches |
+| --- | --- |
+| `no criterion was loaded`, `no item was recorded` | a judge that wrote no checklist or opened no item |
+| `no finding for this cell`, with the item and the criterion | an item with no row for a criterion |
+| `verdict is not meets, fails or unclear` | a verdict written another way (`Pass`, `ok`) or left empty |
+| `no quote for a meets` or `no quote for a fails` | a verdict with no words under it; `unclear` needs none |
+
+A failing check sends the task back to `judge` once, and the judge's next turn is told the
+message and the first five rows (`--- GATE FAILED: covered ---`). A second failure fails the task.
+The query, as it is in `pipeline.yaml`:
+
+```sql
+SELECT 'no criterion was loaded' AS problem, '' AS item, '' AS criterion
+  WHERE NOT EXISTS (SELECT 1 FROM criteria WHERE _task = :task)
+UNION ALL SELECT 'no item was recorded', '', ''
+  WHERE NOT EXISTS (SELECT 1 FROM items WHERE _task = :task)
+UNION ALL SELECT 'no finding for this cell', i.item, c.criterion
+  FROM items i JOIN criteria c ON c._task = i._task
+  WHERE i._task = :task
+  AND NOT EXISTS (SELECT 1 FROM findings f
+    WHERE f._task = i._task AND f.item = i.item AND f.criterion = c.criterion)
+UNION ALL SELECT 'verdict is not meets, fails or unclear', item, criterion
+  FROM findings
+  WHERE _task = :task AND coalesce(verdict, '') NOT IN ('meets', 'fails', 'unclear')
+UNION ALL SELECT 'no quote for a ' || verdict, item, criterion
+  FROM findings
+  WHERE _task = :task AND verdict IN ('meets', 'fails')
+  AND trim(coalesce(quote, '')) = ''
+```
+
+`:task` is the id of the task the step runs in, so the query judges only that task's rows:
+`criteria`, `items` and `findings` are sets with scope `task` (one task's rows do not meet
+another's, and a checklist that changed between two reviews is read again by the second), and a
+task whose judge wrote no row at all fails with `no criterion was loaded`, whatever an earlier
+task wrote. The sample query below and the Writer's export cannot use `:task`, since they are not
+check steps; they read the newest task's rows.
+
+**The sample, a person.** A verdict against a norm has no total that ties: there is no sum a
+query can compare with what the item says, so a query can show that a cell was judged but not
+that it was judged well. This job therefore always asks a person, on every task. The `sample`
+step parks the task (`waiting_input`) with the question below; the person prints the rows, opens
+the items, and answers `ok` or one line per row to change. The rows are every `fails` and
+`unclear` row plus one `meets` row in five, picked by the row's own `_id` modulo 5, a rule a
+person can run again and get the same rows:
+
+```sql
+SELECT cell, verdict, reason, quote FROM findings WHERE _task = (SELECT _task FROM findings ORDER BY _id DESC LIMIT 1) AND (verdict IN ('fails', 'unclear') OR (verdict = 'meets' AND _id % 5 = 0)) ORDER BY cell
+```
+
+Print it with `docket pod records findings --sql "<the query>"`. Check the criteria against the
+checklist file too (`docket pod records criteria`): the judge loaded them, and a criterion it
+left out of the set is a criterion nobody judged and no query can see.
+
+A correction is a line `<item>/<criterion>: <meets|fails|unclear> | <reason> | <exact words>`.
+The `apply` step is the Lead's, because an operator's answer reaches only the Lead's message: it
+changes the named rows with `rec__findings__update`, sets `corrected` to true, and touches nothing
+else. **A model applies the correction.** It copies the person's words, but a person does not
+change a row directly, and a mistaken copy is not caught by a query (the verdict set and the quote
+are, because `covered` ran before; a row changed here is not checked again). Answering `ok`
+changes nothing; declining the question fails the task.
+
+The task needs a person at the question, so it runs at autonomy level `L3`, the default of an attended pod. A task at `L4` or `L5` (a
+lights-out profile's default is `L4`) is refused before any hop, because nobody could answer.
+
+### What it adds
+
+- `records/criteria.yaml`, `records/items.yaml`, `records/findings.yaml`: three sets, each with
+  scope `task`.
+  - `criteria`: `criterion` (the key, the checklist's own identifier), `text`.
+  - `items`: `item` (the key, the file name), `source` (its path).
+  - `findings`: `cell` (the key: the item, a slash and the criterion), `item`, `criterion`,
+    `verdict` (`meets`, `fails` or `unclear`), `reason`, `quote`, `corrected`. The set format has
+    no enumeration, so `verdict` is text and the `covered` query holds the three values.
+  - The quote rule: a `meets` and a `fails` carry the exact words of the item they rest on; an
+    `unclear` carries none when the item is silent, and the reason says so. The query checks that
+    a quote is there, not that it is the item's words (a query cannot open a file): a person
+    checks that in the sample.
+- `pipeline.yaml`, bound as the pod's pipeline, five steps:
+  1. `judge`: the Analyst on a `strong` model. It loads the checklist file into `criteria`, adds
+     one `items` row as it opens each item, then one `findings` row per item and criterion.
+  2. `covered`: the coverage query above, back to `judge` once.
+  3. `sample`: an `input` step. The answer goes to `apply`; a decline fails the task.
+  4. `apply`: the Lead writes the person's corrections into the rows.
+  5. `report`: the Writer exports the findings into `findings.md` with `rec__export` (the rows do
+     not pass through the model) and writes `report.md`: the counts by verdict, the `fails` rows,
+     how many rows a person corrected, and a line saying every verdict is a model's.
+- `skills/judge-against-a-checklist/SKILL.md`: how to judge one cell (the quote first, the verdict
+  second, `unclear` rather than a guess, never infer what the item does not say), not the
+  criteria. It is listed in the agents' prompt and read on demand with the `skill` tool.
+- `pod.yaml`: members `analyst` and `writer`, for a `routine` pod.
+
+Why five steps and not four: an operator's answer reaches the Lead's message and no other role's,
+so the step that writes a correction into a row has to be the Lead's, and the Writer follows it.
+Why the Analyst judges and not the Reviewer: the Reviewer's step ends in an `APPROVE` or
+`REQUEST-CHANGES` verdict gate that a judging step has no use for, and a Reviewer holds no
+`write`, which a `routine` pod's Analyst (the role that fills records) does. Both can add rows
+(`rec__<set>__add` is a `record` tool; only `rec__export` needs `write`). The judge runs on a
+`strong` model class, because judging against a norm is where a cheaper model is wrongest.
+
+### How to use it
+
+```bash
+docket init <name> <folder> --blueprint routine --recipe review    # a new pod on the folder
+docket pod update review                                           # onto an existing routine pod
+```
+
+Put the items and the checklist in the folder: one file per item, and `checklist.md` with one
+criterion per line, each with its own identifier (`C1. ...`). Then queue one batch per task, and
+answer the sample when the task asks:
+
+```bash
+docket task add "Judge every file in items/ against checklist.md" --pod <name>
+docket run --pod <name>                  # parks at the sample
+docket inbox                             # the question, with the sample query
+docket pod records findings --sql "<the sample query>" --pod <name>
+docket task answer <task> ok             # or the correction lines
+docket run --pod <name>                  # applies, reports, ends done
+docket pod records findings --pod <name> # the rows; findings.md and report.md are in the folder
+```
+
+There is no command that loads rows by hand: `docket pod records` only reads. That is why the
+criteria are read from a checklist file by the judge, and why the file is the thing an operator
+edits.
+
+`docket pod update` checks every document before it writes anything and is safe to run again;
+`--dry-run` shows the plan. To undo, `docket pod unset pipeline` and remove the skill from
+`~/.docket/config/pods/<project>/skills/`; the rows are the pod's own data and stay in its
+`records.sqlite`.
+
+### What the operator edits
+
+- The criteria: the checklist file, one criterion per line. A change takes effect on the next
+  task; a finished task keeps the rows it was judged with.
+- The sample rule: the `sample` step's message holds the query. Change the share of `meets` rows
+  (`_id % 5`), or add a criterion that must always be sampled, and keep the query's two parts: the
+  rows a model was unsure of and a spread of those it was sure of.
+- The verdict values, in the `covered` query and the skill, together.
+
+### What it does not do
+
+- The coverage check proves a row exists for every item the judge opened and every criterion it
+  loaded. It does not prove the judge opened every item the task named, or loaded every criterion
+  of the file; the sample and the criteria list are where a person sees that.
+- It does not prove a quote is in the item, or that a verdict is right. A `meets` with a real
+  quote can still be wrong; the sample is the only judge of that, and it reads a fraction of the
+  rows.
+- A correction is applied by a model and is not checked again.
+- Nothing in it knows what the checklist means: the criteria are text, and a criterion that two
+  readers take differently makes `unclear` rows, not a verdict.
+- One batch is one task. Items the task did not name are not seen, and there is no memory of an
+  earlier batch's verdicts.
+- Pointing the recipe at an item that is not text docket's `read` opens (a scan with no text
+  layer) gives `unclear` rows or no rows, not a finding.
+
+### What it is not for
+
+The recipe judges documents against a checklist. A decision about a person is not that:
+
+- **Screening people for a job** (a resume against a profile, a candidate against a score).
+- **A final grade** (an exam, an essay, a thesis).
+- **A decision on a claim or on coverage** (an insurance claim, a benefit, a loan).
+
+A decision about a person stays with a person, and a model's verdict, even one a person sampled,
+is not that person's decision. Do not point this recipe at them: the sample reads a fraction of the
+rows, and a person who was never shown the rest has not decided anything about them.
 
 ## secrets-guard
 
@@ -811,3 +1353,174 @@ rm -r ~/.docket/config/pods/<project>/skills/test-first
 - It does not look at which files `red` touched: the instruction asks for a test and nothing
   else, and the check cannot tell.
 - It has no refactor step and no review.
+
+## watch
+
+A service for each public source the pod watches (a news site's search API and a government's search API ship), a set of the items it found with a summary of each, a digest pipeline whose check is a query, a daily digest and a weekly report routine, for a routine pod.
+
+**Brings:** 1 named pipeline, 1 record set, 2 routines. **Summary line:** `roles 0 · policies 0 · members 0 · pipeline none · plugins 0 · skills 0 · settings 0 · pipelines digest · records items · routines daily-digest, weekly-report`
+
+```bash
+docket init --recipe watch
+docket pod update watch
+```
+
+### What it is for
+
+Watch public sources on a schedule and keep what they publish as rows. The work delegated is
+reading each source the pod declares, recording what is new as one row per item (its address, the
+day the source dates it and a summary of two or three sentences), and reporting on the week. It
+runs on the `routine` blueprint (`docket init --blueprint routine`): Lead, Analyst, Writer and
+Reviewer on a working directory. The Analyst reads and records, the Writer writes the two report
+files, and the Reviewer reads and cannot write.
+
+Two sources ship, one trade each, to show that the recipe is not one source under another name:
+
+- `hn`: the front page of Hacker News, a stand-in for mentions and for what a market is talking
+  about. A story is summarised from its title and its comments.
+- `govuk`: the pages a tax authority has published or changed most recently, on the United
+  Kingdom government's public search, a stand-in for a compliance watch on regulatory pages. A
+  page is summarised from its title and its description.
+
+### The check that judges it, with no model
+
+A `complete` step runs between the capture and the review. It is one query over the pod's rows
+that must return no row; a row it returns names what that row lacks, and the task goes back to
+the capture step once with that list:
+
+```
+SELECT id, source, trim(CASE WHEN url IS NULL OR url = '' THEN 'url ' ELSE '' END ||
+CASE WHEN captured IS NULL OR date(captured) IS NULL THEN 'captured ' ELSE '' END ||
+CASE WHEN summary IS NULL OR trim(summary) = '' THEN 'summary' ELSE '' END) AS lacks FROM
+items WHERE url IS NULL OR url = '' OR captured IS NULL OR date(captured) IS NULL OR
+summary IS NULL OR trim(summary) = ''
+```
+
+It catches a row with no address, no day (or a day that is not a date) or no summary, whichever
+source it came from. A second failure fails the task: it does not pass a row it could not mend.
+
+It cannot tell whether a summary is true to its page: a summary that is fluent, present and wrong
+passes. It does not open the address, so it cannot tell that the address is real, or that it
+belongs to the item. It does not know whether the item is new, or whether the source returned
+everything it should have. The Reviewer step reads the summaries after it, and it is a model's
+verdict: it cannot open the pages either.
+
+### What it adds
+
+- `services/hn.yaml`: the service `hn`, the public Hacker News search API (no key, host
+  `hn.algolia.com`). Two read operations: `search` (the front page) and `comments` (the comments
+  of one story).
+- `services/govuk.yaml`: the service `govuk`, the United Kingdom government's public search API
+  (no key, host `www.gov.uk`). One read operation, `search`, whose answer is cut to four fields:
+  `title`, `link`, `public_timestamp` and `description`.
+- `records/items.yaml`: the set `items`, keyed by `id`, with `source`, `title`, `url`, `captured`
+  and `summary`. An id is the service's name, a colon and the source's own identifier
+  (`hn:9001`, `govuk:/guidance/some-page`), so two sources whose own identifiers look alike cannot
+  collide, and an item already in the set is returned, not added again. `captured` is the day the
+  source dates the item; the row's `_at` says when docket captured it. The columns only one
+  source has (a story's points and comment count) are not in the set: a summary says what they
+  meant. A column an operator needs is one more line in this document.
+- `pipelines/digest.yaml`: `capture` (the Analyst), `complete` (the check above) and `review`
+  (the Reviewer, one rework). The pipeline names no source. The Analyst is told to read each
+  service the pod declares as its operations' descriptions say, and the source-specific guidance
+  (which parameters to pass, which items to take, how an id, an address and a day are made) is
+  the `description` of each operation.
+- `routines/daily-digest.yaml`: every day at 06:00 UTC the service queues a task on the `digest`
+  pipeline.
+- `routines/weekly-report.yaml`: on Mondays at 08:00 UTC it queues a task on the blueprint's own
+  pipeline (compile, draft, review). The Analyst compiles with `rec__query`; the Writer exports
+  the items captured in the last seven days into `report.md` with `rec__export`, newest first,
+  with each item's source, address and summary, and writes `analysis.md` over everything the set
+  holds.
+- No member and no role: the blueprint has them.
+
+### How to use it
+
+```bash
+docket init --blueprint routine --recipe watch    # a new pod on the current directory
+docket pod update watch                           # onto an existing routine pod
+docket task add "Digest the sources" --pipeline digest   # one digest now, instead of waiting
+docket run
+docket pod records items                          # the rows
+```
+
+`docket pod update` checks every document before it writes anything and is safe to run again;
+`--dry-run` shows the plan without writing. The routines fire only while the service is running
+(`docket start`).
+
+#### One source or both
+
+The pod reads every service it declares, so a source is chosen by which service documents the
+pod holds. To watch one, delete the other's file from `~/.docket/config/pods/<project>/services/`
+(`hn.yaml` or `govuk.yaml`). Nothing in the pipeline changes. The rows the other source already
+produced stay in the set.
+
+To watch something else with a source that ships, change what its operation's description says to
+pass: for `govuk`, the two `filter_` values name the body and the kind of page, and a `q` of search
+words narrows it. Edit the document in the pod's `services/` directory and run `docket pod update`.
+
+#### The routines
+
+Both are documents in the pod's `routines/` directory. Change a schedule by editing its `schedule`
+(a five-field cron expression) and `tz` (a zone name, for another time zone) and running
+`docket pod update`; set `enabled: false` to stop one. A routine does not fire for a slot the
+service missed while it was not running, and it does not fire while its previous task is still
+running.
+
+#### Adding a source of your own
+
+A source is one service document, `services/<name>.yaml`. Nothing else changes. It must give:
+
+- a base address and the host it answers on, with no key in the document (a source that needs a
+  key is not taken here, and one behind OAuth is not taken at all);
+- read operations only (`GET`), each with its parameters declared. A document cannot fix a query
+  value, so every parameter is optional and the operation's `description` names the exact values
+  to pass; a parameter name must be a plain identifier, so a source that filters with bracketed
+  names cannot be declared;
+- a list of items, each with a stable identifier, a title, a date and an address (or a way to
+  build one), and a short text to summarise. Cut the answer with `response` to the fields the
+  summary needs: a small model reads little;
+- a `description` on each operation that says which items to take, and how an `id` (the service's
+  name, a colon, the source's identifier), `title`, `url` and `captured` are made from them.
+
+Read the source's terms first. A page whose terms forbid storing it, or building a database from
+it, is not a source: docket keeps every tool result in the task's session and trace, and the rows
+are a store. Check also that the source is meant to be read by a program and that its rate limit
+fits a call a day.
+
+### What it does not do
+
+- It does not open the page an item points to. A summary rests on what the service returns: a
+  story's title and four comments, a page's title and description.
+- It does not decide whether an item is new except by its id: an item the source changed keeps
+  its row and its first summary.
+- The services are reached by docket's own process, not from the jail, and only on their own
+  hosts.
+- The sources are public and rate limited; a digest makes one call for each source and one more
+  for each story it summarises.
+- Nothing here has run on a schedule for a week: the daily and weekly routines are exercised by
+  hand in the tests, not on the clock.
+- It sends nothing anywhere: the report is two files in the working directory.
+
+### The work it mirrors
+
+A row is the same shape whatever is watched. What changes is the service:
+
+- competitor prices: one row per product page, with the price in the summary and the day it was
+  seen;
+- public tenders and grants: one row per notice, with the body, the deadline and what is asked;
+- regulatory pages: one row per notice or changed guidance page, with what changed;
+- mentions: one row per post or article that names a subject, with what it says.
+
+### What is not taken, and why
+
+- A source behind OAuth: it needs a second identity and a consent a person must give, and an
+  unattended pod has neither.
+- A page whose terms forbid storing it: the rows are a store, and the task's trace keeps the
+  result.
+- A source that has to be searched in real time, or that is a feed pushed to the pod: the pod
+  reads on a clock and does not listen.
+- A page that is only a web page with no interface for programs: reading it is scraping, which
+  this recipe does not do.
+- Outbound messages about what was found: a watch records and reports; telling someone is a
+  different job with its own limits.

@@ -23,7 +23,7 @@ Built-ins (``BUILTIN_BLUEPRINTS``) are the four pipeline shapes behind every dep
 - ``operate`` — Lead, Monitor, Operator, Reviewer (workdir): watch -> propose (a person approves
   first) -> act (mechanical check, deferring to the Operator's own ``verifyCmd``) -> review.
 - ``routine`` — Lead, Analyst, Writer, Reviewer (workdir): compile -> draft -> review (bounded
-  rework back to draft). The ``records`` recipe adds its set, pipeline and schedule.
+  rework back to draft). The job recipes (``extract``, ``watch``) add its sets, pipeline and schedule.
 
 ``workspace_kind`` is a closed enum (``WORKSPACE_KINDS``) — same discipline
 as ``teams/roles.py``'s ``scope``/``modelClass``/``gateContract.kind``,

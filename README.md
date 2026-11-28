@@ -75,7 +75,7 @@ plans      edits on its own  your test    approves or    nothing lands
 | **Role** | What an agent is, what it is told and which tools it lacks. A reviewer without a write tool *cannot* write; it is not merely asked not to. |
 | **Pipeline** | Who works a task, in what order, and the gate after each step: the exit code of your verify command or of an independent verifier, or a reviewer's `APPROVE` / `REQUEST-CHANGES`. A step closes with a structured handoff (summary, verdict, files changed) that is all the next step reads. A pipeline can route on an outcome, skip a step on a condition, run a command, or stop and ask you. |
 | **Policy** | A rule checked on every tool call, by every agent: allow it, ask a human, or deny it. |
-| **Recipe** | A ready-made team, policy pack or method added with one command: a research team with a search service (`research`), test-first (`tdd`), a read-only vetter (`secure-build`), a policy pack for git or for secrets (`git-safety`, `secrets-guard`). |
+| **Recipe** | A ready-made job, policy pack or method added with one command: a research team with a search service (`research`), rows from a folder of documents (`extract`), a source watched on a schedule (`watch`), test-first (`tdd`), a policy pack for git or for secrets (`git-safety`, `secrets-guard`). |
 
 Day to day:
 
