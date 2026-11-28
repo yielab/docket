@@ -488,7 +488,7 @@ class TestBlockedStaysBlocked:
 
 
 class TestRunCliPrologue:
-    """The "▶ N pending task · <roles>" banner must name the pod's
+    """The "-> N pending task - <roles>" banner must name the pod's
     own resolved pipeline, not the legacy four-role ``PIPELINE_ORDER`` filter a
     non-``build`` pod never matches past "lead"."""
 

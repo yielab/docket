@@ -117,7 +117,7 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 | Telegram Integration | 5.0.1 | Implemented |
 | Trace Store | 6.1.1 | Implemented and live |
 | Workspace Structure | 4.3.1 | Complete |
-| CLI Interface | 5.25.1 | Complete |
+| CLI Interface | 5.25.2 | Complete |
 | MCP Client | 3.3.1 | Implemented and wired to the live turn path |
 | Runtime Library | 3.0.0 | Implemented (artifact-tested; **not published to any index**) |
 | MCP Server | 3.0.1 | Implemented |

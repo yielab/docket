@@ -46,9 +46,7 @@ def _check_budget(ids: list[str], tokens: dict[str, tuple[str, int]]) -> int:
         budget = int(budget_s)
         pct = int(used / budget * 100)
         if pct >= 100:
-            ui.console.print(
-                f"[red]✗[/red]   {aid}: over budget — {pct}% of {budget} tokens ({used} counted)"
-            )
+            ui.failure(f"  {aid}: over budget — {pct}% of {budget} tokens ({used} counted)")
             issues += 1
         elif pct >= 80:
             ui.warn(f"  {aid}: {pct}% of {budget} tokens ({used} counted)")
@@ -66,7 +64,7 @@ def _check_runaway(ids: list[str], turns_by_agent: dict[str, int]) -> int:
     for aid in ids:
         turns = turns_by_agent.get(aid, 0)
         if turns > current_home().runaway_turns_threshold:
-            ui.console.print(f"[red]✗[/red]   {aid}: runaway — {turns} turns")
+            ui.failure(f"  {aid}: runaway — {turns} turns")
             issues += 1
         else:
             ui.success(f"  {aid}: ok ({turns} turns)")
@@ -106,7 +104,7 @@ def _check_dispatch_ledger(do_fix: bool) -> int:
             detail.append(f"missing from ledger: {', '.join(sorted(missing))}")
         if stale:
             detail.append(f"stale in ledger: {', '.join(sorted(stale))}")
-        ui.console.print(f"[red]✗[/red]   {project}: " + "; ".join(detail))
+        ui.failure(f"  {project}: " + "; ".join(detail))
         issues += 1
         if do_fix:
             _mem.sync_dispatch_tasks(ws, [t.model_dump(by_alias=True, mode="json") for t in tasks])

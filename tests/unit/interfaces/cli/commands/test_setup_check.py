@@ -140,7 +140,7 @@ class TestSummaryCountsOnlyCrosses:
             rc = _setup_check.run_check(json_out=False)
             out = capsys.readouterr().out
             assert rc == 1
-            crosses = sum(1 for ln in out.splitlines() if "✗" in ln)
+            crosses = sum(1 for ln in out.splitlines() if ln.startswith("x "))
             assert f"{crosses} critical issue(s) found" in out
             assert "docket setup --fix" in out
 
@@ -189,7 +189,7 @@ class TestJsonCoversEveryTextCheck:
             assert warning is not None
             _setup_check.run_check(json_out=False)
             lines = capsys.readouterr().out.splitlines()
-            assert any("✗" in ln and warning.splitlines()[0] in ln for ln in lines)
+            assert any(ln.startswith("x ") and warning.splitlines()[0] in ln for ln in lines)
 
     def test_global_config_problems_are_reported_under_stable_keys(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]

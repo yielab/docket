@@ -1,6 +1,6 @@
 # CLI Interface Contract Specification
 
-**Version**: 5.25.1
+**Version**: 5.25.2
 **Status**: Complete. Every command, verb and flag below is in the live command tree (`docket
 --help`, generated `docs/commands.md`).
 **Last Updated**: 2026-11-27
@@ -1279,6 +1279,11 @@ colour, symbol or number format of its own.
   The detail separator `·` is one of those symbols: `ui.sep()` returns it for the current mode (`-`
   in plain mode), and a command module under `interfaces/cli/` never writes `·` as a literal, so
   plain output of every command carries no non-ASCII separator.
+  `ui.mark(name)` is the same accessor for every mark: the six symbols and three more the progress
+  view prints, `start` (`▶`, `->` in plain mode), `wait` (`⏸`, `!`) and `ellipsis` (`…`, `...`).
+  A command module under `interfaces/cli/` never writes `✓ ✗ ⚠ → ▶ ⏸` as a literal (a guard fails
+  on one); it asks `ui` at each print, because the mode is decided at each print. Prose
+  punctuation (a dash inside a sentence, a `…` that cuts a long text) is not a mark.
 - **Values** (`render/text.py`): `count(n, noun, plural=None)` is `1 task`, `2 tasks`, `0 tasks`;
   `tokens(n)` is `316`, `9.2k`, `1.2M` (lowercase `k`, one decimal, no trailing `.0`);
   `duration(seconds)` is `0.4s`, `9s`, `1m 32s`, `2h 05m`; `clock(iso, now=None)` is local time,
@@ -1441,6 +1446,9 @@ render one line per event on stderr while the dispatch runs, whenever stderr is 
   `durationMs` and `<tokens>` is `text.tokens` of its `usage` input plus output; a part the event
   does not carry is omitted with its ` · `. On a terminal the mark carries its colour (`✓`
   `success`, `✗` `error`).
+- In plain mode (`NO_COLOR`, `TERM=dumb`, or `--progress` into a file) the same lines carry the
+  plain marks: `-> <task> ...`, `  -> <hop> ...`, `  ok <hop> <duration> - <tokens> tokens`,
+  `  x <hop> ...`, `! <role> wants to run: <call>`.
 
 A hop is shown once. The renderer remembers when the last line it wrote was a hop's start line;
 when that hop's `hop_finished` arrives next, on a real terminal, with nothing written in between

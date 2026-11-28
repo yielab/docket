@@ -32,8 +32,8 @@ def count_literals() -> dict[str, int]:
     return counts
 
 
-def separator_literals() -> list[str]:
-    """``path:line`` of every printed string literal that carries ``·`` under ``interfaces/cli``.
+def printed_literals(chars: str) -> list[str]:
+    """``path:line`` of every string literal carrying one of ``chars`` under ``interfaces/cli``.
 
     ``ui.py`` owns the symbol table; docstrings are prose, not output."""
     found: list[str] = []
@@ -55,10 +55,18 @@ def separator_literals() -> list[str]:
             for node in ast.walk(tree)
             if isinstance(node, ast.Constant)
             and isinstance(node.value, str)
-            and "\u00b7" in node.value
+            and any(ch in node.value for ch in chars)
             and id(node) not in docstrings
         ]
     return sorted(found)
+
+
+def separator_literals() -> list[str]:
+    return printed_literals("\u00b7")
+
+
+def mark_literals() -> list[str]:
+    return printed_literals("\u2713\u2717\u26a0\u2192\u25b6\u23f8")
 
 
 def read_baseline() -> dict[str, int]:
@@ -85,6 +93,11 @@ def test_no_command_writes_the_separator_literally() -> None:
     assert not bad, "write the detail separator as ui.sep() (plain mode prints '-'):\n" + "\n".join(
         bad
     )
+
+
+def test_no_command_writes_a_mark_literally() -> None:
+    bad = mark_literals()
+    assert not bad, "ask ui.mark(name) for a mark (plain mode prints ASCII):\n" + "\n".join(bad)
 
 
 if __name__ == "__main__" and "--write" in sys.argv:

@@ -276,7 +276,7 @@ def _pod_dispatch(
         count += f", {len(resumable)} resumable"
         if running:
             count += f", {len(running)} running (reclaimed only if the claim is stale)"
-    ui.dim(f"▶ {count} {ui.sep()} {_plan_flow(plan)}")
+    ui.dim(f"{ui.mark('start')} {count} {ui.sep()} {_plan_flow(plan)}")
     if cap is not None:
         ui.note(
             f"pod budget: {text.tokens(cap)} tokens, "

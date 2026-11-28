@@ -105,7 +105,7 @@ class TestShouldPrompt:
 class TestRenderEvent:
     def test_session_start_names_the_task_short_id(self) -> None:
         record = _record("session_start", {}, role="lead", session_id=_TASK_SESSION)
-        assert _progress.render_event(record) == f"▶ {_TASK_SHORT} …"
+        assert _progress.render_event(record) == f"-> {_TASK_SHORT} ..."
 
     def test_session_end_renders_nothing_because_the_run_closes_each_task_once(self) -> None:
         record = _record("session_end", {"status": "done"}, role="lead", session_id=_TASK_SESSION)
@@ -120,7 +120,7 @@ class TestRenderEvent:
             "durationMs": 92000,
         }
         record = _record("hop_finished", payload, session_id=_TASK_SESSION)
-        assert _progress.render_event(record) == "  ✓ implementer 1m 32s - 3.2k tokens"
+        assert _progress.render_event(record) == "  ok implementer 1m 32s - 3.2k tokens"
 
     def test_a_failed_hop_is_marked_and_names_its_verdict(self) -> None:
         payload = {
@@ -131,12 +131,12 @@ class TestRenderEvent:
             "durationMs": 9000,
         }
         assert _progress.render_event(_record("hop_finished", payload)) == (
-            "  ✗ reviewer 9s - 416 tokens - REQUEST-CHANGES"
+            "  x reviewer 9s - 416 tokens - REQUEST-CHANGES"
         )
 
     def test_a_finished_hop_with_no_time_or_usage_is_just_marked(self) -> None:
         payload = {"role": "lead", "ok": True, "usage": None, "durationMs": None}
-        assert _progress.render_event(_record("hop_finished", payload)) == "  ✓ lead"
+        assert _progress.render_event(_record("hop_finished", payload)) == "  ok lead"
 
     def test_two_hops_render_a_start_and_an_end_each_and_nothing_for_the_session_end(self) -> None:
         events = [
@@ -149,20 +149,20 @@ class TestRenderEvent:
         ]
         lines = [line for e in events if (line := _progress.render_event(e)) is not None]
         assert lines == [
-            f"▶ {_TASK_SHORT} …",
-            "  ▶ lead …",
-            "  ✓ lead 4s",
-            "  ▶ implementer …",
-            "  ✓ implementer 27s",
+            f"-> {_TASK_SHORT} ...",
+            "  -> lead ...",
+            "  ok lead 4s",
+            "  -> implementer ...",
+            "  ok implementer 27s",
         ]
 
     def test_a_session_naming_no_task_falls_back_to_the_role(self) -> None:
-        assert _progress.render_event(_record("session_start", {}, role="lead")) == "▶ lead …"
+        assert _progress.render_event(_record("session_start", {}, role="lead")) == "-> lead ..."
 
     def test_the_hop_marker_names_the_hop_indented(self) -> None:
         payload = {"hop": "implementer", "agent": "demo-implementer"}
         record = _record("tool_call", payload, role="implementer", session_id=_TASK_SESSION)
-        assert _progress.render_event(record) == "  ▶ implementer …"
+        assert _progress.render_event(record) == "  -> implementer ..."
 
     @pytest.mark.parametrize(
         "payload",
@@ -182,7 +182,7 @@ class TestRenderEvent:
             role="lead",
         )
         assert _progress.render_event(record) == (
-            "⏸ lead needs approval: hop lead needs approval\n"
+            "! lead needs approval: hop lead needs approval\n"
             "  answer: docket task answer esc-1 --option approve_once"
         )
 
@@ -199,7 +199,7 @@ class TestRenderEvent:
         now = _clock.parse_epoch(record["ts"]) + 20  # 20s have elapsed since the event
         line = _progress.render_event(record, now=now)
         assert line == (
-            "⏸ implementer wants to run: bash('rm -rf x')\n"
+            "! implementer wants to run: bash('rm -rf x')\n"
             "  answer: docket task answer esc-2 --option approve_once - denies in 1m 40s"
         )
 
@@ -219,7 +219,7 @@ class TestRenderEvent:
         )
         now = _clock.parse_epoch(record["ts"])
         assert _progress.render_event(record, now=now) == (
-            '⏸ implementer wants to run: bash command="rm -f README.md"\n'
+            '! implementer wants to run: bash command="rm -f README.md"\n'
             "  why: 'rm' is not on the curated allowlist\n"
             "  answer: docket task answer esc-07a008b2e248 --option approve_once"
             " - denies in 14m 59s"
@@ -403,8 +403,8 @@ class TestDispatchWithProgress:
                 stored = read_escalation(opened["id"])
                 assert stored is not None and stored.resolution is not None
                 assert stored.resolution.option_id == "approve_once"
-                task_line = lines.index(f"▶ {_TASK_SHORT} …")
-                hop_line = lines.index("  ▶ implementer …")
+                task_line = lines.index(f"-> {_TASK_SHORT} ...")
+                hop_line = lines.index("  -> implementer ...")
                 approval_line = next(
                     i
                     for i, line in enumerate(lines)
@@ -434,7 +434,7 @@ class TestDispatchWithProgress:
             )
 
             assert result == []
-            assert lines == ["▶ lead …"]
+            assert lines == ["-> lead ..."]
 
 
 class _TTYErr(io.StringIO):
@@ -479,7 +479,7 @@ class TestInPlaceHop:
 
             _show(err)
 
-            assert err.getvalue() == f"  ▶ lead …\n{_ERASE}  ✓ lead 13s\n"
+            assert err.getvalue() == f"  -> lead ...\n{_ERASE}  ok lead 13s\n"
 
     def test_an_approval_line_between_keeps_both_lines(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -506,7 +506,8 @@ class TestInPlaceHop:
 
             shown = err.getvalue()
             assert _ERASE not in shown
-            assert shown.index("  ▶ lead …") < shown.index("wants to run") < shown.index("  ✓ lead")
+            start, ask, end = "  -> lead ...", "wants to run", "  ok lead"
+            assert shown.index(start) < shown.index(ask) < shown.index(end)
 
     def test_a_start_line_wider_than_the_terminal_is_not_erased(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -520,7 +521,7 @@ class TestInPlaceHop:
 
             _show(err)
 
-            assert err.getvalue() == "  ▶ lead …\n  ✓ lead 13s\n"
+            assert err.getvalue() == "  -> lead ...\n  ok lead 13s\n"
 
     def test_off_a_terminal_both_lines_print_and_no_escape_sequence_is_written(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -531,7 +532,7 @@ class TestInPlaceHop:
 
             _show(err)
 
-            assert err.getvalue() == "  ▶ lead …\n  ✓ lead 13s\n"
+            assert err.getvalue() == "  -> lead ...\n  ok lead 13s\n"
             assert "\x1b" not in err.getvalue()
 
     def test_on_a_coloured_terminal_the_start_recedes_and_the_end_keeps_its_colour(
@@ -596,9 +597,9 @@ class TestParkedQuestion:
 
             lines = self._run(monkeypatch, fake_execute)
 
-            (asked,) = [line for line in lines if line.startswith("⏸")]
+            (asked,) = [line for line in lines if line.startswith("!")]
             assert asked == (
-                "⏸ implementer asks: consultation: Which store should the cache use? - "
+                "! implementer asks: consultation: Which store should the cache use? - "
                 f"options redis, sqlite (recommended sqlite) - docket task answer {_TASK_ID} "
                 "--option sqlite"
             )
@@ -624,9 +625,9 @@ class TestParkedQuestion:
 
             lines = self._run(monkeypatch, fake_execute)
 
-            (asked,) = [line for line in lines if line.startswith("⏸")]
+            (asked,) = [line for line in lines if line.startswith("!")]
             assert asked == (
-                f"⏸ ask asks: input requested: Name the branch. - docket task answer {_TASK_ID}"
+                f"! ask asks: input requested: Name the branch. - docket task answer {_TASK_ID}"
             )
 
     def test_a_question_parked_before_the_run_is_not_announced_again(
@@ -688,7 +689,7 @@ class TestConsultPrompt:
             lines = _progress.consult_lines(escalation_view(stored))
 
             assert lines == [
-                "⏸ implementer asks: Which store should the cache use? - options redis, sqlite",
+                "! implementer asks: Which store should the cache use? - options redis, sqlite",
                 "  [1] redis (Redis)  [2] sqlite (SQLite)  [d]ecline  [Enter] keep waiting",
             ]
 

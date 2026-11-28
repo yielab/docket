@@ -260,9 +260,9 @@ def test_the_wordmark_is_the_four_row_drawing_in_ascii() -> None:
 
 def test_open_is_a_sixth_symbol_with_a_plain_form(monkeypatch: pytest.MonkeyPatch) -> None:
     assert ui.SYMBOLS["open"] == "\u25cb"
-    assert ui._sym("open") == "-"
+    assert ui.mark("open") == "-"
     _terminal(monkeypatch, 80)
-    assert ui._sym("open") == "\u25cb"
+    assert ui.mark("open") == "\u25cb"
 
 
 @pytest.mark.parametrize("speak", [ui.success, ui.warn, ui.info, ui.note])

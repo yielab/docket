@@ -77,7 +77,7 @@ def _check_provider_coverage(ids: list[str]) -> int:
         return 0
     ui.section("Provider key coverage:")
     for aid, model, expected in missing:
-        ui.console.print(f"[red]✗[/red]   Missing key: {aid} ({model}) — needs {expected}")
+        ui.failure(f"  Missing key: {aid} ({model}) — needs {expected}")
         ui.console.print(
             f"    Add with: docket setup provider add <name> <url> --credential {expected}"
         )
@@ -117,7 +117,7 @@ def _check_provider_catalog() -> int:
     if not problems:
         ui.success("  All provider documents are well-formed")
         return 0
-    ui.console.print("[red]✗[/red]   Found malformed docket-providers.json entries:")
+    ui.failure("  Found malformed docket-providers.json entries:")
     for name, reason in problems:
         ui.console.print(f"    {current_home().providers_file}: {name}: {reason}")
     return len(problems)

@@ -49,7 +49,7 @@ still registers the provider, with a warning naming the missing or rejected cred
 
 ```text
 $ docket setup provider add mygw https://api.example.com/v1 --model gpt-4
-ok Provider mygw · https://api.example.com/v1 · model gpt-4
+ok Provider mygw - https://api.example.com/v1 - model gpt-4
 ! a credential is missing (HTTP 401)
 ```
 
@@ -191,7 +191,7 @@ docket run --pod <name>                # name the pod when you are outside its r
 
 ```text
 $ docket run
-! task-c410e91a-5e2d blocked · pod budget reached (512340 of 500000 tokens counted) before implementer
+! task-c410e91a-5e2d blocked - pod budget reached (512340 of 500000 tokens counted) before implementer
 ```
 
 **Cause:** before every hop, docket compares the pod's counted tokens (input minus cache reads,
@@ -313,7 +313,7 @@ profile, not tested here).
 
 ```text
 $ docket run
-x task-91a2c410-7b3f failed · reviewer rejected after 1 rework cycle(s): REQUEST-CHANGES
+x task-91a2c410-7b3f failed - reviewer rejected after 1 rework cycle(s): REQUEST-CHANGES
 ```
 
 **Cause:** the reviewer's verdict is read from the handoff it declares, else from the last line of

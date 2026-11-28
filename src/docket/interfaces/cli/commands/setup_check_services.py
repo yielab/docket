@@ -91,7 +91,7 @@ def _check_notifications(ids: list[str]) -> int:
         ui.success(f"  Delivering: {', '.join(delivering)}")
         return 0
     if ids:
-        ui.console.print(f"[red]✗[/red]   {text}")
+        ui.failure(f"  {text}")
         return 1
     ui.dim(f"  {text}")
     return 0
@@ -142,7 +142,7 @@ def _check_security_gates(ids: list[str] | None = None) -> int:
     issues = 0
     if ids and _jail.sandbox_availability().backend == "none":
         ui.console.print(
-            "✗   Sandbox: no usable sandbox backend on this machine -- "
+            f"{ui.mark('failed')}   Sandbox: no usable sandbox backend on this machine -- "
             "docket setup sandbox shows what is missing",
             markup=False,
         )

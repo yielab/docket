@@ -89,7 +89,7 @@ docket setup provider add local http://127.0.0.1:8081/v1 \
 ```
 
 ```text
-ok Provider local · http://127.0.0.1:8081/v1 · model local-model
+ok Provider local - http://127.0.0.1:8081/v1 - model local-model
 ok Installed 1 baseline policy
 ok lead -> local/local-model, implementer -> local/local-model
 -> Next: docket setup
@@ -143,7 +143,7 @@ A read-only security vetter gates the Implementer's change behind an explicit AP
 ok Applied 5 change(s) to pod 'myapp' from .../templates/recipes/secure-build.
 
 docket - pod myapp
-ok Pod created · 3 members · sandbox on (landlock, network none)
+ok Pod created - 3 members - sandbox on (landlock, network none)
 
   lead -> implementer -> (reviewer)
 
@@ -153,7 +153,7 @@ myapp-implementer      implementer      local/local-model
 myapp-security-vetter  security-vetter  local/local-model
 
 ! Nothing notifies you beyond this console - docket setup notify enable desktop
-- next steps: docket pod show · docket pod add reviewer
+- next steps: docket pod show - docket pod add reviewer
 -> Next: docket setup
 ```
 
@@ -226,20 +226,21 @@ docket run
 ```
 
 ```text
-▶ 1 pending task · lead -> implementer -> security-vetter
-ok task-6e046891-e910 done · 3 hops · 48s
-ok 1 done · 36.3k tokens (35.1k in · 1.2k out)
+-> 1 pending task - lead -> implementer -> security-vetter
+ok task-6e046891-e910 done - 3 hops - 48s
+ok 1 done - 36.3k tokens (35.1k in - 1.2k out)
 -> Next: docket status
 ```
 
 The first line is the banner: how many tasks will run and the route they take. Each task gets one
 line, with its short id, its hops and how long it took; the next line is the total, which names
-only the counts that are not zero (`1 done`, or `1 done · 1 failed`). The token count is measured,
+only the counts that are not zero (`1 done`, or `1 done - 1 failed`). The token count is measured,
 and docket shows no dollar figure. A hop whose member has no verify command gets one note under
 its task line (`no verify command for <member>: the gate was skipped`). On a terminal the run also
 narrates itself on stderr: `▶ <task id> …` when a task starts, `  ▶ <hop> …` as each hop starts,
 and `  ✓ <hop> <time> · <tokens>` as it ends, which replaces the start line (`--progress` asks for
-them through a pipe). When a task fails, waits for you or is blocked, `run` adds one `⚠` line
+them through a pipe, where they read `-> <task id> ...`, `  -> <hop> ...` and
+`  ok <hop> <time> - <tokens>`). When a task fails, waits for you or is blocked, `run` adds one `⚠` line
 after the total and before `→ Next:` if only the console channel is on
 (`! Nothing notifies you beyond this console - …`), and that warning is step 7's subject. An agent may also stop to ask you a question instead of guessing; the task then waits as
 `waiting_input`, `docket inbox` shows the question with its id, and `docket task answer <id>

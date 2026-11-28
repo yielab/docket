@@ -109,7 +109,7 @@ data and an outward action all at once, and a few more checks that `docket statu
 task names each missing piece:
 
 ```text
-x task-39119178-2df0 failed · lights-out profile not met -- network: the jail's network is not cut by a recorded choice (docket setup sandbox network none, or docket pod set network none); external-gate: implementer step 'build' has no external gate (add 'gate: {external: <verifier command>}' to step 'build')
+x task-39119178-2df0 failed - lights-out profile not met -- network: the jail's network is not cut by a recorded choice (docket setup sandbox network none, or docket pod set network none); external-gate: implementer step 'build' has no external gate (add 'gate: {external: <verifier command>}' to step 'build')
 ```
 
 `docket status` shows what the pod still lacks under `profile`, then `lights-out, all requirements met`.

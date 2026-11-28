@@ -102,11 +102,19 @@ def _is_hop_marker(payload: dict[str, Any]) -> bool:
     return set(payload) == _HOP_MARKER_KEYS
 
 
+def _outcome_mark(payload: dict[str, Any]) -> Literal["done", "failed"]:
+    return "done" if payload.get("ok") is True else "failed"
+
+
+def _start_line(what: str, *, indent: str = "") -> str:
+    return f"{indent}{ui.mark('start')} {what} {ui.mark('ellipsis')}"
+
+
 def _hop_end_line(payload: dict[str, Any]) -> str:
-    """The line that closes a hop: ``  ✓ <hop> <duration> · <tokens> tokens``, ``✗`` with the verdict when
-    the hop did not pass. A figure the event does not carry is left out."""
-    ok = payload.get("ok") is True
-    parts = [f"  {'✓' if ok else '✗'} {payload.get('role') or payload.get('step') or '?'}"]
+    """The line that closes a hop: ``  ✓ <hop> <duration> · <tokens> tokens``, ``✗`` with the
+    verdict when the hop did not pass. A figure the event does not carry is left out."""
+    outcome = _outcome_mark(payload)
+    parts = [f"  {ui.mark(outcome)} {payload.get('role') or payload.get('step') or '?'}"]
     millis = payload.get("durationMs")
     if isinstance(millis, (int, float)) and not isinstance(millis, bool):
         parts[0] += f" {_fmt.duration(millis / 1000)}"
@@ -116,7 +124,7 @@ def _hop_end_line(payload: dict[str, Any]) -> str:
         if spent:
             parts.append(f"{_fmt.tokens(spent)} tokens")
     verdict = payload.get("verdict")
-    if not ok and verdict:
+    if outcome == "failed" and verdict:
         parts.append(str(verdict))
     return f" {ui.sep()} ".join(parts)
 
@@ -124,6 +132,7 @@ def _hop_end_line(payload: dict[str, Any]) -> str:
 def _approval_lines(role: str, kind: str, payload: dict[str, Any], now: float | None) -> str:
     """What a pending approval says on three short lines: what the role wants to run, why it
     stopped, and the command that answers it with the time left."""
+    wait = ui.mark("wait")
     prompt = _text.ellipsize(_text.one_line(str(payload.get("prompt", ""))), _PROMPT_MAX)
     escalation = str(payload.get("escalation", "?"))
     left = _remaining_label(payload, now=now)
@@ -131,11 +140,11 @@ def _approval_lines(role: str, kind: str, payload: dict[str, Any], now: float | 
         f" {ui.sep()} denies in {left}" if left else ""
     )
     if kind != "approval":
-        return f"⏸ {role} needs approval: {prompt}\n{answer}"
+        return f"{wait} {role} needs approval: {prompt}\n{answer}"
     reason, found, call = prompt.partition(_CALL_MARK)
     if not found:
-        return f"⏸ {role} wants to run: {prompt}\n{answer}"
-    return f"⏸ {role} wants to run: {call}\n  why: {_TOOL_LEAD.sub('', reason)}\n{answer}"
+        return f"{wait} {role} wants to run: {prompt}\n{answer}"
+    return f"{wait} {role} wants to run: {call}\n  why: {_TOOL_LEAD.sub('', reason)}\n{answer}"
 
 
 def render_event(record: dict[str, Any], *, now: float | None = None) -> str | None:
@@ -149,9 +158,9 @@ def render_event(record: dict[str, Any], *, now: float | None = None) -> str | N
     payload_raw = record.get("payload")
     payload: dict[str, Any] = payload_raw if isinstance(payload_raw, dict) else {}
     if event_type == "tool_call":
-        return f"  ▶ {payload['hop']} …" if _is_hop_marker(payload) else None
+        return _start_line(payload["hop"], indent="  ") if _is_hop_marker(payload) else None
     if event_type == "session_start":
-        return f"▶ {_session_label(record, role)} …"
+        return _start_line(_session_label(record, role))
     if event_type == "hop_finished":
         return _hop_end_line(payload)
     kind = str(payload.get("kind", ""))
@@ -165,7 +174,7 @@ def question_line(view: EscalationView) -> str:
     command that answers it. The operator's own terminal gets everything the pause carries."""
     rendered = render_escalation(view, "full")
     prompt = _text.ellipsize(_text.one_line(rendered.prompt or ""), _PROMPT_MAX)
-    parts = [f"⏸ {view.role or view.step} asks: {rendered.title}: {prompt}"]
+    parts = [f"{ui.mark('wait')} {view.role or view.step} asks: {rendered.title}: {prompt}"]
     if rendered.options:
         parts.append(f"options {ids_line(rendered.options)}")
     parts.append(answer_command(view.task or view.id, rendered.options))
@@ -243,7 +252,8 @@ def consult_lines(view: EscalationView) -> list[str]:
         f"[{i}] {o.id}" + (f" ({o.label})" if o.label and o.label != o.id else "")
         for i, o in enumerate(options, 1)
     )
-    ask = f"⏸ {view.role or '?'} asks: {_text.ellipsize(_text.one_line(view.prompt), _PROMPT_MAX)}"
+    shown = _text.ellipsize(_text.one_line(view.prompt), _PROMPT_MAX)
+    ask = f"{ui.mark('wait')} {view.role or '?'} asks: {shown}"
     ids = ", ".join(o.id for o in options)
     return [f"{ask} {ui.sep()} options {ids}", f"  {numbered}  [d]ecline  [Enter] keep waiting"]
 
@@ -326,12 +336,13 @@ class _Screen:
     def _dim(self, line: str) -> str:
         return _paint("dim", line) if self._color else line
 
-    def _closing(self, line: str) -> str:
-        """*line* with its leading mark in the colour of its outcome."""
+    def _closing(self, line: str, outcome: Literal["done", "failed"]) -> str:
+        """*line* with its mark in the colour of its *outcome*."""
         if not self._color:
             return line
-        mark, role = ("✓", "success") if "✓" in line[:4] else ("✗", "error")
-        return line.replace(mark, _paint(role, mark), 1)
+        glyph = ui.mark(outcome)
+        role = "success" if outcome == "done" else "error"
+        return line.replace(glyph, _paint(role, glyph), 1)
 
     def line(self, line: str) -> None:
         """Write a line that is not a hop's start or end; it keeps any start line in place."""
@@ -360,7 +371,7 @@ class _Screen:
             self._open_hop = None
             if replace:
                 self._stderr.write(_ERASE_PREVIOUS_LINE)
-            self._write(self._closing(line))
+            self._write(self._closing(line, _outcome_mark(payload)))
         else:
             self.line(line)
 

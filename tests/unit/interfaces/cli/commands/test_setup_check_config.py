@@ -103,7 +103,7 @@ class TestPodSyncCheck:
             issues = _setup_check_config._check_pod_sync(["demo-lead", "demo-implementer"])
             out = capsys.readouterr().out
             assert issues == 0
-            assert "✗" not in out
+            assert not [ln for ln in out.splitlines() if ln.startswith("x ")]
             assert "in sync" in out
 
     def test_stale_pod_member_is_flagged(
@@ -115,8 +115,7 @@ class TestPodSyncCheck:
             )
             issues = _setup_check_config._check_pod_sync(["demo-lead", "demo-implementer"])
             out = capsys.readouterr().out
-            assert "✗" in out
-            assert "demo-lead" in out
+            assert any(ln.startswith("x ") and "demo-lead" in ln for ln in out.splitlines())
             assert "docket pod update" in out
             # Advisory only, same as `_check_template_version`.
             assert issues == 0

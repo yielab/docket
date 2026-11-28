@@ -1,8 +1,9 @@
 """The console voice: the only module that knows symbols, colour roles and layout.
 
-Six symbols, six colour roles, one plain mode. Output is plain (no colour, no boxes, ASCII
-symbols) when ``NO_COLOR`` is set, ``TERM`` is ``dumb``, or stdout is not a terminal and
-``FORCE_COLOR`` is unset or ``0``. Text wraps at the terminal's width on a terminal, never off one.
+Six symbols and three marks for the progress view (``mark``), six colour roles, one plain mode.
+Output is plain (no colour, no boxes, ASCII symbols) when ``NO_COLOR`` is set, ``TERM`` is
+``dumb``, or stdout is not a terminal and ``FORCE_COLOR`` is unset or ``0``. Text wraps at the
+terminal's width on a terminal, never off one.
 A screen has four zones in one order: the title, the answer, the attention zone, one next step.
 """
 
@@ -93,7 +94,17 @@ console = _Console(highlight=False)
 
 _err = _Console(stderr=True, highlight=False)
 
-SYMBOLS = {"done": "✓", "failed": "✗", "attention": "⚠", "next": "→", "detail": "·", "open": "○"}
+SYMBOLS = {
+    "done": "✓",
+    "failed": "✗",
+    "attention": "⚠",
+    "next": "→",
+    "detail": "·",
+    "open": "○",
+    "start": "▶",
+    "wait": "⏸",
+    "ellipsis": "…",
+}
 _PLAIN_SYMBOLS = {
     "done": "ok",
     "failed": "x",
@@ -101,6 +112,9 @@ _PLAIN_SYMBOLS = {
     "next": "->",
     "detail": "-",
     "open": "-",
+    "start": "->",
+    "wait": "!",
+    "ellipsis": "...",
 }
 
 ROLES = {
@@ -122,13 +136,16 @@ def is_plain() -> bool:
     return not (_is_terminal(sys.stdout) or _terminal.force_color())
 
 
-def _sym(name: str) -> str:
+def mark(name: str) -> str:
+    """The mark ``name`` for the current mode: its symbol, or its ASCII form in plain mode.
+
+    Read at each call, never at import: the mode is decided at each print."""
     return (_PLAIN_SYMBOLS if is_plain() else SYMBOLS)[name]
 
 
 def sep() -> str:
     """The mark that joins two parts of one line: ``·``, and ``-`` in plain mode."""
-    return _sym("detail")
+    return mark("detail")
 
 
 def unset() -> str:
@@ -153,11 +170,11 @@ def _hanging(target: _Console, lead: str, body: str, whole: str) -> None:
 
 
 def _line(target: _Console, symbol: str, role: str, text: str) -> None:
-    mark = _sym(symbol)
+    glyph = mark(symbol)
     if is_plain():
-        target.print(f"{mark} {text}")
+        target.print(f"{glyph} {text}")
         return
-    lead = f"[{ROLES[role]}]{mark}[/{ROLES[role]}] "
+    lead = f"[{ROLES[role]}]{glyph}[/{ROLES[role]}] "
     _hanging(target, lead, text, lead + text)
 
 
@@ -173,7 +190,7 @@ def _wordmark() -> str:
 def header(noun: str, name: str = "") -> None:
     """A blank line, then ``docket · <noun>`` and, when given, the name in the accent role."""
     console.print()
-    line = f"{_wordmark()} {_sym('detail')} {noun}"
+    line = f"{_wordmark()} {mark('detail')} {noun}"
     if name:
         line += f" [{ROLES['accent']}]{name}[/{ROLES['accent']}]"
     console.print(line)
@@ -203,6 +220,11 @@ def error(what: str, do: str = "") -> None:
 
 def fail(text: str) -> None:
     _line(_err, "failed", "error", text)
+
+
+def failure(text: str) -> None:
+    """One failed row of a report on stdout, where ``fail`` goes to stderr."""
+    _line(console, "failed", "error", text)
 
 
 def info(text: str) -> None:
@@ -254,8 +276,8 @@ def dim(text: str) -> None:
 
 def note(text: str) -> None:
     """One dim line led by the detail symbol: a remark that is neither outcome nor next step."""
-    mark = _sym("detail")
-    _hanging(console, f"[dim]{mark}[/dim] ", f"[dim]{text}[/dim]", f"[dim]{mark} {text}[/dim]")
+    glyph = mark("detail")
+    _hanging(console, f"[dim]{glyph}[/dim] ", f"[dim]{text}[/dim]", f"[dim]{glyph} {text}[/dim]")
 
 
 @dataclass(frozen=True)
@@ -278,9 +300,9 @@ def attention(notices: Sequence[Notice], *, limit: int = 3, more: str = "docket 
     for item in ordered[:limit]:
         text = escape(item.text)
         if item.command:
-            text += f" {_sym('detail')} {styled('accent', item.command)}"
+            text += f" {mark('detail')} {styled('accent', item.command)}"
             if not is_plain():
-                text = text.replace(f" {_sym('detail')} ", f" [dim]{_sym('detail')}[/dim] ", 1)
+                text = text.replace(f" {mark('detail')} ", f" [dim]{mark('detail')}[/dim] ", 1)
         if item.level == "error":
             _line(console, "failed", "error", text)
         else:
@@ -337,11 +359,11 @@ def checklist(rows: Sequence[tuple[str, str, str, str]]) -> None:
     ``optional``, in aligned columns without a header."""
     label_w = max((len(r[1]) for r in rows), default=0)
     detail_w = max((len(r[2]) for r in rows if r[3]), default=0)
-    mark_w = max((len(_sym(_CHECK_STATES[r[0]][0])) for r in rows), default=0)
+    glyph_w = max((len(mark(_CHECK_STATES[r[0]][0])) for r in rows), default=0)
     for state, label, detail, command in rows:
         symbol, role = _CHECK_STATES[state]
         quiet = state != "missing"
-        mark = _sym(symbol).ljust(mark_w)
+        glyph = mark(symbol).ljust(glyph_w)
         pad = " " * (label_w - len(label))
         body = escape(label) + pad
         if detail or command:
@@ -350,9 +372,9 @@ def checklist(rows: Sequence[tuple[str, str, str, str]]) -> None:
         if command:
             body += "  " + styled("dim" if quiet else "accent", command)
         if is_plain():
-            console.print(f"{mark} {body}".rstrip())
+            console.print(f"{glyph} {body}".rstrip())
         else:
-            lead = f"[{ROLES[role]}]{mark}[/{ROLES[role]}] "
+            lead = f"[{ROLES[role]}]{glyph}[/{ROLES[role]}] "
             _hanging(console, lead, body.rstrip(), lead + body.rstrip())
 
 

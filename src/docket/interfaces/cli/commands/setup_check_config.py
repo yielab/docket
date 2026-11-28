@@ -69,7 +69,7 @@ def _check_policies() -> int:
         ui.dim("  No policies installed — docket setup")
         return 0
     for name, err in problems:
-        ui.console.print(f"[red]✗[/red]   {name}: broken — every matching call fails closed")
+        ui.failure(f"  {name}: broken — every matching call fails closed")
         ui.console.print(f"    {err}")
     if problems:
         ui.console.print("  Fix or remove the file(s); check with: docket pod validate")
@@ -104,7 +104,7 @@ def _check_pod_config_overlays() -> int:
         return 0
     problems = _pod_overlay_problems()
     for project, kind, name, reason in problems:
-        ui.console.print(f"[red]✗[/red]   {project}: {kind} {name}: {reason}")
+        ui.failure(f"  {project}: {kind} {name}: {reason}")
     if not problems:
         ui.success("  All pod overlay entries and policy files are well-formed")
     return len(problems)
@@ -162,8 +162,8 @@ def _check_pod_sync(ids: list[str]) -> int:
     for aid, status in _pod_member_sync(ids):
         if status.stale:
             stale += 1
-            ui.console.print(
-                f"[red]✗[/red]   {aid}: stale (v{status.stored_template_version or '?'}, "
+            ui.failure(
+                f"  {aid}: stale (v{status.stored_template_version or '?'}, "
                 f"current v{_member_workspace.POD_TEMPLATE_VERSION}) — docket pod update"
             )
         else:

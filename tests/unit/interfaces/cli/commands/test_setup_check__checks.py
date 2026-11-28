@@ -87,7 +87,7 @@ class TestChecks:
             assert _setup_check._check_project_agents(["myshop"]) == 0
             out = capsys.readouterr().out
             assert "global fleet" in out
-            assert "OK  →  group -100" in out
+            assert "OK  ->  group -100" in out
 
     def test_pod_lead_missing_tools_md_not_flagged(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]

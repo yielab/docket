@@ -352,7 +352,7 @@ class TestRun:
             result = runner.invoke(_app, ["run", "--pod", "demo"])
 
             assert result.exit_code == 0, result.output
-            banner = "▶ 1 pending task - lead -> implementer -> (reviewer)"
+            banner = "-> 1 pending task - lead -> implementer -> (reviewer)"
             assert result.output.splitlines()[0] == banner and "Running" not in result.output
             assert "1 done" in result.output and "0 failed" not in result.output
             assert "Nothing notifies you" not in result.output

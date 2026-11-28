@@ -81,7 +81,7 @@ def _check_dependencies() -> int:
     if py:
         ui.success(f"python3: {py}")
     else:
-        ui.console.print("[red]✗[/red] python3 not found — required for JSON operations")
+        ui.failure("python3 not found — required for JSON operations")
         issues += 1
 
     return issues
@@ -120,15 +120,17 @@ def _check_project_agents(ids: list[str]) -> int:
             proj_issues.append("not registered in fleet")
 
         if proj_issues:
-            ui.console.print(f"[red]✗[/red]   {aid}: {' '.join(proj_issues)}")
+            ui.failure(f"  {aid}: {' '.join(proj_issues)}")
             pod_name = _pod_of(aid)
             if pod_name and all(i.startswith("missing ") for i in proj_issues):
                 ui.console.print(f"    Fix with: docket pod update --pod {pod_name}")
             issues += 1
         elif not tg:
-            ui.warn(f"  {aid}: OK, no channel binding  →  docket setup notify bind {aid}")
+            ui.warn(
+                f"  {aid}: OK, no channel binding  {ui.mark('next')}  docket setup notify bind {aid}"
+            )
         else:
-            ui.success(f"  {aid}: OK  →  group {tg}")
+            ui.success(f"  {aid}: OK  {ui.mark('next')}  group {tg}")
     return issues
 
 
@@ -141,7 +143,7 @@ def _check_model_registry_entries() -> int:
     if not problems:
         ui.success("  All registry entries are well-formed")
         return 0
-    ui.console.print("[red]✗[/red]   Found malformed docket-models.json entries:")
+    ui.failure("  Found malformed docket-models.json entries:")
     for key, reason in problems:
         ui.console.print(f"    {key}: {reason}")
     return len(problems)
@@ -475,7 +477,10 @@ def _print_summary(rendered: str, do_fix: bool) -> int:
 
     The fix hint is left out after a ``--fix`` run, which is the repair it points at."""
     lines = rendered.splitlines()
-    critical = sum("✗" in ln for ln in lines) - sum("ledger re-synced" in ln for ln in lines)
+    failed = ui.mark("failed")
+    critical = sum(ln.lstrip().startswith(f"{failed} ") for ln in lines) - sum(
+        "ledger re-synced" in ln for ln in lines
+    )
     if critical <= 0:
         ui.success("All checks passed — docket is healthy.")
         return 0
