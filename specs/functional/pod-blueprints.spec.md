@@ -39,7 +39,7 @@ This specification covers:
 This specification does NOT cover:
 
 - The archetype schema (`name`, `scope`, `modelClass`, `soulTemplate`, `agentsTemplate`,
-  `gateContract`, `toolProfile`, `deniedTools`): see `role-archetypes.spec.md`. A blueprint's
+  `gateContract`, `deniedTools`): see `role-archetypes.spec.md`. A blueprint's
   `roles` list is a roster of archetype names
 - The pipeline format (steps, gates, rework edges, variables): see `pipeline-format.spec.md`.
   A blueprint's `defaultPipeline` is one pipeline value; this spec covers which pipeline each
