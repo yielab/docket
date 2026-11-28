@@ -1,15 +1,14 @@
 """Role archetypes: versioned, declarative role definitions.
 
 A role archetype is data, not code: name, scope, model class, SOUL/AGENTS prose
-templates, a gate contract, a tool profile, and an enforced tool
+templates, a gate contract, and an enforced tool
 denylist. `teams/pod.py` resolves pod roles against this registry instead of a
 hardcoded 4-tuple, so a new role is data, never a hardcoded string in
 `teams/pod.py`/`interfaces/cli/commands/pod.py`.
 
-`tool_profile` is prose -- descriptive, never enforced (a real gap: a Reviewer
+`denied_tools` is data: built-in tool names a role may never call (a Reviewer
 was once *told* "read-only" in SOUL.md but handed the full tool registry
-anyway). `denied_tools` closes that gap as data: built-in tool names a role
-may never call. `registry_for_role` is the sole consumer -- it removes exactly
+anyway). `registry_for_role` is the sole consumer -- it removes exactly
 those names via `ToolRegistry.without()`, called once per turn by
 `agent/loop.py` before advertising tools or dispatching a call. No caller
 ever branches on a role's name.
@@ -412,7 +411,6 @@ def normalize_role(short: dict[str, Any], base_dir: Path) -> dict[str, Any]:
         "scope",
         "version",
         "tokenBudget",
-        "toolProfile",
         "hopInstruction",
         "floor",
         "tools",
@@ -456,8 +454,6 @@ def to_short_role(arch: RoleArchetype) -> tuple[dict[str, Any], str]:
         doc["version"] = arch.version
     if arch.token_budget != 6000:
         doc["tokenBudget"] = arch.token_budget
-    if arch.tool_profile:
-        doc["toolProfile"] = arch.tool_profile
     if arch.hop_instruction:
         doc["hopInstruction"] = arch.hop_instruction
     if arch.floor:

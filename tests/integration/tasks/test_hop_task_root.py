@@ -250,7 +250,6 @@ class TestWorkdirPod:
                     "soulTemplate": "x",
                     "agentsTemplate": "y",
                     "gateContract": {"kind": "none"},
-                    "toolProfile": "coordination",
                     "hopInstruction": "You are the Lead. Plan for the Writer.",
                 },
                 "demo",

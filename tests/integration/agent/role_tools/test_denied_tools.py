@@ -86,7 +86,6 @@ class TestArchetypeDeniedToolsAreData:
             "soulTemplate": "hi ${project}",
             "agentsTemplate": "hi ${project}",
             "gateContract": {"kind": "none"},
-            "toolProfile": "observer",
             "deniedTools": ["write", "edit", "bash"],
         }
         arch = _archetypes.add_user_archetype(doc, "demo")

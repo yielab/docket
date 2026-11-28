@@ -52,7 +52,6 @@ class TestClosedEnums:
             "soulTemplate": "hello ${project}",
             "agentsTemplate": "hi ${project}",
             "gateContract": {"kind": "none"},
-            "toolProfile": "x",
         }
         doc.update(overrides)
         return doc
@@ -252,7 +251,6 @@ class TestRegistryOverlay:
             "soulTemplate": "hi ${project}",
             "agentsTemplate": "hi ${project}",
             "gateContract": {"kind": "none"},
-            "toolProfile": "x",
             "description": "coordinates content production",
         }
         added = arch.add_user_archetype(doc, "demo")
@@ -274,7 +272,6 @@ class TestRegistryOverlay:
             "soulTemplate": "custom lead soul for ${project}",
             "agentsTemplate": "custom lead agents for ${project}",
             "gateContract": {"kind": "none"},
-            "toolProfile": "coordination",
             "description": "customized lead",
         }
         arch.add_user_archetype(doc, "demo")
@@ -326,7 +323,6 @@ class TestRegistryOverlay:
             "version: 1\n"
             "scope: pod\n"
             "modelClass: cheap\n"
-            "toolProfile: x\n"
             "gateContract:\n"
             "  kind: none\n"
             'soulTemplate: "hi ${project}"\n'
@@ -371,7 +367,7 @@ class TestRolesCli:
     def test_apply_then_list(self, registry_file: Path, tmp_path: Path, seeded_pod: str) -> None:
         p = tmp_path / "producer.yaml"
         p.write_text(
-            "kind: role\nname: producer\nversion: 1\nscope: pod\nmodel: cheap\ntoolProfile: x\n",
+            "kind: role\nname: producer\nversion: 1\nscope: pod\nmodel: cheap\n",
             encoding="utf-8",
         )
         (tmp_path / "producer.md").write_text("hi ${project}\n", encoding="utf-8")
@@ -383,7 +379,7 @@ class TestRolesCli:
     ) -> None:
         p = tmp_path / "bad.yaml"
         p.write_text(
-            "kind: role\nname: bad\nversion: 1\nscope: galaxy\nmodel: cheap\ntoolProfile: x\n",
+            "kind: role\nname: bad\nversion: 1\nscope: galaxy\nmodel: cheap\n",
             encoding="utf-8",
         )
         (tmp_path / "bad.md").write_text("hi ${project}\n", encoding="utf-8")

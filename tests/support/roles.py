@@ -15,8 +15,7 @@ def write_role_overlay(
     roles.mkdir(parents=True, exist_ok=True)
     cannot = ", ".join(denied_tools)
     (roles / f"{role}.yaml").write_text(
-        f"kind: role\nname: {role}\nmodel: cheap\ntoolProfile: read-only\ncannot: [{cannot}]\n"
-        f"{extra}"
+        f"kind: role\nname: {role}\nmodel: cheap\ncannot: [{cannot}]\n{extra}"
     )
     (roles / f"{role}.md").write_text("x\n")
 

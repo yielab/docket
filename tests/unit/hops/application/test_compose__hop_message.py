@@ -71,7 +71,6 @@ class TestCustomRoleFallsBackToArchetype:
                 "soulTemplate": "x",
                 "agentsTemplate": "y",
                 "gateContract": {"kind": "verdict", "regexes": ["APPROVE", "REQUEST-CHANGES"]},
-                "toolProfile": "read-only",
             },
             "acme",
         )
@@ -88,7 +87,6 @@ class TestCustomRoleFallsBackToArchetype:
                 "soulTemplate": "x",
                 "agentsTemplate": "y",
                 "gateContract": {"kind": "none"},
-                "toolProfile": "write",
                 "hopInstruction": "Draft the release notes.",
             },
             "acme",
@@ -115,7 +113,6 @@ class TestStepInstructionsOverride:
                 "soulTemplate": "x",
                 "agentsTemplate": "y",
                 "gateContract": {"kind": "verdict", "regexes": ["APPROVE", "REQUEST-CHANGES"]},
-                "toolProfile": "read-only",
             },
             "acme",
         )
@@ -148,7 +145,6 @@ class TestStepInstructionsOverride:
                 "soulTemplate": "x",
                 "agentsTemplate": "y",
                 "gateContract": {"kind": "none"},
-                "toolProfile": "coordination",
                 "hopInstruction": "You are the Lead. Plan for the Researcher.",
             },
             "acme",

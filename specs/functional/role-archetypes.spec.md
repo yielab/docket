@@ -1,14 +1,14 @@
 # Role Archetypes Specification
 
-**Version**: 5.13.2
+**Version**: 5.14.0
 **Status**: Implemented. Three built-in and six starter archetypes ship; a pod overlay
 adds or overrides roles; `deniedTools` is enforced by name and by capability on every turn.
-**Last Updated**: 2026-11-27
+**Last Updated**: 2026-11-28
 
 ## Purpose
 
 This specification defines the **role archetype**: a versioned, declarative definition of a pod
-role. A role's name, scope, model class, identity prose, gate contract, tool profile, tool
+role. A role's name, scope, model class, identity prose, gate contract, tool
 denylist, token budget and hop instruction are data. Built-in archetypes define the three
 roles (`lead`, `implementer`, `reviewer`), a starter library ships six more
 (`researcher`, `analyst`, `writer`, `operator`, `monitor`, `actor`), and an operator can define
@@ -19,7 +19,7 @@ or override an archetype with a YAML file (`docket pod update <file>`).
 This specification covers:
 
 - The archetype schema: `name`, `version`, `scope`, `modelClass`, `soulTemplate`,
-  `agentsTemplate`, `gateContract`, `toolProfile`, `tokenBudget`, `deniedTools`, and the
+  `agentsTemplate`, `gateContract`, `tokenBudget`, `deniedTools`, and the
   optional `description`/`hopInstruction` fields; which are closed typed enums and which are
   open prose
 - `deniedTools` and `registry_for_role`, the function that turns it into a narrowed
@@ -61,8 +61,8 @@ This specification does NOT cover:
 ### Archetype schema
 
 1. A role archetype **MUST** carry: `name` (string), `version` (positive integer), `scope`,
-   `modelClass`, `soulTemplate` (string), `agentsTemplate` (string), `gateContract`,
-   `toolProfile` (string), and `tokenBudget` (positive integer; see "Context-compiler token
+   `modelClass`, `soulTemplate` (string), `agentsTemplate` (string), `gateContract`
+   and `tokenBudget` (positive integer; see "Context-compiler token
    budget"). `description`, `deniedTools` (see "Per-role tool sets") and `hopInstruction` (see
    "Hop instructions") **MAY** be present; empty or absent is valid for all three. `tokenBudget`
    **MAY** be absent from a wire document and defaults to `6000`, never a parse error.
@@ -75,7 +75,9 @@ This specification does NOT cover:
    `<layer>/<name>` with `layer` one of `identity`, `task`, `hop` is refused naming the field (`compaction` is a prompt layer but never a floor: a role has
    no compaction floor). `hopInstruction` absent or empty means "no declared instruction", not "no instruction at
    all". `from_wire` reads only the fields above; it refuses a `kind:` other than `role`, a
-   `policyRole` key, and `maxToolCalls` or `maxIterations`, and does not read any other key.
+   `policyRole` key, a `toolProfile` key (a field that was descriptive and never enforced, now
+   removed; what a role may call is `deniedTools` and `tools`), and `maxToolCalls` or
+   `maxIterations`, and does not read any other key.
 2. `scope` **MUST** be exactly `"pod"`, a closed enum of one value; any other value is refused.
    Every built-in and starter archetype is `"pod"`-scoped. Scope is shown by `docket pod roles`
    and changes no behaviour.
@@ -96,7 +98,7 @@ This specification does NOT cover:
 6. `name` **MUST** match `^[a-z][a-z0-9-]*$` (lowercase letters/digits/hyphens, starting with a
    letter). `version` **MUST** be a positive integer. `soulTemplate`/`agentsTemplate` **MUST NOT**
    be blank.
-7. `toolProfile`, `description`, `hopInstruction` and `deniedTools` are open: any string is
+7. `description`, `hopInstruction` and `deniedTools` are open: any string is
    valid for the prose fields, and docket does not validate `deniedTools` entries against any
    live tool registry (a name absent from a given registry is a no-op removal; see "Per-role tool
    sets"). The closed sets are `scope`, `modelClass` and `gateContract.kind`, so docket can reason
@@ -300,7 +302,7 @@ This specification does NOT cover:
 
 ### Hop instructions
 
-1. `hopInstruction` **MUST** be open prose (like `toolProfile`/`description`), never validated
+1. `hopInstruction` **MUST** be open prose (like `description`), never validated
    against a template or the live tool registry. Empty or absent (the default) means "no declared
    instruction"; a gated role still gets one, per requirement 2.
 2. `resolve_hop_instruction(archetype)` **MUST** return *archetype*'s own `hopInstruction` when
@@ -605,7 +607,6 @@ name: producer
 version: 1
 scope: pod
 modelClass: cheap
-toolProfile: content-ops
 description: coordinates content production across writer/reviewer
 tokenBudget: 6000
 deniedTools: []   # optional; e.g. ["write", "edit", "bash"] for a read-only role
@@ -649,7 +650,7 @@ instructions: security-vetter.md     # optional; default "<name>.md" beside this
 whose content up to an optional literal `## AGENTS` heading line becomes `soulTemplate`; the text
 after that heading becomes `agentsTemplate`, or the starter library's AGENTS prose when the
 heading is absent. The same `${variable}` substitution applies to both halves at render time.
-`scope`, `version`, `tokenBudget`, `toolProfile`, `hopInstruction`, `floor` and `tools`
+`scope`, `version`, `tokenBudget`, `hopInstruction`, `floor` and `tools`
 may be given; `scope`
 defaults to `"pod"`, `version` to `1`, `tokenBudget` to `6000`, the same defaults `from_wire`
 applies to the persisted wire object.
@@ -740,7 +741,7 @@ docket pod validate ./producer.yaml
   every archetype the registry returns: `load_registry()` never returns an archetype that would
   fail its own validation
 - A key outside the archetype schema never fails a canonical `from_wire` load (except `kind:`
-  other than `role` and `policyRole`) and never resurfaces from `to_wire()`
+  other than `role`, `policyRole` and `toolProfile`) and never resurfaces from `to_wire()`
 - A malformed overlay entry never prevents the rest of the registry (built-ins, starter library,
   other overlay entries) from loading
 - A shipped recipe's role YAML carries no exemption from `from_wire`: a recipe that could not pass

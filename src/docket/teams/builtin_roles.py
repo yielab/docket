@@ -61,7 +61,6 @@ BUILTIN_ARCHETYPES: dict[str, RoleArchetype] = {
         soul_template=_soul("lead"),
         agents_template=_POD_AGENTS_TEMPLATE,
         gate_contract=GateContract(kind="none"),
-        tool_profile="coordination",
         description="orchestrates the pod; never edits code",
         # Lead never receives prior-hop carryover: `_hop_message` returns before it
         # budgets the Lead's message, so this value is never read for this role.
@@ -85,7 +84,6 @@ BUILTIN_ARCHETYPES: dict[str, RoleArchetype] = {
         soul_template=_soul("implementer"),
         agents_template=_POD_AGENTS_TEMPLATE,
         gate_contract=GateContract(kind="mechanical"),
-        tool_profile="full-repo",
         description="writes code in the project workspace",
         # The biggest consumer: needs the Lead's plan and (on rework) the
         # Reviewer's full REQUEST-CHANGES note to act on.
@@ -101,7 +99,6 @@ BUILTIN_ARCHETYPES: dict[str, RoleArchetype] = {
         soul_template=_soul("reviewer"),
         agents_template=_POD_AGENTS_TEMPLATE,
         gate_contract=GateContract(kind="verdict", regexes=("APPROVE", "REQUEST-CHANGES")),
-        tool_profile="read-only",
         description="read-only veto on the work of the step before",
         token_budget=6000,
         # "Read-only: no write/edit/exec" (see the `reviewer` identity prompt) — now
@@ -147,7 +144,6 @@ STARTER_ARCHETYPES: dict[str, RoleArchetype] = {
         soul_template=_soul("researcher"),
         agents_template=_STARTER_AGENTS_TEMPLATE,
         gate_contract=GateContract(kind="none"),
-        tool_profile="research-read-write",
         description="gathers and synthesizes source material",
         token_budget=8000,
         denied_tools=(),
@@ -160,7 +156,6 @@ STARTER_ARCHETYPES: dict[str, RoleArchetype] = {
         soul_template=_soul("analyst"),
         agents_template=_STARTER_AGENTS_TEMPLATE,
         gate_contract=GateContract(kind="none"),
-        tool_profile="data-analysis",
         description="analyzes data/evidence and draws conclusions",
         token_budget=8000,
         denied_tools=(),
@@ -173,7 +168,6 @@ STARTER_ARCHETYPES: dict[str, RoleArchetype] = {
         soul_template=_soul("writer"),
         agents_template=_STARTER_AGENTS_TEMPLATE,
         gate_contract=GateContract(kind="none"),
-        tool_profile="content-authoring",
         description="drafts the pod's content deliverable",
         token_budget=6000,
         # Drafts with write/edit; running things is a pipeline `run:` step, docket's, not the role's.
@@ -189,7 +183,6 @@ STARTER_ARCHETYPES: dict[str, RoleArchetype] = {
         soul_template=_soul("operator"),
         agents_template=_STARTER_AGENTS_TEMPLATE,
         gate_contract=GateContract(kind="mechanical"),
-        tool_profile="ops-exec",
         description="executes real operational actions",
         token_budget=8000,
         # Executes real operations, which includes running commands.
@@ -203,7 +196,6 @@ STARTER_ARCHETYPES: dict[str, RoleArchetype] = {
         soul_template=_soul("monitor"),
         agents_template=_STARTER_AGENTS_TEMPLATE,
         gate_contract=GateContract(kind="approval"),
-        tool_profile="read-only-observability",
         description="observes signals and reports status; no unilateral action",
         token_budget=4000,
         # "You observe ... you do not act" (see the `monitor` identity prompt): no
@@ -218,7 +210,6 @@ STARTER_ARCHETYPES: dict[str, RoleArchetype] = {
         soul_template=_soul("actor"),
         agents_template=_ACTOR_AGENTS_TEMPLATE,
         gate_contract=GateContract(kind="none"),
-        tool_profile="send-only",
         description="sends what the step before approved, nothing else",
         token_budget=4000,
         # Reads the approved draft and nothing else; the tool that acts is the one the operator's

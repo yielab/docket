@@ -85,7 +85,6 @@ class TestBudgetForRole:
                 "soulTemplate": "x",
                 "agentsTemplate": "y",
                 "gateContract": {"kind": "none"},
-                "toolProfile": "read-only",
                 "tokenBudget": 3000,
             },
             "mypod",

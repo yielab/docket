@@ -144,18 +144,6 @@
       "default": null,
       "title": "Tokenbudget"
     },
-    "toolProfile": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Toolprofile"
-    },
     "hopInstruction": {
       "anyOf": [
         {

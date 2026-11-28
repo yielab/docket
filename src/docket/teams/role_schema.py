@@ -14,6 +14,8 @@ GATE_KINDS: frozenset[str] = frozenset({"none", "verdict", "mechanical", "approv
 
 _NAME_RE = re.compile(r"^[a-z][a-z0-9-]*$")
 _FLOOR_RE = re.compile(r"^(identity|task|hop)/[a-z][a-z0-9-]*$")
+# Keys a role document may no longer carry: refused as unknown, with no alias.
+_REMOVED_KEYS = ("policyRole", "toolProfile")
 
 
 class ArchetypeError(InvalidInput):
@@ -53,7 +55,7 @@ class GateContract:
 class RoleArchetype:
     """A versioned, declarative role definition. Field names below are Python
     (snake_case); the wire/YAML format uses camelCase (`modelClass`, `soulTemplate`,
-    `agentsTemplate`, `gateContract`, `toolProfile`) — see `from_wire`/`to_wire`."""
+    `agentsTemplate`, `gateContract`) — see `from_wire`/`to_wire`."""
 
     name: str
     version: int
@@ -62,14 +64,12 @@ class RoleArchetype:
     soul_template: str  # open prose; $-style variables, see `render`
     agents_template: str  # open prose; $-style variables, see `render`
     gate_contract: GateContract  # closed kind, see GateContract
-    tool_profile: str  # open prose (not enforced; descriptive only)
     description: str = ""  # open one-line prose, shown by `docket pod roles`
     # This role's context-compiler token budget — see
     # the module docstring's "token_budget" paragraph and `agent/context.py`.
     token_budget: int = 6000
     # Built-in tool names this role may never call —
-    # see the module docstring's "Per-role tool sets" section. Open (like
-    # `tool_profile`), not validated against the live tool registry: a name
+    # see the module docstring's "Per-role tool sets" section. Open, not validated against the live tool registry: a name
     # that does not exist in a given registry is simply a no-op removal for
     # `ToolRegistry.without()`. Empty (the default) means "no narrower than
     # whatever registry the caller hands in" — today's behavior, preserved
@@ -77,7 +77,7 @@ class RoleArchetype:
     denied_tools: tuple[str, ...] = ()
     # This role's own hop-message instruction footer (see
     # `resolve_hop_prompt` below and `hops/application/compose.py`'s hop-message
-    # builder). Open prose, like `tool_profile`/`description` — "" (the
+    # builder). Open prose, like `description` — "" (the
     # default) means "no declared instruction", not "no instruction at all":
     # a gated role still gets one generated from `gate_contract`.
     hop_instruction: str = ""
@@ -134,7 +134,6 @@ class RoleArchetype:
             "soulTemplate": self.soul_template,
             "agentsTemplate": self.agents_template,
             "gateContract": self.gate_contract.to_wire(),
-            "toolProfile": self.tool_profile,
             "tokenBudget": self.token_budget,
         }
         if self.description:
@@ -167,8 +166,9 @@ def from_wire(name: str, doc: dict[str, Any]) -> RoleArchetype:
     if doc_kind is not None and doc_kind != "role":
         raise ArchetypeError(f"archetype {name!r}: expected kind: role, got kind: {doc_kind!r}")
 
-    if "policyRole" in doc:
-        raise ArchetypeError(f"archetype {name!r}: unknown key 'policyRole'")
+    for key in _REMOVED_KEYS:
+        if key in doc:
+            raise ArchetypeError(f"archetype {name!r}: unknown key {key!r}")
     refuse_hop_limits(name, doc)
 
     doc_name = doc.get("name", name)
@@ -209,7 +209,6 @@ def from_wire(name: str, doc: dict[str, Any]) -> RoleArchetype:
         soul_template=str(doc.get("soulTemplate", "")),
         agents_template=str(doc.get("agentsTemplate", "")),
         gate_contract=gate,
-        tool_profile=str(doc.get("toolProfile", "")),
         description=str(doc.get("description", "")),
         token_budget=token_budget,
         denied_tools=tuple(str(t) for t in doc.get("deniedTools", [])),

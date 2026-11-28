@@ -40,7 +40,6 @@ class RoleDocument(BaseModel):
     scope: str | None = None
     version: int | None = None
     tokenBudget: int | None = None
-    toolProfile: str | None = None
     hopInstruction: str | None = None
     floor: list[str] | None = None
     tools: list[str] | None = None

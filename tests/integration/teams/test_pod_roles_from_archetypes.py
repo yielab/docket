@@ -58,7 +58,6 @@ class TestNormalizeRoleAgainstRegistry:
                 "soulTemplate": "hi ${project}",
                 "agentsTemplate": "hi ${project}",
                 "gateContract": {"kind": "none"},
-                "toolProfile": "x",
             },
             "shop",
         )

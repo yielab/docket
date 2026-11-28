@@ -35,7 +35,6 @@ def _archetype(gate: GateContract, hop_instruction: str = "") -> RoleArchetype:
         soul_template="You are ${role}.",
         agents_template="Session for ${role}.",
         gate_contract=gate,
-        tool_profile="read-only",
         hop_instruction=hop_instruction,
     )
 
@@ -96,7 +95,6 @@ class TestHopInstructionWireFormat:
             "soulTemplate": "x",
             "agentsTemplate": "y",
             "gateContract": {"kind": "none"},
-            "toolProfile": "read-only",
             "hopInstruction": "Do the thing.",
         }
         arch = from_wire("custom-role", doc)
@@ -111,7 +109,6 @@ class TestHopInstructionWireFormat:
             "soulTemplate": "x",
             "agentsTemplate": "y",
             "gateContract": {"kind": "none"},
-            "toolProfile": "read-only",
         }
         arch = from_wire("custom-role", doc)
         assert arch.hop_instruction == ""
@@ -269,6 +266,44 @@ class TestPolicyRoleRefused:
         )
         with pytest.raises(ArchetypeError, match="policyRole"):
             _arch.load_role_file(str(path))
+
+
+class TestToolProfileRefused:
+    def test_a_canonical_document_with_tool_profile_is_refused_naming_the_key(self) -> None:
+        doc = {
+            "name": "scribe",
+            "scope": "pod",
+            "modelClass": "cheap",
+            "soulTemplate": "s",
+            "agentsTemplate": "a",
+            "toolProfile": "read-only",
+        }
+        with pytest.raises(ArchetypeError, match="toolProfile"):
+            from_wire("scribe", doc)
+
+    def test_a_short_form_file_with_tool_profile_is_refused_naming_the_key(
+        self, tmp_path: Path
+    ) -> None:
+        from docket.teams import roles as _arch
+
+        (tmp_path / "scribe.md").write_text("You are a scribe.\n", encoding="utf-8")
+        path = tmp_path / "scribe.yaml"
+        path.write_text(
+            json.dumps(
+                {"kind": "role", "name": "scribe", "model": "cheap", "toolProfile": "read-only"}
+            ),
+            encoding="utf-8",
+        )
+        with pytest.raises(ArchetypeError, match="toolProfile"):
+            _arch.load_role_file(str(path))
+
+    def test_no_built_in_or_starter_wire_object_carries_the_key(self) -> None:
+        carriers = [
+            name
+            for name, arch in {**BUILTIN_ARCHETYPES, **STARTER_ARCHETYPES}.items()
+            if "toolProfile" in arch.to_wire()
+        ]
+        assert carriers == []
 
 
 class TestNormalizeRole:
