@@ -295,10 +295,11 @@ This specification does NOT cover:
     `intake` recipe's own step instructions, which replace the Lead's hop instruction.
 11. The researcher's and the analyst's identity prompts **MUST** agree on how a page travels
     between them (pod-dispatch.spec.md "Structured handoff artifacts" requirement 7). The
-    researcher's `SOUL.md` tells it to keep each claim next to the URL it came from. The
-    analyst's tells it to check a sample of the sources the handoff lists from their stored
-    copies with `read`, and not to `fetch` a page a researcher already read; a page the handoff
-    does not list is the analyst's to fetch.
+    researcher's `SOUL.md` tells it to keep each claim next to the URL it came from. Both tell the
+    role that a stored copy opens with `read` and is searched with `grep` (a handoff lists each
+    page its hop read as `Sources read: <url> (read: <path>)`), and not to `fetch` a page a stored
+    copy already holds; the analyst checks a sample of the sources the handoff lists from their
+    stored copies, and a page the handoff does not list is the analyst's to fetch.
 
 ### Hop instructions
 

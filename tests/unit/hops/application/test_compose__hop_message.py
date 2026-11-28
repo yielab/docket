@@ -9,9 +9,13 @@ specs/functional/pipeline-format.spec.md ("Variables").
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import AbstractContextManager
 from pathlib import Path
 
 import pytest
+from tests.support.clock import TODAY as _TODAY
+from tests.support.clock import on_day
 from tests.support.pods import build_pod, seed_empty_home
 
 from docket.hops.application import compose as _compose
@@ -31,6 +35,16 @@ SUBJECT = "docket.hops.application.compose"
 _TASK = TaskRecord(description="ship the feature")
 
 
+def _on(day: str) -> AbstractContextManager[None]:
+    return on_day(day)
+
+
+@pytest.fixture(autouse=True)
+def _pinned_day() -> Iterator[None]:
+    with _on("2026-11-28"):
+        yield
+
+
 class TestBuiltinRolesByteIdenticalToBase:
     """No step override present -- the exact pre-card hardcoded text, unchanged."""
 
@@ -38,7 +52,7 @@ class TestBuiltinRolesByteIdenticalToBase:
         message, _ = _compose._hop_message(_TASK, "lead", [])
         assert message == (
             "You are the pod Lead. Decompose this task into a concrete plan for "
-            "the Implementer (you never edit code yourself):\n\nship the feature"
+            f"the Implementer (you never edit code yourself):\n\nship the feature\n\n{_TODAY}"
         )
 
     def test_implementer_message_unchanged(self) -> None:
@@ -59,7 +73,7 @@ class TestCustomRoleFallsBackToArchetype:
         # No archetype registered for this name -- matches pre-card behavior
         # exactly (the trigger this card closes for a *registered* custom role).
         message, _ = _compose._hop_message(_TASK, "totally-unknown-role", [])
-        assert message == "## Task\nship the feature\n\n## Hop"
+        assert message == f"## Task\nship the feature\n\n## Hop\n{_TODAY}"
 
     def test_registered_verdict_role_gets_generated_marker_instruction(self) -> None:
         _arch.add_user_archetype(
@@ -128,7 +142,7 @@ class TestStepInstructionsOverride:
         message, _ = _compose._hop_message(
             _TASK, "lead", [], step_instructions="Plan in three bullets."
         )
-        assert message == "Plan in three bullets.\n\nship the feature"
+        assert message == f"Plan in three bullets.\n\nship the feature\n\n{_TODAY}"
         assert "Decompose this task into a concrete plan for the Implementer" not in message
 
     def test_lead_message_resolves_through_the_lead_archetype(self) -> None:
@@ -150,7 +164,9 @@ class TestStepInstructionsOverride:
             "acme",
         )
         message, _ = _compose._hop_message(_TASK, "lead", [], project="acme")
-        assert message == "You are the Lead. Plan for the Researcher.\n\nship the feature"
+        assert (
+            message == f"You are the Lead. Plan for the Researcher.\n\nship the feature\n\n{_TODAY}"
+        )
 
 
 _VERIFY_SENTENCE = (
@@ -236,6 +252,49 @@ def _task_section(message: str) -> str:
     return message.split("\n\n## Hop\n", 1)[0]
 
 
+def _undated(message: str) -> str:
+    return message.replace("2026-11-29", "DAY").replace("2026-11-28", "DAY")
+
+
+class TestEveryHopIsToldTheDate:
+    """The date (UTC) is in the message, once, in the `## Hop` section, never in the identity layer."""
+
+    @pytest.mark.parametrize("role", ["lead", "implementer", "reviewer", "researcher", "analyst"])
+    def test_a_message_carries_the_date_once(self, role: str) -> None:
+        message, _ = _compose._hop_message(_TASK, role, [])
+
+        assert message.count("2026-11-28") == 1
+        assert _TODAY in message
+
+    @pytest.mark.parametrize("role", ["implementer", "reviewer", "researcher", "analyst"])
+    def test_the_date_is_in_the_hop_section_not_the_task_section(self, role: str) -> None:
+        message, _ = _compose._hop_message(_TASK, role, [])
+
+        task, hop = message.split("\n\n## Hop\n", 1)
+        assert "2026-11-28" not in task
+        assert hop.startswith(_TODAY)
+
+    @pytest.mark.parametrize("role", ["lead", "implementer", "researcher", "analyst"])
+    def test_the_day_is_the_only_difference_between_two_days(self, role: str) -> None:
+        with _on("2026-11-28"):
+            monday, monday_comp = _compose._hop_message(_TASK, role, [])
+        with _on("2026-11-29"):
+            tuesday, tuesday_comp = _compose._hop_message(_TASK, role, [])
+
+        assert monday != tuesday
+        assert _undated(monday) == _undated(tuesday)
+        assert [(x.layer, x.prompt.sha256) for x in monday_comp.layers] == [
+            (x.layer, x.prompt.sha256) for x in tuesday_comp.layers
+        ]
+
+    @pytest.mark.parametrize("role", ["implementer", "researcher", "analyst"])
+    def test_no_layer_holds_the_date(self, role: str) -> None:
+        _, comp = _compose._hop_message(_TASK, role, [])
+
+        assert comp.layers
+        assert all("2026-11-28" not in layer.prompt.text for layer in comp.layers)
+
+
 class TestTwoSections:
     """A non-Lead message is a `## Task` section then a `## Hop` section."""
 
@@ -244,7 +303,8 @@ class TestTwoSections:
 
         task, hop = message.split("\n\n## Hop\n", 1)
         assert task == "## Task\nship the feature"
-        assert hop.startswith("You are the Implementer.")
+        assert hop.startswith(_TODAY)
+        assert "You are the Implementer." in hop
 
     def test_the_prior_artifacts_are_in_hop(self) -> None:
         message, _ = _compose._hop_message(_TASK, "reviewer", [_lead_hop()])

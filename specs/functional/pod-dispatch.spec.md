@@ -2243,7 +2243,7 @@ protected-path rules (defaults, `protects`, command-named files) are `security-g
     none.
 11. **Two sections after the identity layer (ADR 0035).** A non-Lead hop's message **MUST** be two
     named sections in a fixed order. `## Task` holds the task description (never truncated) and the
-    repository map bounded by relevance; `## Hop` holds the working-directory line, the operator's
+    repository map bounded by relevance; `## Hop` holds the date line, the working-directory line, the operator's
     answer, the gate failure, the rework note, the prior artifacts (the Lead's brief included) and
     the role's instruction. The `## Task` section **MUST** be byte-identical across the non-Lead hops
     of one task, so it is derived only from the description, the Lead's brief and the task's base
@@ -2260,8 +2260,12 @@ protected-path rules (defaults, `protects`, command-named files) are `security-g
     directory holding one. A brief that names none lists the root's direct entries. The map is cut
     at `REPO_MAP_MAX_CHARS` with a `... N more entries` line, and its last line names the built-in
     `glob` tool for the rest. A task whose Lead has not run (no brief) gets the capped map of
-    requirement 10 in `## Task`. The Lead's own message keeps its layout of requirement 8 and has no
-    section headings. The `## Task` text is derived from the base commit's tree when the task's
+    requirement 10 in `## Task`. The date line is `Today is <YYYY-MM-DD> (UTC).`, read once from the
+    repository's clock port when the message is built, a date and never a time: two messages of
+    one task built on the same day differ in no byte, and no identity layer carries it, so a
+    cached prefix does not move with the day. The Lead's own message keeps its layout of
+    requirement 8, has no section headings, and carries the same date line right after the task
+    description, before its working-directory line. The `## Task` text is derived from the base commit's tree when the task's
     worktree records one, else from the index.
 12. **The hop states the member's reach and folder (ADR 0035).** A hop of a pod (the Lead's
     included) **MUST** carry, in the `## Hop` section right after the working-directory line (the

@@ -899,9 +899,10 @@ This specification does NOT cover:
     (the cut keeps the cap minus its length, but at least half of the cap). Equal text is stored once. A
     result that is not cut writes nothing. Where the artifact cannot be written (no pod, or a
     filesystem error) the result is cut as before and carries no such line.
-92. `read` and `grep` **MUST** accept the path of an artifact of the calling pod, as well as paths
-    under the workspace roots; every other path outside the roots stays refused, symlinks
-    included. `grep` given a file path searches that file.
+92. `read`, `grep` and `glob` **MUST** accept the path of an artifact of the calling pod (`glob`
+    its directory), as well as paths under the workspace roots; every other path outside the roots
+    stays refused, symlinks included. `grep` given a file path searches that file. A hit or a
+    listing inside the artifacts directory is shown by its absolute path, the one `read` takes.
 93. When `bash` finishes with a non-zero exit, the result **MUST** show stderr first and then
     stdout (a successful `bash` shows stdout then stderr), and the error line **MUST** name the
     cause of a known exit: 126 in a jail, that the jail could not execute the file and a retry

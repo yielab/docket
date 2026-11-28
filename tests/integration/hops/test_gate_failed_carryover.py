@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from tests.support.clock import TODAY, on_day
 from tests.support.fakes import FakeDriver
 from tests.support.home import record_isolation_off
 from tests.support.llm import implementer_messages as _implementer_messages
@@ -112,9 +113,10 @@ def test_no_gate_failed_section_without_a_failure(tmp_path: Path) -> None:
 
 def test_hop_message_without_gate_failed_hop_is_unchanged() -> None:
     prior = [_task.HopResult(role="lead", member_id="demo-lead", ok=True, output="Plan: X.")]
-    message, _ = _compose._hop_message(TaskRecord(description="d"), "implementer", prior)
+    with on_day():
+        message, _ = _compose._hop_message(TaskRecord(description="d"), "implementer", prior)
     assert message == (
-        "## Task\nd\n\n## Hop\n--- lead output ---\nPlan: X.\n\n"
+        f"## Task\nd\n\n## Hop\n{TODAY}\n--- lead output ---\nPlan: X.\n\n"
         "You are the Implementer. Implement the change in the workspace."
     )
 

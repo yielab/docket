@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from tests.support.clock import TODAY, on_day
 from tests.support.pods import build_pod, seed_empty_home
 
 from docket.hops.application import compose as _compose
@@ -102,11 +103,13 @@ class TestTaskRootAndRepositoryMap:
         worktree = _repo_with_files(tmp_path / "wt")
         task = _TASK.model_copy(update={"worktree": _tree(worktree)})
 
-        message, _ = _compose._hop_message(task, "lead", [])
+        with on_day():
+            message, _ = _compose._hop_message(task, "lead", [])
 
         assert (
             message
-            == "You are the pod Lead. Decompose this task into a concrete plan for the Implementer (you never edit code yourself):\n\nship the feature"
+            == "You are the pod Lead. Decompose this task into a concrete plan for the Implementer (you never edit code yourself):\n\nship the feature\n\n"
+            + TODAY
         )
 
     def test_a_root_that_is_not_a_repository_gets_the_line_and_no_map(self, tmp_path: Path) -> None:

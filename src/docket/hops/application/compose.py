@@ -346,12 +346,46 @@ def _task_section(
     return "\n\n".join(p for p in (head, repo_map) if p)
 
 
+def _date_line() -> str:
+    """The one line that tells a hop today's date (UTC): a date, never a time, so two messages of
+    a task built the same day are byte-equal, and never in the identity layer, which is cached."""
+    return f"Today is {_clock.today().isoformat()} (UTC)."
+
+
 def _role_budget(role: str, project: str, model: str) -> int:
     """The token budget *role*'s message is fit to, widened by the window of the receiving *model*."""
     window, max_output = _endpoint.handoff_window(model)
     return _ctx.budget_for_role(
         role, project=project, context_window_tokens=window, max_output_tokens=max_output
     )
+
+
+def _lead_message(
+    task: TaskRecord,
+    desc: str,
+    project: str,
+    step_instructions: str,
+    root: str,
+    root_line: str,
+    workdir: bool,
+) -> tuple[str, _HopComposition]:
+    """The Lead's message: its instruction, the description, the date line, then the working
+    directory and its map, then the operator's answers. It has no section headings."""
+    lead_prompt = _role_prompt("lead", project, None, step_instructions, workdir=workdir)
+    lead_instruction = lead_prompt.text if lead_prompt is not None else ""
+    message = f"{lead_instruction}\n\n{desc}" if lead_instruction else desc
+    message = f"{message}\n\n{_date_line()}"
+    if root:
+        lead_map = "" if workdir else _repo_map.capped_map(root)
+        message = f"{message}\n\n{root_line}" + (f"\n{lead_map}" if lead_map else "")
+    answers_block = _render_operator_answers(answers_of(task))
+    if answers_block:
+        message = f"{message}\n\n## Operator answers\n{answers_block}"
+    comp = _HopComposition(
+        description_bytes=len(desc.encode("utf-8")), total_bytes=len(message.encode("utf-8"))
+    )
+    comp.layers = _layers_of("lead", project, lead_prompt)
+    return message, comp
 
 
 def _hop_message(
@@ -383,20 +417,7 @@ def _hop_message(
     root = _repo_map.resolve_root(worktree, project, role)
     root_line, workdir = _where_block(task, role, project, root)
     if role == "lead":
-        lead_prompt = _role_prompt("lead", project, None, step_instructions, workdir=workdir)
-        lead_instruction = lead_prompt.text if lead_prompt is not None else ""
-        message = f"{lead_instruction}\n\n{desc}" if lead_instruction else desc
-        if root:
-            lead_map = "" if workdir else _repo_map.capped_map(root)
-            message = f"{message}\n\n{root_line}" + (f"\n{lead_map}" if lead_map else "")
-        answers_block = _render_operator_answers(answers_of(task))
-        if answers_block:
-            message = f"{message}\n\n## Operator answers\n{answers_block}"
-        comp = _HopComposition(
-            description_bytes=len(desc.encode("utf-8")), total_bytes=len(message.encode("utf-8"))
-        )
-        comp.layers = _layers_of(role, project, lead_prompt)
-        return message, comp
+        return _lead_message(task, desc, project, step_instructions, root, root_line, workdir)
 
     instructions, hop_prompt = _resolve_hop_instructions(
         role,
@@ -412,11 +433,14 @@ def _hop_message(
     # footer (never shed) is what the carryover may spend, so "the message fits its budget" is
     # checkable.
     task_section = _task_section(task, desc, root, prior, workdir=workdir)
-    reserved_tokens = sum(_rd.estimate_tokens(t) for t in (task_section, instructions, root_line))
+    date_line = _date_line()
+    reserved_tokens = sum(
+        _rd.estimate_tokens(t) for t in (task_section, instructions, root_line, date_line)
+    )
     role_budget = _role_budget(role, project, model)
     carryover_budget = max(role_budget - reserved_tokens, 0)
 
-    lines = [task_section, "", "## Hop"] + ([root_line, ""] if root_line else [])
+    lines = [task_section, "", "## Hop", date_line] + ([root_line, ""] if root_line else [])
     comp = _HopComposition(description_bytes=len(desc.encode("utf-8")), budget_tokens=role_budget)
     comp.layers = _layers_of(role, project, hop_prompt, task_section)
 

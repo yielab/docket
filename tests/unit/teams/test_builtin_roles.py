@@ -101,7 +101,7 @@ class TestAPageIsReadOnceAcrossTheResearchHandoff:
         soul = render(analyst.soul_template, {**_SAMPLE_VARIABLES, "role": "analyst"})
 
         assert "sample of the sources" in soul
-        assert "stored cop" in soul and "`read`" in soul
+        assert "stored cop" in soul and "`read`" in soul and "`grep`" in soul
         assert "do not `fetch` a page a researcher already read" in soul
         assert "fetch" not in analyst.denied_tools
 
@@ -110,6 +110,13 @@ class TestAPageIsReadOnceAcrossTheResearchHandoff:
         soul = render(researcher.soul_template, {**_SAMPLE_VARIABLES, "role": "researcher"})
 
         assert "next to its URL" in soul
+
+    def test_the_researcher_opens_a_stored_copy_with_read_and_searches_it_with_grep(self) -> None:
+        researcher = STARTER_ARCHETYPES["researcher"]
+        soul = render(researcher.soul_template, {**_SAMPLE_VARIABLES, "role": "researcher"})
+
+        assert "Open a stored copy with `read` and search it with `grep`" in soul
+        assert "Sources read: <url> (read: <path>)" in soul
 
 
 class TestTheMethodBlockFollowsTheWorkspaceKind:

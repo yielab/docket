@@ -14,11 +14,13 @@ event emitted per hop by ``dispatch_task``, end to end through a real pod).
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 from tests.support import home as _support_home
+from tests.support.clock import TODAY, on_day
 from tests.support.llm import hop as _hop
 from tests.support.pods import seed_pod as _seed_pod
 
@@ -44,6 +46,11 @@ SUBJECT = "docket.hops.application.compose"
 
 
 class TestHopMessageCap:
+    @pytest.fixture(autouse=True)
+    def _pinned_day(self) -> Iterator[None]:
+        with on_day():
+            yield
+
     def test_small_task_byte_identical_to_pre_cap_behaviour(self) -> None:
         """Regression pin: below-budget content composes exactly as before
         any cap/budget mechanism existed."""
@@ -56,6 +63,7 @@ class TestHopMessageCap:
                 "## Task\nFix the bug",
                 "",
                 "## Hop",
+                TODAY,
                 "--- lead output ---\nPlan: do X.\n",
                 "You are the Implementer. Implement the change in the workspace.",
             ]
@@ -80,7 +88,7 @@ class TestHopMessageCap:
         message, comp = _compose._hop_message(task, "lead", [])
         assert message == (
             "You are the pod Lead. Decompose this task into a concrete plan for "
-            "the Implementer (you never edit code yourself):\n\nShip it"
+            "the Implementer (you never edit code yourself):\n\nShip it\n\n" + TODAY
         )
         assert comp.sections == []
         assert comp.truncated is False
@@ -157,6 +165,7 @@ class TestHopMessageCap:
                 "## Task\nSmall task",
                 "",
                 "## Hop",
+                TODAY,
                 "--- lead output ---\nshort plan\n",
                 "--- implementer output ---\nsmall diff\n",
                 "You are the Reviewer. Review the work of the step before (read-only). The LAST line of your "

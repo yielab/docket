@@ -296,7 +296,10 @@ def _under_skipped_dir(found: Path, base: Path) -> bool:
 
 
 def glob_files(roots: tuple[Path, ...], pattern: str, path: str = "") -> ToolOutcome:
-    """List files matching a glob *pattern*, sorted by their root-relative path."""
+    """List files matching a glob *pattern*, sorted by their root-relative path (the pod's stored
+    copies are listed by absolute path, the one `read` takes)."""
+    shown_roots = roots
+    roots = _readable_roots(roots)
     try:
         base = resolve_within(roots, path) if path else roots[0].resolve()
     except (PathEscapeError, IndexError) as ex:
@@ -307,7 +310,9 @@ def glob_files(roots: tuple[Path, ...], pattern: str, path: str = "") -> ToolOut
         matches = [p for p in base.glob(pattern) if p.is_file() and not _under_skipped_dir(p, base)]
     except (OSError, ValueError) as ex:
         return ToolOutcome(False, error=f"bad glob {pattern!r}: {ex}")
-    shown_paths = sorted(_display_path(roots, p) for p in matches if _resolves_within(roots, p))
+    shown_paths = sorted(
+        _display_path(shown_roots, p) for p in matches if _resolves_within(roots, p)
+    )
     shown = shown_paths[:MAX_GLOB_RESULTS]
     body = "\n".join(shown) or "(no matches)"
     if len(shown_paths) > len(shown):
@@ -321,6 +326,7 @@ def grep_files(
     """Search file contents (or the one file *path* names) for a regex: ``path:line:text`` hits, sorted.
 
     Pure Python, not a shell-out: no second exec path beside the gated one, no per-machine answers."""
+    shown_roots = roots
     roots = _readable_roots(roots)
     try:
         base = resolve_within(roots, path) if path else roots[0].resolve()
@@ -343,7 +349,7 @@ def grep_files(
             text = candidate.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
-        shown = _display_path(roots, candidate)
+        shown = _display_path(shown_roots, candidate)
         for lineno, line in enumerate(text.splitlines(), start=1):
             if regex.search(line):
                 hits.append(f"{shown}:{lineno}:{line.strip()[:300]}")

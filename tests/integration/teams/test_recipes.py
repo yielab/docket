@@ -20,6 +20,7 @@ import pytest
 import yaml
 from tests.support.cli import invoke_pod
 from tests.support.cli import pod_cli as _pod_cli
+from tests.support.clock import TODAY, on_day
 from tests.support.fakes import FakeDriver
 from tests.support.pods import seed_fixture_pod as _seed_fixture_pod
 from tests.support.roles import ROLE_NAMES
@@ -179,11 +180,15 @@ def test_research_validates_and_its_lead_is_not_told_to_plan_for_the_implementer
     assert spec is not None
     lead = next(step for step in spec.steps if step.role == "lead")
     assert lead.instructions
-    message, _ = _compose._hop_message(
-        TaskRecord(description="what is new in X"), "lead", [], step_instructions=lead.instructions
-    )
+    with on_day():
+        message, _ = _compose._hop_message(
+            TaskRecord(description="what is new in X"),
+            "lead",
+            [],
+            step_instructions=lead.instructions,
+        )
     assert "Implementer" not in message
-    assert message.endswith("\n\nwhat is new in X")
+    assert message.endswith(f"\n\nwhat is new in X\n\n{TODAY}")
 
 
 def test_pod_apply_resolves_a_shipped_recipe_by_name(tmp_path: Path) -> None:
