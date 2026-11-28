@@ -97,7 +97,7 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 | Specification | Version | Status |
 | ------------- | ------- | ------ |
 | Agent Lifecycle | 4.1.3 | Complete |
-| Agent Loop | 4.25.4 | Implemented and live |
+| Agent Loop | 4.26.0 | Implemented and live |
 | API Keys | 2.3.1 | Complete |
 | Audit | 3.5.2 | Implemented |
 | Config Format | 2.14.1 | Implemented |
@@ -116,7 +116,7 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 | Session Scoping | 4.0.1 | Complete |
 | Telegram Integration | 5.0.1 | Implemented |
 | Trace Store | 6.1.1 | Implemented and live |
-| Workspace Structure | 4.3.1 | Complete |
+| Workspace Structure | 4.4.0 | Complete |
 | CLI Interface | 5.25.2 | Complete |
 | MCP Client | 3.3.1 | Implemented and wired to the live turn path |
 | Runtime Library | 3.0.0 | Implemented (artifact-tested; **not published to any index**) |
