@@ -1101,7 +1101,7 @@ integrator · **Size:** M
   first (AGENTS.md step 5); (d) nothing in docket, and `docket init` warns when the repository has no `.gitignore`.
 - **Non-goals until then:** any change to `platform/git.py`.
 
-## ◇ PHASE 77 PLANNED — WAVES 77-A to 77-D · ten neutral recipes and a Researcher built on what it uses (D-94, ROADMAP §5.5; nine cards)
+## ▶ PHASE 77 ACTIVE — WAVES 77-A to 77-D · ten neutral recipes and a Researcher built on what it uses (D-94, ROADMAP §5.5; ten cards)
 
 > **Trigger:** the maintainer's acceptance of 2026-11-27 ("yes to everything proposed", with five directions: research
 > stays robust, no recipe fixes a language, what adds no value today is deleted with no legacy kept, recipes reach
@@ -1127,7 +1127,7 @@ integrator · **Size:** M
 
 ### P77-1 — Eleven recipes leave the library
 
-**Status:** TODO · **Model:** Sonnet · **Size:** L
+**Status:** DONE 2026-11-28 (b604c418; a Sonnet worker) · **Model:** Sonnet · **Size:** L
 - **Trigger (D-94 choices 1 to 4):** of 22 shipped recipes, 13 are method pipelines for code and none is applied in a
   pod of the live home. Seven only rearrange model roles, which P75-8 measured as no detectable difference; two name
   the runner of one language; two have no recorded real run.
@@ -1153,10 +1153,14 @@ integrator · **Size:** M
   evals` returns nothing.
 - **Gate:** per-commit checks; the five test files above by path; the contract test of the two fixtures;
   `uv run pytest tests/guards -q`; `bash scripts/validate-specs.sh`.
+- **Done:** the eleven directories and `tests/integration/tasks/test_check_recipes.py` are gone; `docket pod recipes`
+  lists what remains and `docket init --recipe reflexion` exits 1 naming the valid recipes; the two operator fixtures
+  were re-recorded (deletions only); `pod-blueprints.spec.md` gained requirements 72 and 73 (ROADMAP §5.5.1 rules 1
+  and 2). The recipe that carried `mcp-servers/` in two tests is now built in the test's own home.
 
 ### P77-2 — `toolProfile` leaves the role format
 
-**Status:** TODO · **Model:** Sonnet · **Size:** M
+**Status:** DONE 2026-11-28 (d1fd2083; a Sonnet worker) · **Model:** Sonnet · **Size:** M
 - **Trigger:** `src/docket/teams/roles.py:9` calls the field "descriptive, never enforced". Nine archetypes carry a
   string (`coordination`, `research-read-write`, `send-only`) that no code reads; what a role may call is decided by
   `denied_tools` and `tools`.
@@ -1174,10 +1178,14 @@ integrator · **Size:** M
   `tests/integration/agent/role_tools/test_denied_tools.py` passes with no change but the key.
 - **Gate:** per-commit checks; `uv run pytest tests/unit/teams tests/integration/teams/test_archetypes.py
   tests/integration/agent/role_tools -q`; `uv run pytest tests/architecture -q`; `bash scripts/validate-specs.sh`.
+- **Done:** the field is gone from `RoleArchetype`, the wire object, both generated schema files and the spec
+  (`role-archetypes.spec.md` 5.14.0). A canonical role document refuses the key by name through one `_REMOVED_KEYS`
+  tuple beside `policyRole` (that form refuses no unknown key in general); the short form refuses it as any unknown
+  key. The line of `pod-blueprints.spec.md` was corrected by the integrator (9c573e32).
 
 ### P77-3 — One `research` recipe, its steps chosen by a measurement
 
-**Status:** TODO · **Model:** Sonnet · **Size:** XL
+**Status:** DONE 2026-11-28 (0d66b8bd, 4def7048, 0cd16232; a Sonnet worker) · **Model:** Sonnet · **Size:** XL
 - **Trigger:** `research-review` is the most used recipe of the live home: 12 tasks, 67 hops, 3.45 million input tokens,
   of which the Researcher took 40%, the Writer 28%, the Analyst 15%, the Reviewer 13% and the Lead 4%. The
   Researcher, the Analyst and the Writer each rewrote the same report file (14, 12 and 21 writes). `web-research`
@@ -1216,10 +1224,19 @@ integrator · **Size:** M
   measurement table (a task worktree has no `internal-docs/`; the integrator files it).
 - **Gate:** per-commit checks; the renamed test files by path; `uv run pytest evals/tests -n 4 -q`;
   `uv run python -m evals.evaluator.run check-solutions`; `bash scripts/validate-specs.sh`.
+- **Done:** `research` replaces `research-review` and `web-research`; `docket setup search` reads the new directory;
+  two tasks joined the suite (`research-two-pages`, `research-absent-claim`). The measurement ran on a hosted model
+  after the maintainer's go of 2026-11-28 (the local endpoint's slot was busy), three trials a task: A 5 of 9 ended
+  `done` and passed (3 waited for a person), B 6 of 9 (2 waited), C 9 of 9 (0 waited), at 332,101, 338,139 and 265,934
+  counted tokens a trial; paired by task no arm differs detectably (C against A: +33.3 points, 95% -32.0 to +98.7).
+  The shortest ships: `researcher -> reviewer`, one rework to the Researcher. The trials that waited stopped in a
+  Writer hop, which holds no `fetch`. Limits: three small closed questions, one model. Results:
+  `internal-docs/baselines/evals-v2/5a9b2d04/`. Found by running: `docket init --recipe <name>` prints the blueprint's
+  flow line, not the recipe's pipeline (follow-up below).
 
 ### P77-4 — Two policy packs with one source each: `git-safety` and `outward`
 
-**Status:** TODO · **Model:** Sonnet · **Size:** M
+**Status:** DONE 2026-11-28 (acf54c30; a Sonnet worker) · **Model:** Sonnet · **Size:** M
 - **Trigger (D-91, one source per check):** `git-safety-block-destructive` matches a force push, `reset --hard` and a
   forced `clean` with a regular expression over the text of `bash`; the default policy
   `src/docket/templates/policies/block-destructive.yaml` already asks for the same three with structured `command:`
@@ -1242,10 +1259,15 @@ integrator · **Size:** M
   by the quota.
 - **Gate:** per-commit checks; `tests/integration/teams/test_recipes.py`; `uv run pytest tests/e2e/test_workdir_pod.py
   -q`; `uv run pytest tests/guards -q`.
+- **Done:** `git-safety` ships three structured policies (ask before a push that names or is made from a protected
+  branch; block `git branch -D`; block `git config --global`) and none that reads the text of `bash`; a force push is
+  decided by `block-destructive`. `outward` ships the send quota alone. Both READMEs say which spellings are caught
+  and which are not (`-d`, `--delete --force`, `HEAD:refs/heads/main` are not). `security-gates.spec.md` states
+  neither policy and did not change; `pod-blueprints.spec.md` rows by the integrator (5a9b2d04).
 
 ### P77-5 — `tdd` asks the pod's own check to fail first, and no shipped recipe names a runner or a model
 
-**Status:** TODO · **Model:** Sonnet · **Size:** M
+**Status:** DONE 2026-11-28 (10aef341; a Sonnet worker) · **Model:** Sonnet · **Size:** M
 - **Trigger:** `tdd`'s `check-red` runs `python3 -m pytest -q` and routes `fail` to `green`. A `run` step is `pass` or
   `fail` by exit code (`specs/functional/pipeline-format.spec.md:395`), so on a repository without that runner, or
   where it collects nothing, the step reads as red and the guarantee is empty. The live home's code pod is not
@@ -1273,10 +1295,18 @@ integrator · **Size:** M
   that says the new test passed before the change; a pod with no verify command fails at `red` naming it.
 - **Gate:** per-commit checks; the two test files by path; `uv run pytest tests/guards -q`;
   `bash scripts/validate-specs.sh`.
+- **Done:** `tdd` is `red` (`verify: true`, `on: {pass: fail, fail: green}`) then `green`, with `requireVerify` set by
+  the recipe: without it a pod with no verify command skipped the gate and read as red. A red hop that leaves the
+  check passing fails the task with `step 'red' outcome PASS routed to fail`. The card was wrong on one point: `docket
+  pod check` is a policy dry run and runs nothing, so the README says to run the verify command by hand first. The
+  guard `tests/guards/test_shipped_recipes_neutral.py` was seen red on two planted pipelines. Eval, on a hosted model:
+  the `regression` tasks have no verify command, so the contract ran on the six `capability` build tasks that have
+  one, one trial each: 6 of 6 with the recipe, 6 of 6 with the default team; every trial took `fail>green` at `red`.
+  Results: `internal-docs/baselines/evals-v2/baff3780/`.
 
 ### P77-6 — The Researcher reads without a shell
 
-**Status:** TODO · **Model:** Sonnet · **Size:** L
+**Status:** DONE 2026-11-28 (f2cf8681, bfc45e0a; a Sonnet worker) · **Model:** Sonnet · **Size:** L
 - **Trigger:** in the live home's research tasks the Researcher made 78 `fetch` calls, 22 `bash` calls, 14 writes to
   its report, 8 `grep` and 3 searches. Fourteen of the 22 shell calls were `cd <the pod's stored copies> && sed | grep
   | head`, the rest `date`, `pwd` and `ls`: none computed anything. The Analyst's seven were `ls`, `cat`, `date` and
@@ -1310,10 +1340,18 @@ integrator · **Size:** M
   for an Implementer.
 - **Gate:** per-commit checks; the two test files by path; `uv run pytest tests/integration/agent/role_tools -q`;
   `uv run pytest tests/e2e -n 4 -q` (the tools a role is offered are on the wire); `uv run pytest evals/tests -n 4 -q`.
+- **Done:** every hop message carries `Today is <date> (UTC).` once, outside the identity layer; `glob` now reaches
+  the stored copies and `glob` and `grep` show a copy by the path `read` opens (two gaps closed in `toolbox.py`);
+  `researcher` and `analyst` deny `bash`. Eval on a hosted model, the three research tasks, pipeline C: without a
+  shell 7 of 9 then 9 of 9; with one (same day, same code but for the denial) 9 of 9, and 9 of 9 at the base;
+  `hn-digest-records` 3 of 3 both ways; no refused `bash` call. The two lost trials were a failed `fetch` of one host
+  and a cut page with no stored copy (P77-10), not the shell: in 18 trials that held a shell the Researcher called it
+  four times (`pwd`, `ls`, `find`, a word count). Step 3 stays. Results:
+  `internal-docs/baselines/evals-v2/{5a9b2d04,f2cf8681,bfc45e0a}/`.
 
 ### P77-7 — A folder task's evidence says which cited addresses nobody read
 
-**Status:** TODO · **Model:** Sonnet · **Size:** M
+**Status:** DONE 2026-11-28 (3bc9418d; a Sonnet worker) · **Model:** Sonnet · **Size:** M
 - **Trigger:** the Reviewer of the live home's research tasks sent back 7 of 13 reviews, most over a citation that did
   not match the page it named, and once miscounted and withdrew its own objection. A hop's handoff already records
   each page it read as a typed source (`src/docket/kernel/handoff.py`, `HandoffSource`), and the evidence of a folder
@@ -1336,10 +1374,16 @@ integrator · **Size:** M
   code task's recorded evidence fixture is unchanged.
 - **Gate:** per-commit checks; the unit file by path; `uv run pytest tests/e2e -n 4 -q` (the HTTP API changes);
   `bash scripts/validate-specs.sh`.
+- **Done:** the card's check-first failed (a folder hop records no changed file: the list is git's), so the card was
+  widened: a folder hop's artifact records `files_written`, the paths of its successful `write` and `edit` calls in
+  the trace, never rendered to the next hop. Evidence of a folder task carries `sources` (`url`, `stored`) and
+  `unreadCitations`, both absent when empty and always absent for a code task; `docket task show` prints one line.
+  Addresses compare as exact strings after trailing punctuation is stripped; at most 1,048,576 bytes of a file are
+  read. `stored` is true only when a result was cut and its copy kept.
 
 ### P77-8 — The guides say what ships
 
-**Status:** TODO · **Model:** Sonnet · **Size:** M
+**Status:** DONE 2026-11-28 (54984c13; a Sonnet worker) · **Model:** Sonnet · **Size:** M
 - **Trigger:** `docs/AGENT-TEAMS.md` "The standard teams of a small business" offers seven departments; four of them
   rest on `respond`'s send or on `operate`, which have no real run against a real system, and D-93 does not take
   that market. After waves 77-A to 77-C the guides also name recipes that no longer exist.
@@ -1355,6 +1399,36 @@ integrator · **Size:** M
   returns nothing; every command quoted in a changed guide runs as written in a throwaway home.
 - **Gate:** `uv run pytest tests/guards -q` (a quoted line that starts with `docket <verb>` is read as an
   invocation); `uv run python scripts/gen_cli_docs.py --check`.
+- **Done:** `docs/AGENT-TEAMS.md` holds "Jobs that ship" (code, research, a scheduled digest, each with what the
+  operator adds) in place of the departments table, and "A pod reaches a service" holds what `outward`'s README no
+  longer says; `CONFIGURATION.md`, `SECURITY-SIMPLE.md` and `QUICK-START-DOCKET.md` name only shipped recipes. The
+  README's two sentences and the generated documents by the integrator (eeb0bc76).
+
+### P77-10 — A cut tool result is kept whole in every pod
+
+**Status:** IN-PROGRESS (a Sonnet worker, branch `p77-10`) · **Model:** Sonnet · **Size:** M
+- **Trigger (measured by P77-6's eval, 2026-11-28, and reproduced):** a result over the output cap is cut and "where
+  the whole can be stored" ends with a line naming a copy `read` opens (`kernel/tool_outcome.py`, `bounded_text`).
+  `artifact_dir()` needs the pod's runtime directory, which provisioning creates only "when the roster has an
+  Implementer" (`teams/pod_provisioning.py:346`) and a turn creates only when it wants the sandbox. In two recorded
+  runs of the research tasks 45 and 44 `fetch` results were cut at 30,000 characters and none named a copy; in one
+  trial the Researcher parked the task asking a person how to read the rest of a page. Reproduction: in a fresh home,
+  `docket init trial <folder> --blueprint routine`; inside `artifact_scope("trial")`, `artifact_dir()` is `None`.
+- **Goal:** in every pod, whatever its roster and whether isolation is on, a cut result is stored whole and names its
+  copy. Provisioning creates the pod's cache directory for every pod, and a turn ensures it for a pod provisioned
+  before; ports and the scratch directory stay for a roster with an Implementer.
+- **Non-goals:** a larger cap, how a result is cut or worded, `fetch`'s own byte limits.
+- **Files:** `src/docket/teams/pod_provisioning.py`, `src/docket/teams/isolation_posture.py` and the one place a turn
+  is prepared; `specs/functional/agent-loop.spec.md` (the stored-copy requirement), `specs/functional/
+  workspace-structure.spec.md`; a unit test per module and one integration test through `dispatch_tool`.
+- **Acceptance (RED first):** a folder pod with isolation off, provisioned through the real call: a `read` whose
+  result exceeds the cap ends with the stored-copy line and `read` opens the named path; a failed provision leaves no
+  pod directory behind.
+- **Eval contract:** suite `capability`, the three research tasks, three trials each on a hosted model; base
+  `bfc45e0a` (16 of 18); threshold, no trial ends `waiting_input` over the rest of a page, and passes not below the
+  base's.
+- **Gate:** per-commit checks; the touched files by path; `uv run pytest tests/architecture tests/guards -q`;
+  `uv run pytest tests/e2e -n 4 -q` (the home layout changes); `bash scripts/validate-specs.sh`.
 
 ### P77-9 — The close: two real runs and the generated documents
 
@@ -1371,7 +1445,7 @@ integrator · **Size:** M
   Lead was told to add rows to a record set the pod never declared (two refused calls in its trace).
 - **Gate:** the phase-close list of `CLAUDE.md` "Testing budget".
 
-## ◇ PHASE 78 PLANNED — the jobs outside software: a query is a folder pod's check (D-94 choice 6, ROADMAP §5.5.3; seven cards)
+## ▶ PHASE 78 ACTIVE — the jobs outside software: a query is a folder pod's check (D-94 choice 6, ROADMAP §5.5.3; seven cards)
 
 > **Trigger:** the maintainer's direction of 2026-11-27 (recipes cover business beyond software) and the research
 > pass of that day: of 26 batch jobs sold outside software, 20 are one of five shapes (extract, produce, watch,
@@ -1390,7 +1464,7 @@ integrator · **Size:** M
 
 ### P78-1 — A pipeline step checks the pod's records with a query that must return no row
 
-**Status:** TODO · **Model:** Sonnet · **Size:** L
+**Status:** DONE 2026-11-28 (15318877; a Sonnet worker) · **Model:** Sonnet · **Size:** L
 - **Trigger:** a code pod's work is judged by `verify`; a folder pod's is judged by a Reviewer turn. The `records`
   recipe's `check` step is a model counting rows against the input, and the live home's digest Reviewer spent a full
   model turn on each of its 11 reviews. Published pipelines get their quality from steps that are not a model
@@ -1416,10 +1490,18 @@ integrator · **Size:** M
   that holds an `UPDATE` is refused at `pod update`.
 - **Gate:** per-commit checks; the unit files by path; `uv run pytest tests/architecture -q`;
   `uv run pytest tests/e2e -n 4 -q`; `bash scripts/validate-specs.sh`.
+- **Done:** the step is written `- complete: {check: "<SELECT>", message: "...", on: {fail: {goto: <step>, max: 1}}}`.
+  It reads the pod's own store through the path `rec__query` takes, with no jail and no shell; its hop has no member,
+  no model and no tokens, and its `verify` carries the report, so the step it routes back to sees a `GATE FAILED`
+  section with the message and the first five rows. `docket pod update` refuses anything but one `SELECT` and a
+  `check` step on a pod that declares no record set. Limits: a query the store cannot run fails the task without
+  routing, and is not compiled at `pod update`; a named pipeline under `pipelines/` is checked for record sets when
+  a task claims it, not at `pod update`. `pipeline-format.spec.md` 4.10.0, `pod-records.spec.md` 1.10.0; the guide
+  and `pod-dispatch.spec.md` 13.4.0 by the integrator (dc0b922a).
 
 ### P78-2 — `extract`: documents in a folder become checked rows
 
-**Status:** BLOCKED (needs P78-1 merged, and the real case: a folder of the maintainer's own documents) · **Model:** Sonnet · **Size:** L
+**Status:** IN-PROGRESS (a Sonnet worker, branch `p78-2`; the real case, by the maintainer's word of 2026-11-28: the decision records of this repository) · **Model:** Sonnet · **Size:** L
 - **Trigger:** the job with the firmest prices by the unit in the research (a lease, a page of records, an invoice).
   `records` is its skeleton with three placeholder columns and a Reviewer that counts.
 - **Goal:** the recipe `extract` for a `routine` pod: a record set whose columns the operator edits, with `source`
@@ -1434,7 +1516,7 @@ integrator · **Size:** M
 
 ### P78-3 — `watch`: a source on a schedule becomes rows and a digest
 
-**Status:** BLOCKED (needs P78-1 merged, and the real case: a second source the maintainer names) · **Model:** Sonnet · **Size:** L
+**Status:** IN-PROGRESS (a Sonnet worker, branch `p78-3`; the second source, by the maintainer's word of 2026-11-28: a government's public search API) · **Model:** Sonnet · **Size:** L
 - **Trigger:** `hacker-news` is this job with one source built in: eight tasks in the live home, an e2e test and an
   eval task. ROADMAP §5.2 gap K asks for two more sources that are not a public example.
 - **Goal:** build the second source by copying `hacker-news`; what the two share becomes the recipe `watch` (the set
@@ -1476,7 +1558,7 @@ integrator · **Size:** M
 
 ### P78-6 — `review`: every item judged against a checklist, a sample to a person
 
-**Status:** BLOCKED (needs P78-1 merged, and the real case: documents and the checklist the maintainer already uses) · **Model:** Sonnet · **Size:** M
+**Status:** IN-PROGRESS (a Sonnet worker, branch `p78-6`; the real case, by the maintainer's word of 2026-11-28: this repository's commits against its commit rules) · **Model:** Sonnet · **Size:** M
 - **Trigger:** the shape the six-shape hypothesis missed, and the one with the weakest checks and the heaviest
   rules: a contract against a playbook, a document against a checklist. Its only checks with no model are that every
   item was judged against every criterion, and a sample a person re-reads.
