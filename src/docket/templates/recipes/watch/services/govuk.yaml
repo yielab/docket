@@ -1,0 +1,29 @@
+kind: service
+name: govuk
+baseUrl: https://www.gov.uk/api
+hosts: [www.gov.uk]
+operations:
+  - name: search
+    method: GET
+    path: /search.json
+    description: >-
+      The pages a tax authority has published or changed most recently, on the United Kingdom
+      government's public search. Pass exactly count=10, order=-public_timestamp,
+      filter_organisations=hm-revenue-customs, filter_content_store_document_type=guidance and
+      fields=title,link,public_timestamp,description. Take the five first results. A row's id is
+      govuk: followed by the result's link (a path that begins with /), its title is the result's
+      title, its url is https://www.gov.uk followed by the link, and its captured is the date part
+      of public_timestamp. The summary rests on the result's description and its title, which is
+      all this call returns: do not claim more than they say. To watch another body or another
+      kind of page, change the two filter values here (and a q of search words narrows it).
+    params:
+      - {name: count, in: query, type: integer}
+      - {name: start, in: query, type: integer}
+      - {name: order, in: query, type: string}
+      - {name: q, in: query, type: string}
+      - {name: filter_organisations, in: query, type: string}
+      - {name: filter_content_store_document_type, in: query, type: string}
+      - {name: fields, in: query, type: string}
+    response:
+      items: results
+      fields: [title, link, public_timestamp, description]

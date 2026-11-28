@@ -1,0 +1,3 @@
+kind: pod
+name: watch
+description: A service for each public source the pod watches (a news site's search API and a government's search API ship), a set of the items it found with a summary of each, a digest pipeline whose check is a query, a daily digest and a weekly report routine, for a routine pod.

@@ -1,47 +1,47 @@
 name: hn-digest
 description: >-
-  The hacker-news recipe's digest (collect, analyse, check the rows) followed by the weekly
-  report (write both files, check them), as one task.
+  The watch recipe's digest (capture, complete, review) restricted to its Hacker News service,
+  followed by the weekly report (write both files, check them), as one task.
 steps:
-  - collect: analyst
+  - capture: analyst
     instructions: >-
-      Read the front page with svc__hn__search, passing exactly tags=front_page, hitsPerPage=10,
-      attributesToRetrieve=title,points,num_comments,objectID,url,created_at and
-      attributesToHighlight=none. Take the five hits with the most num_comments. For each, add a
-      row with rec__stories__add: id is the objectID, title, url (or
-      https://news.ycombinator.com/item?id=<objectID> when the hit has none), points, comments is
-      num_comments, and captured is the date part of created_at (YYYY-MM-DD). Leave summary and
-      discussion empty. A story already in the set is returned, not added again, so do not retry
-      it. Use only the svc__ and rec__ tools and run no command. Reply with the ids you added.
-  - analyse: analyst
+      Use the hn service only: read it as its operations' descriptions say and take the items they
+      say to take. For each item add a row with rec__items__add: source is hn; id, title, url and
+      captured (the day, YYYY-MM-DD) are as the operation's description says; summary is two or
+      three sentences on what the item is about, written only from what the service returned for
+      that item. An item already in the set is returned, not added again, so do not retry it. If
+      this step was sent back, the section GATE FAILED lists the rows that lack something and what
+      each lacks, or the Reviewer names a row: fix each with rec__items__update, match {id}, values
+      only the fields that are missing or wrong, and add no other row. Use only the svc__ and rec__
+      tools and run no command. Reply with the ids you added and the ids you fixed.
+  - complete:
+      check: >-
+        SELECT id, source, trim(CASE WHEN url IS NULL OR url = '' THEN 'url ' ELSE '' END ||
+        CASE WHEN captured IS NULL OR date(captured) IS NULL THEN 'captured ' ELSE '' END ||
+        CASE WHEN summary IS NULL OR trim(summary) = '' THEN 'summary' ELSE '' END) AS lacks FROM
+        items WHERE url IS NULL OR url = '' OR captured IS NULL OR date(captured) IS NULL OR
+        summary IS NULL OR trim(summary) = ''
+      message: >-
+        These rows lack the field named in lacks: add it with rec__items__update, match {id}, and
+        add no other row
+      on: {fail: {goto: capture, max: 1}}
+  - review: reviewer
     instructions: >-
-      Find the stories still without a summary with rec__query: SELECT id, title FROM stories WHERE
-      summary IS NULL OR summary = ''. For each one read its comments with svc__hn__comments,
-      passing exactly tags=comment,story_<id>, hitsPerPage=4,
-      attributesToRetrieve=author,comment_text,points and attributesToHighlight=none. Then call
-      rec__stories__update with match {id} and values {summary, discussion}. The summary says what
-      the story is about, from its title and from what the comments explain. The discussion says what
-      the commenters agree on, what they dispute and the notable objections. Write only what the
-      comments say. If the Reviewer named a story, redo it. Use only the svc__ and rec__ tools and
-      run no command. Reply with the ids you filled.
-  - check: reviewer
-    instructions: >-
-      List the newest rows with rec__query (SELECT id, title, comments, summary, discussion FROM
-      stories ORDER BY _id DESC), limit 5. APPROVE only when there is at least one, every row has
-      a summary and a discussion that is not empty, and the discussion reads as what commenters
-      said and not as a copy of the title; otherwise REQUEST-CHANGES and name the id that is
-      missing or wrong. You cannot add or change a row.
+      List the newest rows with rec__query (SELECT id, source, title, url, summary FROM items
+      ORDER BY _id DESC), limit 10. APPROVE only when there is at least one and every summary says
+      what its item is about and is not a copy of its title; otherwise REQUEST-CHANGES and name the
+      id that is wrong. You cannot add or change a row.
     tools: [read, glob, grep, rec__query]
     verdict: [APPROVE, REQUEST-CHANGES]
-    on: {REQUEST-CHANGES: {goto: analyse, max: 1}}
+    on: {REQUEST-CHANGES: {goto: capture, max: 1}}
   - report: writer
     instructions: >-
-      Export the stories (ORDER BY comments DESC) with title, comments, points, url, summary and
-      discussion into report.md with rec__export (format md). Then write analysis.md over all the
-      set holds: themes, how the discussion split, what recurred, naming its stories.
+      Export the items (ORDER BY captured DESC) with title, source, captured, url and summary into
+      report.md with rec__export (format md). Then write analysis.md over all the set holds:
+      themes, how the discussion split, what recurred, naming its items.
   - final: reviewer
     instructions: >-
-      Check that report.md and analysis.md exist and that analysis.md names stories from the
-      set. APPROVE or REQUEST-CHANGES, and say why.
+      Check that report.md and analysis.md exist and that analysis.md names items from the set.
+      APPROVE or REQUEST-CHANGES, and say why.
     verdict: [APPROVE, REQUEST-CHANGES]
     on: {REQUEST-CHANGES: {goto: report, max: 1}}

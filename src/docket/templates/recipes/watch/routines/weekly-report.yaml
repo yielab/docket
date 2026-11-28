@@ -1,0 +1,11 @@
+kind: routine
+name: weekly-report
+description: Every Monday the pod writes report.md and analysis.md from the items it has recorded.
+schedule: "0 8 * * 1"
+task:
+  description: >-
+    Write report.md and analysis.md from the items set. Analyst: compile with rec__query the
+    themes and the items of each source. Writer: export the last week (WHERE _at >= date('now',
+    '-7 days'), ORDER BY captured DESC) with title, source, captured, url and summary into
+    report.md with rec__export (format md), then write analysis.md over all the set holds: themes,
+    what recurred, what changed, naming its items. Reviewer: check both files.

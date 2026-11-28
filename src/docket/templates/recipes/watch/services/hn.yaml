@@ -1,0 +1,35 @@
+kind: service
+name: hn
+baseUrl: https://hn.algolia.com/api/v1
+hosts: [hn.algolia.com]
+operations:
+  - name: search
+    method: GET
+    path: /search
+    description: >-
+      The Hacker News front page. Pass exactly tags=front_page, hitsPerPage=10,
+      attributesToRetrieve=title,points,num_comments,objectID,url,created_at and
+      attributesToHighlight=none. Take the five hits with the most num_comments. A row's id is hn:
+      followed by the objectID, its title is the hit's title, its url is the hit's url (or
+      https://news.ycombinator.com/item?id=<objectID> when the hit has none), and its captured is
+      the date part of created_at. Read the comments of each story you take with the comments
+      operation before you write its summary.
+    params:
+      - {name: tags, in: query, type: string}
+      - {name: numericFilters, in: query, type: string}
+      - {name: hitsPerPage, in: query, type: integer}
+      - {name: attributesToRetrieve, in: query, type: string}
+      - {name: attributesToHighlight, in: query, type: string}
+  - name: comments
+    method: GET
+    path: /search
+    description: >-
+      The comments of one story. Pass exactly tags=comment,story_<objectID>, hitsPerPage=4,
+      attributesToRetrieve=author,comment_text,points and attributesToHighlight=none. The story's
+      summary says what it is about, from its title and from what these comments explain, and what
+      the commenters agree on or dispute; write only what the comments say.
+    params:
+      - {name: tags, in: query, type: string}
+      - {name: hitsPerPage, in: query, type: integer}
+      - {name: attributesToRetrieve, in: query, type: string}
+      - {name: attributesToHighlight, in: query, type: string}

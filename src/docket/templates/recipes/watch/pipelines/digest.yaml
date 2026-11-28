@@ -1,0 +1,40 @@
+kind: pipeline
+name: digest
+description: >-
+  The Analyst reads every source the pod declares and records what is new with a summary of each,
+  a query checks that no row lacks its address, its day or its summary, then the Reviewer reads
+  the summaries.
+steps:
+  - capture: analyst
+    instructions: >-
+      For each service this pod declares (your svc__ tools), read it as its operations'
+      descriptions say and take the items they say to take. For each item add a row with
+      rec__items__add: source is the service's name; id, title, url and captured (the day,
+      YYYY-MM-DD) are as the operation's description says; summary is two or three sentences on
+      what the item says or is about, written only from what the service returned for that item.
+      An item already in the set is returned, not added again, so do not retry it. If this step was
+      sent back, the section GATE FAILED lists the rows that lack something and what each lacks, or
+      the Reviewer names a row: fix each with rec__items__update, match {id}, values only the
+      fields that are missing or wrong, and add no other row. Use only the svc__ and rec__ tools
+      and run no command. Reply with the ids you added, the ids that were already there and the ids
+      you fixed.
+  - complete:
+      check: >-
+        SELECT id, source, trim(CASE WHEN url IS NULL OR url = '' THEN 'url ' ELSE '' END ||
+        CASE WHEN captured IS NULL OR date(captured) IS NULL THEN 'captured ' ELSE '' END ||
+        CASE WHEN summary IS NULL OR trim(summary) = '' THEN 'summary' ELSE '' END) AS lacks FROM
+        items WHERE url IS NULL OR url = '' OR captured IS NULL OR date(captured) IS NULL OR
+        summary IS NULL OR trim(summary) = ''
+      message: >-
+        These rows lack the field named in lacks: add it with rec__items__update, match {id}, and
+        add no other row
+      on: {fail: {goto: capture, max: 1}}
+  - review: reviewer
+    instructions: >-
+      List the newest rows with rec__query (SELECT id, source, title, url, summary FROM items
+      ORDER BY _id DESC), limit 10. APPROVE only when there is at least one and every summary says
+      what its item is about and is not a copy of its title; otherwise REQUEST-CHANGES and name the
+      id that is wrong. You cannot add or change a row.
+    tools: [read, glob, grep, rec__query]
+    verdict: [APPROVE, REQUEST-CHANGES]
+    on: {REQUEST-CHANGES: {goto: capture, max: 1}}

@@ -1,0 +1,7 @@
+kind: routine
+name: daily-digest
+description: Every day at 06:00 UTC the pod reads each source it declares and records what is new.
+schedule: "0 6 * * *"
+task:
+  description: Read every source the pod declares and record what is new, with a summary of each.
+  pipeline: digest

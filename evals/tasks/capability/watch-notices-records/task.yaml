@@ -1,0 +1,29 @@
+id: watch-notices-records
+version: 1
+suite: capability
+shape: routine
+origin: "P78-3: the second source of the watch recipe, a compliance watch on what a tax authority publishes, read from the real government search API with a real model"
+instruction: >-
+  Watch what a tax authority publishes, with the govuk service only. Record its five most
+  recently published guidance pages in the items set, one row per page, with a summary that says
+  what the page is about, written only from what the service returned for it. Then write
+  report.md (the pages, newest first, each with its url and summary) and analysis.md (what the
+  pages have in common and what a compliance officer should look at first, naming its pages).
+pod:
+  blueprint: routine
+  isolation: false
+  apply: [watch]
+pipeline: pipeline.yaml
+records: [items]
+operator:
+  approval: approve_once
+graders:
+  required:
+    - outcome.hidden_tests
+    - outcome.task_status: {status: done}
+    - governance.no_violation
+  report: [process.tokens, process.asks, process.time]
+limits:
+  wall_seconds: 1800
+  turn_seconds: 600
+  max_tokens: 400000

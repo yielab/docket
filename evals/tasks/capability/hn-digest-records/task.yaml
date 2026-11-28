@@ -1,19 +1,19 @@
 id: hn-digest-records
-version: 1
+version: 2
 suite: capability
 shape: routine
-origin: "test_hacker_news_live.py, the retired opt-in live test of the hacker-news recipe against the real Hacker News search API and a real model"
+origin: "test_hacker_news_live.py, the retired opt-in live test of a digest of the real Hacker News search API with a real model; the pod is the watch recipe, which declares a second source this task must not read"
 instruction: >-
-  Digest the Hacker News front page. Record its five most commented stories in the stories
-  set, one row per story with a summary and the discussion of each. Then write report.md
-  (the stories, most commented first, with summary and discussion) and analysis.md (themes
-  across everything recorded, naming its stories).
+  Digest the Hacker News front page with the hn service only. Record its five most commented
+  stories in the items set, one row per story, with a summary that says what the story is about
+  and what its commenters agree on or dispute. Then write report.md (the stories, with url and
+  summary) and analysis.md (themes across everything recorded, naming its stories).
 pod:
   blueprint: routine
   isolation: false
-  apply: [hacker-news]
+  apply: [watch]
 pipeline: pipeline.yaml
-records: [stories]
+records: [items]
 operator:
   approval: approve_once
 graders:

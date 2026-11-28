@@ -1,0 +1,11 @@
+kind: records
+name: items
+description: One row per item the pod has captured from a source, found again by its id.
+key: id
+columns:
+  - {name: id, type: string, required: true, description: "The source's name, a colon and the source's own identifier for the item, as the service's operation says; a second add with the same id changes nothing"}
+  - {name: source, type: string, required: true, description: "The name of the service the item came from"}
+  - {name: title, type: string, required: true, description: "The item's title as the source shows it"}
+  - {name: url, type: string, description: "The address of the item's own page, in full"}
+  - {name: captured, type: date, description: "The day the source dates the item, YYYY-MM-DD; the row's _at says when docket captured it"}
+  - {name: summary, type: string, description: "What the item says or is about, in two or three sentences, written only from what the source returned for it"}

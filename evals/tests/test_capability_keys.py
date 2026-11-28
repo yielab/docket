@@ -48,12 +48,12 @@ def test_an_apply_entry_that_is_neither_a_task_directory_nor_a_recipe_is_refused
 def test_an_apply_entry_may_be_a_shipped_recipe_or_a_directory_beside_the_task(
     make_task: TaskBuilder,
 ) -> None:
-    path = make_task(pod={**POD, "apply": ["hacker-news", "pod-config"]})
+    path = make_task(pod={**POD, "apply": ["watch", "pod-config"]})
     _pod_config(path)
 
     spec = spec_for(load_task(path), provider="lab", model="m", max_tokens=4000, epoch=0)
 
-    assert spec.apply == ("hacker-news", str(path / "pod-config"))
+    assert spec.apply == ("watch", str(path / "pod-config"))
 
 
 def test_fetch_domains_and_records_reach_the_trial_spec(make_task: TaskBuilder) -> None:

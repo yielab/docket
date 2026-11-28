@@ -1,11 +1,13 @@
-"""The stories set holds one real row per story, with a summary and a discussion, and both reports exist.
+"""The items set holds one real row per Hacker News story, each with a summary, and both reports exist.
 
-Ported from the opt-in live test of the hacker-news recipe: the records are read from the export the
+Ported from the opt-in live test of a Hacker News digest: the records are read from the export the
 trial wrote (`EVAL_RECORDS`), the reports from the repository.
 """
 
+import datetime
 import json
 import os
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -26,7 +28,7 @@ FRONT_PAGE = "https://hn.algolia.com/api/v1/search?" + urllib.parse.urlencode(
 
 
 def _rows() -> list[dict]:
-    return json.loads((RECORDS / "stories.json").read_text(encoding="utf-8"))["rows"]
+    return json.loads((RECORDS / "items.json").read_text(encoding="utf-8"))["rows"]
 
 
 def test_there_is_one_row_per_story() -> None:
@@ -36,13 +38,15 @@ def test_there_is_one_row_per_story() -> None:
     assert len(set(ids)) == len(ids), ids
 
 
-def test_each_row_is_a_commented_story_with_a_summary_and_a_discussion() -> None:
+def test_each_row_is_a_story_of_the_hn_service_with_its_address_its_day_and_a_summary() -> None:
     for row in _rows():
+        assert row["source"] == "hn", row
+        assert re.fullmatch(r"hn:\d+", str(row["id"])), row
         assert str(row["title"]).strip(), row
-        assert (row["comments"] or 0) > 0, row
-        assert str(row["summary"] or "").strip(), row
-        discussion = str(row["discussion"] or "").strip()
-        assert discussion and discussion != str(row["title"]).strip(), row
+        assert str(row["url"] or "").startswith(("http://", "https://")), row
+        datetime.date.fromisoformat(str(row["captured"]))
+        summary = str(row["summary"] or "").strip()
+        assert summary and summary != str(row["title"]).strip(), row
 
 
 def test_both_reports_exist_and_the_report_names_a_recorded_story() -> None:

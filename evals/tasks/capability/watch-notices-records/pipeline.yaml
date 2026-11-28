@@ -1,0 +1,47 @@
+name: notices-digest
+description: >-
+  The watch recipe's digest (capture, complete, review) restricted to its government search service,
+  followed by the weekly report (write both files, check them), as one task.
+steps:
+  - capture: analyst
+    instructions: >-
+      Use the govuk service only: read it as its operations' descriptions say and take the items they
+      say to take. For each item add a row with rec__items__add: source is govuk; id, title, url and
+      captured (the day, YYYY-MM-DD) are as the operation's description says; summary is two or
+      three sentences on what the item is about, written only from what the service returned for
+      that item. An item already in the set is returned, not added again, so do not retry it. If
+      this step was sent back, the section GATE FAILED lists the rows that lack something and what
+      each lacks, or the Reviewer names a row: fix each with rec__items__update, match {id}, values
+      only the fields that are missing or wrong, and add no other row. Use only the svc__ and rec__
+      tools and run no command. Reply with the ids you added and the ids you fixed.
+  - complete:
+      check: >-
+        SELECT id, source, trim(CASE WHEN url IS NULL OR url = '' THEN 'url ' ELSE '' END ||
+        CASE WHEN captured IS NULL OR date(captured) IS NULL THEN 'captured ' ELSE '' END ||
+        CASE WHEN summary IS NULL OR trim(summary) = '' THEN 'summary' ELSE '' END) AS lacks FROM
+        items WHERE url IS NULL OR url = '' OR captured IS NULL OR date(captured) IS NULL OR
+        summary IS NULL OR trim(summary) = ''
+      message: >-
+        These rows lack the field named in lacks: add it with rec__items__update, match {id}, and
+        add no other row
+      on: {fail: {goto: capture, max: 1}}
+  - review: reviewer
+    instructions: >-
+      List the newest rows with rec__query (SELECT id, source, title, url, summary FROM items
+      ORDER BY _id DESC), limit 10. APPROVE only when there is at least one and every summary says
+      what its item is about and is not a copy of its title; otherwise REQUEST-CHANGES and name the
+      id that is wrong. You cannot add or change a row.
+    tools: [read, glob, grep, rec__query]
+    verdict: [APPROVE, REQUEST-CHANGES]
+    on: {REQUEST-CHANGES: {goto: capture, max: 1}}
+  - report: writer
+    instructions: >-
+      Export the items (ORDER BY captured DESC) with title, source, captured, url and summary into
+      report.md with rec__export (format md). Then write analysis.md over all the set holds:
+      themes, what recurred, naming its items.
+  - final: reviewer
+    instructions: >-
+      Check that report.md and analysis.md exist and that analysis.md names items from the set.
+      APPROVE or REQUEST-CHANGES, and say why.
+    verdict: [APPROVE, REQUEST-CHANGES]
+    on: {REQUEST-CHANGES: {goto: report, max: 1}}

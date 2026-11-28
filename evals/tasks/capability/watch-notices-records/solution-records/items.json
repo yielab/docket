@@ -1,0 +1,44 @@
+{
+  "rows": [
+    {
+      "id": "govuk:/government/publications/report-and-pay-capital-gains-tax-on-uk-property-service-availability-and-issues",
+      "source": "govuk",
+      "title": "Report and pay Capital Gains Tax on UK property: service availability and issues",
+      "url": "https://www.gov.uk/government/publications/report-and-pay-capital-gains-tax-on-uk-property-service-availability-and-issues",
+      "captured": "2026-11-27",
+      "summary": "Tells users whether the Report and pay Capital Gains Tax on UK property service is available and lists any issues affecting it."
+    },
+    {
+      "id": "govuk:/government/publications/check-an-eori-number-service-availability-and-issues",
+      "source": "govuk",
+      "title": "Check an EORI number: service availability and issues",
+      "url": "https://www.gov.uk/government/publications/check-an-eori-number-service-availability-and-issues",
+      "captured": "2026-11-27",
+      "summary": "Tells users whether the check an EORI number service is available and lists any issues affecting it."
+    },
+    {
+      "id": "govuk:/government/publications/customs-declaration-service-error-codes",
+      "source": "govuk",
+      "title": "Customs Declaration Service error codes",
+      "url": "https://www.gov.uk/government/publications/customs-declaration-service-error-codes",
+      "captured": "2026-11-26",
+      "summary": "A lookup of the error codes the Customs Declaration Service can return."
+    },
+    {
+      "id": "govuk:/government/publications/child-benefit-service-availability-and-issues",
+      "source": "govuk",
+      "title": "Child Benefit: service availability and issues",
+      "url": "https://www.gov.uk/government/publications/child-benefit-service-availability-and-issues",
+      "captured": "2026-11-26",
+      "summary": "Tells users whether the Child Benefit online service is available and lists any issues affecting it."
+    },
+    {
+      "id": "govuk:/government/publications/pension-schemes-newsletter-187-november-2026",
+      "source": "govuk",
+      "title": "Pension schemes newsletter 187 — November 2026",
+      "url": "https://www.gov.uk/government/publications/pension-schemes-newsletter-187-november-2026",
+      "captured": "2026-11-26",
+      "summary": "The November 2026 newsletter for pension schemes, issue 187, updating stakeholders on the latest news."
+    }
+  ]
+}
