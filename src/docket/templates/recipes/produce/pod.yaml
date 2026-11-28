@@ -1,0 +1,4 @@
+kind: pod
+name: produce
+description: A set of the brief's requirements with the answer and the source of each, and a pipeline that drafts a deliverable from a brief and a library of sources, checks with no model that every requirement is answered, has a Reviewer open the sources, and asks a person to accept it, for a routine pod.
+members: [analyst, writer, reviewer]

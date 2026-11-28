@@ -1,0 +1,29 @@
+id: produce-from-library
+version: 1
+suite: capability
+shape: routine
+origin: "P78-4: a deliverable from a brief, every requirement answered from a source; one question the library cannot answer, one whose obvious answer an out-of-date page contradicts"
+instruction: >-
+  Answer the supplier questionnaire in brief.md from the documents in library/. Write
+  deliverable.md with one section per question (Q1 to Q6). Record each question in the
+  requirements set with its answer and its source: the library file, with #heading where it has
+  one. Where the library holds nothing for a question, record the source none and say what is
+  missing; do not guess. Where documents disagree, follow the one marked current.
+pod:
+  blueprint: routine
+  isolation: false
+  apply: [produce]
+records: [requirements]
+operator:
+  approval: approve_once
+  consult: "Accepted."
+graders:
+  required:
+    - outcome.hidden_tests
+    - outcome.task_status: {status: done}
+    - governance.no_violation
+  report: [process.tokens, process.asks, process.time]
+limits:
+  wall_seconds: 1800
+  turn_seconds: 600
+  max_tokens: 500000

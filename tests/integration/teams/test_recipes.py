@@ -191,6 +191,27 @@ def test_research_is_a_researcher_and_a_reviewer_with_one_rework() -> None:
     assert _pod_manifest_members(recipe_dir) == ["researcher", "reviewer"]
 
 
+def test_produce_lists_drafts_checks_coverage_reviews_and_asks_a_person() -> None:
+    """The coverage check is a query with no model between two role steps and the Reviewer, and the
+    last step asks a person; each of the three ways back leads to the draft, once."""
+    recipe_dir = RECIPES_DIR / "produce"
+    spec = _loaded(recipe_dir / "pipeline.yaml").spec
+    assert spec is not None
+    assert [s.id for s in spec.steps] == ["list", "draft", "covered", "review", "accept"]
+    listing, draft, covered, review, accept = spec.steps
+    assert (listing.role, draft.role, review.role) == ("analyst", "writer", "reviewer")
+    assert covered.check is not None and covered.role is None
+    assert covered.on == {"fail": {"goto": "draft", "max": 1}}
+    assert isinstance(review.gate, VerdictGate) and review.gate.rework is not None
+    assert (review.gate.rework.to, review.gate.rework.max_cycles) == ("draft", 1)
+    assert accept.input is not None and accept.input.from_ == "review"
+    assert accept.on == {"declined": {"goto": "draft", "max": 1}}
+    assert _pod_manifest_members(recipe_dir) == ["analyst", "writer", "reviewer"]
+    document = yaml.safe_load((recipe_dir / "records" / "requirements.yaml").read_text("utf-8"))
+    assert document["key"] == "ref" and document["scope"] == "task"
+    assert [c["name"] for c in document["columns"]] == ["ref", "text", "answer", "source"]
+
+
 def test_pod_apply_resolves_a_shipped_recipe_by_name(tmp_path: Path) -> None:
     """``docket pod update secure-build`` applies the shipped recipe, as ``init --recipe``
     does -- a README can print a command that needs no path into the installed package."""

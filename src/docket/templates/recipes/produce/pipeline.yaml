@@ -1,0 +1,58 @@
+kind: pipeline
+name: produce
+description: >-
+  The Analyst lists the brief's requirements as rows, the Writer drafts the deliverable and records
+  each answer with its source, a check with no model finds a requirement without an answer or a
+  source, the Reviewer opens the sources, and a person accepts the deliverable or sends it back.
+steps:
+  - list: analyst
+    instructions: >-
+      Read the brief the task names (brief.md when it names none) and add one row to the
+      requirements set with rec__requirements__add for every requirement in it. ref is the number
+      the brief gives the requirement; text is the requirement in the brief's own words. Add one row
+      per requirement as the brief counts them: invent none, merge none, split none. A requirement
+      already in the set is returned, so do not add it again. Leave answer and source empty. Reply
+      with the refs you added.
+    tools: [read, glob, grep, rec__requirements, rec__query]
+  - draft: writer
+    instructions: >-
+      Write the deliverable the brief asks for into deliverable.md in the working directory, with
+      one section per requirement headed by its ref. The library is the folder the task names
+      (library/ when it names none); open the entries that bear on a requirement and write only
+      what they say. For each requirement call rec__requirements__update with match {ref} and
+      values {answer, source}: answer is what the deliverable says to it, source is the file path
+      of the entry it rests on, with #heading or :line where the file has them. When the library
+      holds nothing a requirement rests on, set source to none and answer to what is missing; do
+      not answer it from your own knowledge, and say in the deliverable that the point is open.
+      When two entries disagree, follow the one the library marks as newer or as final, and name it.
+      If feedback.md exists beside the brief, a person's requested changes are in it: apply them.
+      Reply with the refs you answered.
+    tools: [read, write, edit, glob, grep, rec__requirements, rec__query]
+  - covered:
+      check: >-
+        SELECT ref FROM requirements WHERE _task = (SELECT _task FROM requirements ORDER BY _id
+        DESC LIMIT 1) AND (trim(coalesce(answer, '')) = '' OR trim(coalesce(source, '')) = '')
+        ORDER BY _id
+      message: requirements with no answer or no source
+      on: {fail: {goto: draft, max: 1}}
+  - review: reviewer
+    instructions: >-
+      List the task's requirements with rec__query (SELECT ref, text, answer, source FROM
+      requirements WHERE _task = (SELECT _task FROM requirements ORDER BY _id DESC LIMIT 1) ORDER
+      BY _id). For each row open the source file it names and read the entry: APPROVE only when
+      the answer says what that entry says and the requirement's text asks for it, every source
+      that is not none exists, a row whose source is none is one the library really cannot answer,
+      every requirement of the brief has a row, and deliverable.md addresses every ref. Otherwise REQUEST-CHANGES and name each ref that is
+      wrong and why. You cannot add or change a row or a file.
+    tools: [read, glob, grep, rec__query]
+    verdict: [APPROVE, REQUEST-CHANGES]
+    on: {REQUEST-CHANGES: {goto: draft, max: 1}}
+  - accept:
+      input:
+        from: review
+        message: >-
+          deliverable.md is drafted, every requirement answered from a source and reviewed. Answer
+          to accept it. To send it back, write the changes into feedback.md beside the brief and
+          decline.
+      on:
+        declined: {goto: draft, max: 1}

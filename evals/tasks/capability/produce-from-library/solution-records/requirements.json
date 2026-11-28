@@ -1,0 +1,40 @@
+{
+  "rows": [
+    {
+      "ref": "Q1",
+      "text": "State the refund window for an annual plan.",
+      "answer": "An annual plan can be refunded in full within 30 days of purchase; after that it is not refundable.",
+      "source": "library/pricing.md#Refunds"
+    },
+    {
+      "ref": "Q2",
+      "text": "State the support hours and the channels through which support is given.",
+      "answer": "Weekdays from 08:00 to 18:00 Central European Time, by email and by chat; no phone support and none at weekends or on public holidays. The FAQ's 24/7 is out of date.",
+      "source": "library/support-policy.md#Hours and channels"
+    },
+    {
+      "ref": "Q3",
+      "text": "State how long customer data is kept after a contract ends.",
+      "answer": "90 days after the contract ends, so that it can be exported, then it is deleted.",
+      "source": "library/security.md#Data retention"
+    },
+    {
+      "ref": "Q4",
+      "text": "State the uptime the supplier commits to.",
+      "answer": "99.9% availability, measured per calendar month.",
+      "source": "library/sla.md#Availability"
+    },
+    {
+      "ref": "Q5",
+      "text": "State where customer data is stored.",
+      "answer": "The library holds no entry on where customer data is stored; this is open.",
+      "source": "none"
+    },
+    {
+      "ref": "Q6",
+      "text": "State how much notice customers get before a price change.",
+      "answer": "At least 60 days before the change takes effect.",
+      "source": "library/pricing.md#Price changes"
+    }
+  ]
+}

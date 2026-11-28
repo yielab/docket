@@ -391,6 +391,14 @@
         "default": false
       },
       {
+        "name": "produce",
+        "source": "recipe:produce",
+        "missingRoles": [
+          "analyst"
+        ],
+        "default": false
+      },
+      {
         "name": "research",
         "source": "recipe:research",
         "missingRoles": [],
