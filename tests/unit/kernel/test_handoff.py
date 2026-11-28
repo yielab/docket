@@ -296,3 +296,18 @@ class TestSources:
         assert compiled.text == art.summary
         assert compiled.summary_truncated is False
         assert art.dropped("sources").sources == []
+
+
+class TestFilesWritten:
+    def test_it_is_never_rendered_and_is_omitted_from_the_dump_while_empty(self) -> None:
+        plain = HandoffArtifact(summary="s", verdict="approve", files_changed=["a"])
+        written = plain.model_copy(update={"files_written": ["report.md"]})
+
+        assert written.render() == plain.render()
+        assert "files_written" not in plain.model_dump()
+        assert HandoffArtifact.model_validate(written.model_dump()) == written
+
+    def test_it_is_in_neither_shedding_list(self) -> None:
+        assert "files_written" not in HandoffArtifact.DROP_ORDER
+        written = HandoffArtifact(summary="s", files_written=["report.md"])
+        assert written.dropped("diff").files_written == ["report.md"]

@@ -4,6 +4,7 @@ import json as _json
 import re as _re
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Literal
 
 from docket.agent import ports as _rd
@@ -24,6 +25,9 @@ from docket.tasks.domain.task import CurrentHop, HopResult, TaskRecord
 from docket.teams import autonomy as _autonomy
 from docket.teams import conversations as _conv
 from docket.teams import fleet as _fleet
+from docket.teams import pod as _pod
+from docket.teams import pod_settings as _pod_settings
+from docket.teams.models import WorkspaceKind
 from docket.teams.workspace.worktree import hop_diff_probe, trusted_worktree_dir
 
 # Injectable runner for tests (matches the RuntimeDriver port's ``run_turn`` signature). The
@@ -320,15 +324,17 @@ def _hop_trace_link(ctx: UnitContext, first_ts: str) -> dict[str, str] | None:
     }
 
 
-def _fetch_sources(ctx: UnitContext, role: str, first_ts: str) -> list[_handoff.HandoffSource]:
-    """The pages *role*'s hop fetched since *first_ts*, from the task's trace: each `fetch` that ran
-    and succeeded, with its URL from the call and its stored copy from the result, once per URL, in
-    first-fetched order. `[]` with no trace (`DOCKET_NO_TRACE`)."""
+def _successful_calls(
+    ctx: UnitContext, role: str, first_ts: str, tools: frozenset[str]
+) -> list[tuple[dict[str, Any], str]]:
+    """The calls of *tools* *role*'s hop made since *first_ts* in the task's trace that ran and
+    succeeded: decoded arguments and the stored copy the result named (``""`` if none), in result
+    order. ``[]`` with no trace (``DOCKET_NO_TRACE``)."""
     if not first_ts:
         return []
     tracefile = _trace.project_trace_dir(ctx.project) / f"{ctx.session_id}.jsonl"
-    urls: dict[str, str] = {}
-    pending: dict[str, str] = {}
+    found: list[tuple[dict[str, Any], str]] = []
+    pending: dict[str, dict[str, Any]] = {}
     for record in _trace.read_trace(tracefile):
         payload = record.get("payload")
         if (
@@ -336,7 +342,7 @@ def _fetch_sources(ctx: UnitContext, role: str, first_ts: str) -> list[_handoff.
             or record.get("agent_role") != role
             or str(record.get("ts") or "") < first_ts
             or not isinstance(payload, dict)
-            or payload.get("tool") != "fetch"
+            or payload.get("tool") not in tools
         ):
             continue
         call_id = str(payload.get("callId") or "")
@@ -345,14 +351,51 @@ def _fetch_sources(ctx: UnitContext, role: str, first_ts: str) -> list[_handoff.
                 args = _json.loads(payload.get("arguments") or "")
             except (TypeError, ValueError):
                 continue
-            url = args.get("url") if isinstance(args, dict) else None
-            if isinstance(url, str) and url:
-                pending[call_id] = url
+            if isinstance(args, dict):
+                pending[call_id] = args
         elif record.get("event_type") == "tool_result" and call_id in pending:
-            url = pending.pop(call_id)
+            args = pending.pop(call_id)
             if payload.get("executed") and payload.get("ok"):
-                urls[url] = urls.get(url) or str(payload.get("artifact") or "")
+                found.append((args, str(payload.get("artifact") or "")))
+    return found
+
+
+def _fetch_sources(ctx: UnitContext, role: str, first_ts: str) -> list[_handoff.HandoffSource]:
+    """The pages *role*'s hop fetched since *first_ts*: each `fetch` that ran and succeeded, with its
+    URL from the call and its stored copy from the result, once per URL, in first-fetched order."""
+    urls: dict[str, str] = {}
+    for args, artifact in _successful_calls(ctx, role, first_ts, frozenset({"fetch"})):
+        url = args.get("url")
+        if isinstance(url, str) and url:
+            urls[url] = urls.get(url) or artifact
     return [_handoff.HandoffSource(url=url, artifact=path) for url, path in urls.items()]
+
+
+def task_folder(project: str) -> str:
+    """The working folder of a ``workdir`` pod (its Lead's), ``""`` for a pod with a codebase."""
+    if _pod_settings.workspace_kind(project) != WorkspaceKind.workdir:
+        return ""
+    return str(_fleet.meta_get(_pod.member_id(project, "lead"), "workDir", "") or "")
+
+
+def _folder_path(folder: Path, named: str) -> str:
+    """*named*, a ``write``/``edit`` path, as the tool resolved it: against *folder* when relative,
+    and then relative to *folder* when inside it, else absolute."""
+    raw = Path(named).expanduser()
+    resolved = (raw if raw.is_absolute() else folder / raw).resolve()
+    return str(resolved.relative_to(folder)) if resolved.is_relative_to(folder) else str(resolved)
+
+
+def _written_files(ctx: UnitContext, role: str, first_ts: str, folder: str) -> list[str]:
+    """The files *role*'s hop wrote in *folder* since *first_ts*: the paths of its successful
+    `write` and `edit` calls in the task's trace, once each, in first-written order."""
+    root = Path(folder).resolve()
+    paths: dict[str, None] = {}
+    for args, _artifact in _successful_calls(ctx, role, first_ts, frozenset({"write", "edit"})):
+        named = args.get("path")
+        if isinstance(named, str) and named.strip():
+            paths.setdefault(_folder_path(root, named))
+    return list(paths)
 
 
 def build_hop_result(
@@ -409,6 +452,7 @@ def build_hop_result(
     # for the overwhelming majority that never emit one, `_handoff.parse_brief` failing
     # closed on anything else.
     brief = _handoff.parse_brief(hop_output) if hop_ok else None
+    folder = task_folder(ctx.project)
     artifact = _handoff.HandoffArtifact(
         summary=(call.summary if call is not None else "") or hop_output,
         verdict=verdict,
@@ -419,6 +463,7 @@ def build_hop_result(
         diff=diff,
         brief=brief,
         sources=_fetch_sources(ctx, role, first_ts),
+        files_written=_written_files(ctx, role, first_ts, folder) if folder else [],
     )
     served = run_res.model
     if served and run_res.provider and "/" not in served:

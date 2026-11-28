@@ -13,9 +13,16 @@ and two extracted phases, called directly with a hand-built
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
+from tests.support.home import record_isolation_off
+
 from docket.agent.ports import BudgetStop, TurnResult
+from docket.kernel.home import Home, use_home
+from docket.observability import trace as _trace
 from docket.pipeline.domain import gates as _gates
 from docket.pipeline.domain import plan as _orch
 from docket.tasks.application import record as _record
@@ -133,3 +140,40 @@ class TestBudgetOutcomeRaise:
     def test_a_step_clock_stop_reads_timeout(self) -> None:
         got = self._outcome(BudgetStop("time", 30, 31, "step"))
         assert got["raise"] == "timeout"
+
+
+class TestWrittenFiles:
+    """``_written_files`` reads the hop's successful ``write``/``edit`` calls from the task's trace."""
+
+    def _call(self, role: str, tool: str, call_id: str, ok: bool = True, **args: Any) -> None:
+        def event(kind: str, payload: dict[str, Any]) -> None:
+            _trace.trace_event(
+                "demo", "agent:demo:t1", role, kind, json.dumps(payload), task_id="t1"
+            )
+
+        event("tool_call", {"tool": tool, "callId": call_id, "arguments": json.dumps(args)})
+        event("tool_result", {"tool": tool, "callId": call_id, "executed": ok, "ok": ok})
+
+    def test_paths_are_relative_inside_the_folder_absolute_outside_once_each_in_order(
+        self, tmp_path: Path
+    ) -> None:
+        folder = tmp_path / "folder"
+        folder.mkdir()
+        ctx: Any = SimpleNamespace(project="demo", session_id="agent:demo:t1", task_id="t1")
+        with use_home(Home(tmp_path / ".docket")):
+            record_isolation_off(tmp_path / ".docket")
+            self._call("writer", "write", "c1", path="report.md", content="x")
+            self._call("writer", "edit", "c2", path=str(folder / "sub" / "notes.md"))
+            self._call("writer", "write", "c3", path="./report.md", content="y")
+            self._call("writer", "write", "c4", path="/elsewhere/out.md", content="z")
+            self._call("writer", "write", "c5", ok=False, path="denied.md", content="z")
+            self._call("writer", "read", "c6", path="read-only.md")
+            self._call("reviewer", "write", "c7", path="other-role.md", content="z")
+
+            found = _record._written_files(ctx, "writer", "2000-01-01T00:00:00Z", str(folder))
+
+        assert found == ["report.md", "sub/notes.md", "/elsewhere/out.md"]
+
+    def test_no_trace_window_means_no_files(self, tmp_path: Path) -> None:
+        ctx: Any = SimpleNamespace(project="demo", session_id="s", task_id="t1")
+        assert _record._written_files(ctx, "writer", "", str(tmp_path)) == []

@@ -111,6 +111,22 @@ def _hop_rows(ev: _evidence.TaskEvidence) -> list[list[str]]:
     ]
 
 
+def _source_rows(ev: _evidence.TaskEvidence) -> list[tuple[str, str]]:
+    """The one line a folder task adds under its hops: the addresses its hops read and the cited
+    ones nobody read. Nothing for a task with neither."""
+    read, unread = ev.sources or [], ev.unread_citations or []
+    if not read and not unread:
+        return []
+    parts = []
+    if read:
+        stored = sum(1 for s in read if s.stored)
+        parts.append(f"{text.count(len(read), 'address', 'addresses')} read ({stored} stored)")
+    if unread:
+        cited = text.count(len(unread), "cited address", "cited addresses")
+        parts.append(f"{cited} nobody read: {', '.join(escape(u) for u in unread)}")
+    return [("sources", "; ".join(parts))]
+
+
 def _run_rows(run_ids: tuple[str, ...], *, failed_task: bool = False) -> list[tuple[str, str]]:
     """One row per run: its short id, then its state, when it was created and how it ended.
     A failed task's rows leave the error out: the ``why`` field above them words it."""
@@ -383,6 +399,8 @@ def _render_show(
         ui.section("Hops")
         cols = ["HOP", "ROLE", "OK", "VERDICT", "VERIFY", "COMMIT", "TOKENS IN", "TOKENS OUT"]
         ui.table([[escape(c) for c in row] for row in _hop_rows(ev)], cols)
+    if source_rows := _source_rows(ev):
+        ui.fields(source_rows)
     if found.run_ids:
         ui.section("Runs")
         ui.fields(_run_rows(found.run_ids, failed_task=str(record.status) == "failed"))

@@ -18,12 +18,15 @@ from docket.agent.ports import ChatMessage, ChatResponse, TokenUsage, assistant
 from docket.hops.application import driver as _dr
 from docket.hops.application import sweep as _sweep
 from docket.hops.application.driver import DocketDriver
+from docket.kernel.handoff import HandoffArtifact, HandoffSource
 from docket.kernel.home import Home, use_home
 from docket.observability import trace as _trace
 from docket.tasks.application import evidence as _ev
 from docket.tasks.application import queue as _queue
 from docket.tasks.domain import task as _task
 from docket.tasks.domain.task import HopResult
+from docket.teams import fleet as _fleet
+from docket.teams import pod as _pod
 
 SUBJECT = "docket.tasks.application.evidence"
 ROOT = Path(__file__).resolve().parents[4]
@@ -220,6 +223,98 @@ class TestRepoFilesOnTheHop:
             assert _sweep.dispatch_pod("demo")[0].status == "done"
             doc = _ev.task_evidence("demo", str(task.id), "1.1.0")
             assert [d.path for d in doc.directives or []] == ["AGENTS.md"]
+
+
+def _read_hop(*sources: HandoffSource) -> HopResult:
+    return HopResult(
+        role="researcher",
+        member_id="m",
+        ok=True,
+        artifact=HandoffArtifact(summary="read", sources=list(sources)),
+    )
+
+
+def _write_hop(*written: str) -> HopResult:
+    return HopResult(
+        role="writer",
+        member_id="m",
+        ok=True,
+        artifact=HandoffArtifact(summary="wrote", files_written=list(written)),
+    )
+
+
+@contextmanager
+def _folder_task(
+    tmp_path: Path, files: dict[str, str | bytes], hops: list[HopResult], *, kind: str = "workdir"
+) -> Iterator[str]:
+    """A task of pod ``demo`` whose Lead works in a folder holding *files*, with *hops* recorded."""
+    with _seed_pod(tmp_path):
+        folder = tmp_path / "folder"
+        folder.mkdir()
+        for name, content in files.items():
+            data = content if isinstance(content, bytes) else content.encode()
+            (folder / name).write_bytes(data)
+        lead = _pod.member_id("demo", "lead")
+        _fleet.meta_set(lead, "workspaceKind", kind)
+        _fleet.meta_set(lead, "workDir", str(folder))
+        task = _queue.enqueue_task_once("demo", "research", channel="cli")[0]
+        update_task("demo", task.id, hops=hops)
+        yield str(task.id)
+
+
+def _evidence_doc(task_id: str) -> dict[str, Any]:
+    return json.loads(_ev.task_evidence("demo", task_id, "1.1.0").model_dump_json(by_alias=True))
+
+
+class TestFolderSources:
+    def test_two_pages_read_and_three_cited_name_the_one_nobody_read(self, tmp_path: Path) -> None:
+        import jsonschema
+
+        report = (
+            "One (https://a.test/one), two <https://b.test/two>, and a third, "
+            "https://c.test/three.\nOne again: https://a.test/one."
+        )
+        hops = [
+            _read_hop(
+                HandoffSource(url="https://a.test/one", artifact="/cache/1.txt"),
+                HandoffSource(url="https://b.test/two"),
+            ),
+            _write_hop("report.md"),
+        ]
+        with _folder_task(tmp_path, {"report.md": report}, hops) as task_id:
+            doc = _evidence_doc(task_id)
+            assert doc["sources"] == [
+                {"url": "https://a.test/one", "stored": True},
+                {"url": "https://b.test/two", "stored": False},
+            ]
+            assert doc["unreadCitations"] == ["https://c.test/three"]
+            jsonschema.validate(doc, _schema("evidence-v1.1"))
+
+    def test_a_missing_binary_or_oversized_file_is_skipped_and_only_its_cap_is_read(
+        self, tmp_path: Path
+    ) -> None:
+        cap = _ev.CITATION_READ_MAX_BYTES
+        files: dict[str, str | bytes] = {
+            "binary.bin": b"\xff\xfe https://bad.test/x",
+            "big.md": "x" * cap + " https://past-the-cap.test/y",
+            "ok.md": "https://ok.test/z",
+        }
+        hops = [_write_hop("gone.md", "binary.bin", "big.md", "ok.md")]
+        with _folder_task(tmp_path, files, hops) as task_id:
+            assert _evidence_doc(task_id)["unreadCitations"] == ["https://ok.test/z"]
+
+    def test_a_task_with_nothing_to_say_carries_neither_key(self, tmp_path: Path) -> None:
+        with _folder_task(tmp_path, {"r.md": "no addresses"}, [_write_hop("r.md")]) as task_id:
+            doc = _evidence_doc(task_id)
+            assert "sources" not in doc and "unreadCitations" not in doc
+
+    def test_a_code_task_carries_neither_key_even_when_a_hop_read_a_page(
+        self, tmp_path: Path
+    ) -> None:
+        hops = [_read_hop(HandoffSource(url="https://a.test/one"))]
+        with _folder_task(tmp_path, {}, hops, kind="codebase") as task_id:
+            doc = _evidence_doc(task_id)
+            assert "sources" not in doc and "unreadCitations" not in doc
 
 
 def test_schema_check_passes() -> None:

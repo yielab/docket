@@ -765,3 +765,34 @@ def test_a_folder_pod_that_edits_only_its_report_ends_done(
 
     assert w.task(task_id)["task"]["status"] == "done"
     assert (work_dir / "report.md").read_text(encoding="utf-8") == BRIEF
+
+
+def test_a_folder_tasks_evidence_names_the_pages_its_hops_read_and_the_cited_address_nobody_read(
+    world: Callable[..., World],
+    fake_model: Callable[..., FakeModel],
+    local_server: http.server.HTTPServer,
+) -> None:
+    base = f"http://127.0.0.1:{local_server.server_port}"
+    report = f"# Findings\n\nOne ({base}/one), two <{base}/two>, and a third, {base}/three.\n"
+    pipeline = "name: read-then-write\nsteps:\n  - research: researcher\n  - draft: writer\n"
+    reads = [call("fetch", f"r{n}", url=f"{base}/{p}") for n, p in ((1, "one"), (2, "two"))]
+    model = fake_model(
+        script={
+            "researcher": [*reads, say("Read both pages.")],
+            "writer": [write_file("report.md", report), say("report.md is written.")],
+        }
+    )
+    w, _work_dir = workdir_pod(world, model, blueprint="respond", pipeline_yaml=pipeline)
+    w.docket("pod", "set", "fetchDomains", "127.0.0.1", "--pod", w.pod)
+    task_id = w.add_task("Research the pages and write the report")
+
+    w.docket("run", "--pod", w.pod, "--pipeline", str(w.pipeline), "--timeout", "30")
+
+    with w.service() as svc:
+        status, evidence = svc.get(f"/tasks/{w.pod}/{task_id}/evidence")
+    assert status == 200
+    assert evidence["sources"] == [{"url": f"{base}/{p}", "stored": False} for p in ("one", "two")]
+    assert evidence["unreadCitations"] == [f"{base}/three"]
+    shown = " ".join(w.docket("task", "show", task_id, "--pod", w.pod).out.split())
+    assert f"2 addresses read (0 stored); 1 cited address nobody read: {base}/three" in shown
+    assert w.task(task_id)["evidence"]["unreadCitations"] == [f"{base}/three"]

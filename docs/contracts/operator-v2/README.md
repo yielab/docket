@@ -512,6 +512,11 @@ Any other failed task is final until a retry.
 `evidence` answers the evidence document at version 1.1.0, the same object
 `docket task show <id> --json` prints under `evidence`; an unknown task is `404`.
 
+A task of a pod that works in a folder (no `commit`, no `diffStat`) adds two optional keys to the
+document, absent when empty and never present for a task with a codebase: `sources`, the addresses
+its hops read (`{url, stored}`), and `unreadCitations`, the `http` and `https` addresses in the files
+its hops wrote that no hop read. Neither is a verdict about the work.
+
 `diff` answers what the task's branch changed: `task`, `branch`, `baseCommit`, `head`, `patch` (the
 output of `git diff <baseCommit>..<branch>`, cut at 500000 characters with a closing marker line),
 `untracked`, and `worktreePresent`. The branch outlives the worktree. A task that ran in place and

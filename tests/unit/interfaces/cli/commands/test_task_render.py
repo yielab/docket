@@ -23,6 +23,7 @@ from docket.kernel.operator_contract import (
 )
 from docket.observability import trace as _trace
 from docket.platform import write_escalation
+from docket.tasks.application import evidence as _evidence
 from docket.tasks.application import runs as _runs
 from docket.tasks.domain.parts import Worktree
 from docket.tasks.domain.task import HopResult
@@ -373,3 +374,29 @@ class TestShowAFailedTaskLeadsWithTheCause:
             assert sum("wall_clock_timeout_s" in line for line in lines) == 0
             runs = lines[lines.index("Runs") + 1]
             assert "failed" in runs
+
+
+class TestSourcesLine:
+    def _evidence(self, **fields: object) -> _evidence.TaskEvidence:
+        return _evidence.TaskEvidence11.model_validate(
+            {"pod": "demo", "taskId": "t", "status": "done", "hops": [], **fields}
+        )
+
+    def test_the_addresses_read_and_the_cited_ones_nobody_read_are_one_line(self) -> None:
+        ev = self._evidence(
+            sources=[
+                {"url": "https://a.test/one", "stored": True},
+                {"url": "https://b.test/two", "stored": False},
+            ],
+            unreadCitations=["https://c.test/three"],
+        )
+
+        assert task_render._source_rows(ev) == [
+            (
+                "sources",
+                "2 addresses read (1 stored); 1 cited address nobody read: https://c.test/three",
+            )
+        ]
+
+    def test_a_task_with_neither_prints_no_line(self) -> None:
+        assert task_render._source_rows(self._evidence()) == []

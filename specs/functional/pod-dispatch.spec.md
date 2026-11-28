@@ -1664,7 +1664,7 @@ parsing for any verdict-gated step (`parse_verdict`).
 
 ### Structured handoff artifacts
 
-1. Every hop **MUST** produce a typed `HandoffArtifact` -- a Pydantic model with exactly ten
+1. Every hop **MUST** produce a typed `HandoffArtifact` -- a Pydantic model with exactly these
    fields: `summary` (the `summary` of the hop's `handoff` call when it gave one, else the hop's
    full reply text -- always populated), `verdict` (the `handoff` call's `verdict`, else the parsed
    gate marker, for a `VerdictGate`-gated hop; else `None`), `assumptions` and `questions` (the
@@ -1673,7 +1673,8 @@ parsing for any verdict-gated step (`parse_verdict`).
    probe for any hop that changed the tree -- see "Implementer diff producer" below), `diff_ref` (the
    same probe, Implementer hops only), `diff` (the capped text of what a hop that changed the tree
    wrote, `""` otherwise), `brief` (a parsed `TaskBrief`, see "Task brief", else `None`), `sources` (the pages the hop
-   read, requirement 7; `[]` when it fetched none). `HopResult.artifact` **MUST** always be set once a hop is constructed -- a hop built
+   read, requirement 7; `[]` when it fetched none), `files_written` (the files a folder pod's hop
+   wrote, requirement 8; `[]` for every other hop). `HopResult.artifact` **MUST** always be set once a hop is constructed -- a hop built
    without one backfills `HandoffArtifact.from_output(output)` (the raw text as `summary`, every other
    field at its default).
 2. The next hop's prompt **MUST** be composed from the prior hop's *rendered artifact*
@@ -1684,6 +1685,7 @@ parsing for any verdict-gated step (`parse_verdict`).
    `"Assumptions:"` block, a `"Questions:"` block (one `- ` line per item), a
    `"Files changed: ..."` line, a `"Diff ref: ..."` line for each field
    that is set, so the next hop sees structure the raw reply does not carry, and the diff only once.
+   `files_written` is never rendered.
 3. The artifact **MUST** be persisted alongside its hop record (an `artifact` key in the persisted
    `hops[]` entry, `HandoffArtifact.model_dump()`) so `--resume` recovers it exactly, not just the
    raw `output` string. A hop record whose `artifact` is missing or fails to validate **MUST**
@@ -1692,7 +1694,7 @@ parsing for any verdict-gated step (`parse_verdict`).
    artifact carries no verdict falls back to parsing the hop's raw output.
 4. `HandoffArtifact.DROP_ORDER` **MUST** declare a least-valuable-first field-shedding order
    (`diff`, `diff_ref`, `files_changed`, `assumptions`, `questions`, `verdict`, `sources` -- `summary` and `brief` are never
-   included; `summary` is the artifact's minimum viable content) and a `dropped(field)` helper that
+   included, nor is `files_written`; `summary` is the artifact's minimum viable content) and a `dropped(field)` helper that
    returns a copy with *field* reset to empty. The context compiler (`compile_artifact`) walks
    `DROP_ORDER` to budget one hop's carryover against its role's token budget (see "Bounded hop
    prompts").
@@ -1721,6 +1723,16 @@ parsing for any verdict-gated step (`parse_verdict`).
    dump while empty, so a record written before it existed loads and dumps unchanged. Under
    `DOCKET_NO_TRACE` the hop has no trace to read and `sources` is `[]`. The handoff carries
    addresses, never page text.
+8. A folder pod has no git list, so its hop's `files_changed` is `[]`; its artifact **MUST** name
+   what the hop wrote in `files_written` instead. `build_hop_result` fills it for a task of a
+   `workdir`-kind pod only, from the hop's `write` and `edit` calls in the task's trace (same task,
+   same role, at or after the hop's start; the same walk as `sources`): the call's `path` argument,
+   for each call that ran and succeeded, once per path in first-written order, resolved as the tool
+   resolved it (a relative path against the pod's folder) and stored relative to the folder when
+   inside it, else absolute. The call's own `filesChanged` (requirement 6) is a declaration and is
+   not used. `files_written` is never rendered, never shed and omitted from the persisted dump while
+   empty, so what a hop is sent and every repository task's record are unchanged. Under
+   `DOCKET_NO_TRACE` it is `[]`.
 
 ### Implementer diff producer
 
@@ -1744,7 +1756,8 @@ parsing for any verdict-gated step (`parse_verdict`).
    repository); a `codebase` that exists on disk but was never `git init`-ed (the task runs in place,
    see `workspace-structure.spec.md`, and the probe reaches the same conclusion independently); and a
    host with no `git` binary on `PATH` at dispatch time, even against an otherwise-real git
-   repository.
+   repository. A folder pod's hop records what it wrote in `files_written` ("Structured handoff
+   artifacts" requirement 8), not here.
 5. `diff_ref` is the member's current branch as git reports it (`git_current_branch`), the same
    helper the in-place evidence's base-branch lookup uses.
 6. `diff` **MUST** be the tracked changes (`git diff HEAD`) followed by the content of each new
@@ -1849,6 +1862,9 @@ changed, for an external consumer that reads the hop record instead of trace tex
 5. Neither field changes gating. `verify`/`evidence` are record-keeping, read by nothing on the live
    gate-decision path (the `GATE FAILED` carryover and an `input` step's gate report read them to
    compose text, not to decide).
+6. A folder task has no `commit` or `diffStat`; its evidence document names the pages its hops read
+   and the cited addresses nobody read instead ("Evidence v1" requirement 9). That adds no
+   `HopResult` field: it reads each hop's `artifact.sources` and `artifact.files_written`.
 
 ### Hop prompt manifest (ADR 0035)
 
@@ -2381,7 +2397,8 @@ hop records. It scores nothing and carries no dollar figure.
    and may overlap in time.
 6. A hop record that lacks these fields **MUST** still build: `usage`, `trace`, `verify`, `commit`,
    `baseCommit` and `diffStat` are `null`.
-7. **Evidence 1.1.0** (ADR 0025) adds exactly two optional fields and nothing else. `task_evidence`
+7. **Evidence 1.1.0** (ADR 0025) adds two optional fields, `gate` and `directives`; requirement 9
+   adds two more without a new version. `task_evidence`
    **MUST** take the version `"1.1.0"`, the only evidence version; any other version raises `ValueError`.
    `docket task show --json` and `GET /tasks/<pod>/<id>/evidence` **MUST** serve `"1.1.0"`.
 8. Under `"1.1.0"`, `HopEvidence.gate` is `{label, exitCode, reasonsInvalid}`, copied from the hop's
@@ -2392,6 +2409,22 @@ hop records. It scores nothing and carries no dollar figure.
    copies it onto the hop, evidence never recomputes it). A field with nothing to say **MUST** be
    absent from the document, not `null`. The 1.1.0 schema is generated into
    `docs/contracts/evidence-v1.1/schema.json`.
+9. For a task of a `workdir`-kind pod (a folder task), `TaskEvidence` adds two optional fields,
+   additive on 1.1.0 (no version bump). `sources` is a list of `{url, stored}`: every address a hop
+   of the task read (the hops' `artifact.sources`), once each in first-read order, with `stored`
+   `true` when some hop's result kept a copy of the page. `unreadCitations` is a list of strings:
+   every `http` or `https` address in the files the hops' `artifact.files_written` name, in
+   first-found order and once each, that is not the `url` of any entry of `sources`. Addresses
+   are found when the document is built, in the file as it is in the pod's folder then: a match of
+   `https?://` up to the next whitespace, `<`, `>`, quote or backtick, with trailing `.`, `,`, `)`,
+   `]` and `>` removed, and addresses are equal when those strings are equal (no scheme or host case
+   folding, no fragment removal, no other normalisation). A file that is gone, is not a regular
+   file, is not UTF-8 text, or is a relative path that resolves outside the folder is skipped, and
+   at most `CITATION_READ_MAX_BYTES` (1,048,576) bytes of each file are read. Both fields follow
+   the rule of requirement 8 above (absent when empty) and are absent for a task of a pod with a codebase, whose
+   evidence is unchanged; with no trace (`DOCKET_NO_TRACE`) the hops recorded neither list, so both
+   are absent. The document says nothing about whether a quoted sentence is on its page, and
+   no gate reads either field.
 
 ### Sweep workers
 

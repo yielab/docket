@@ -184,6 +184,26 @@
       "title": "HopEvidence11",
       "type": "object"
     },
+    "SourceEvidence": {
+      "additionalProperties": false,
+      "description": "An address a hop of the task read; ``stored`` says a copy of the page was kept.",
+      "properties": {
+        "stored": {
+          "title": "Stored",
+          "type": "boolean"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "stored"
+      ],
+      "title": "SourceEvidence",
+      "type": "object"
+    },
     "TraceLink": {
       "additionalProperties": false,
       "description": "``session`` is the identifier ``docket task trace <ref>`` and the trace reader accept;\n``project`` is the identifier ``GET /traces/<project>`` accepts. ``firstTs``/``lastTs`` are\nthe second-resolution window of this hop's events within that session's file.",
@@ -265,7 +285,7 @@
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "``directives`` is absent, never ``null``, when no hop composed a repository file.",
+  "description": "``directives`` is absent, never ``null``, when no hop composed a repository file.\n``sources`` and ``unreadCitations`` are a folder task's only, and likewise absent when empty.",
   "properties": {
     "directives": {
       "anyOf": [
@@ -293,6 +313,21 @@
       "title": "Pod",
       "type": "string"
     },
+    "sources": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/SourceEvidence"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Sources"
+    },
     "status": {
       "title": "Status",
       "type": "string"
@@ -300,6 +335,21 @@
     "taskId": {
       "title": "Taskid",
       "type": "string"
+    },
+    "unreadCitations": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Unreadcitations"
     },
     "v": {
       "const": "1.1.0",

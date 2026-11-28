@@ -8,16 +8,26 @@ estimate or a dollar figure, and the model carries no score or verdict about the
 
 from __future__ import annotations
 
+import codecs
+import re
+from pathlib import Path
 from typing import Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, SerializerFunctionWrapHandler, model_serializer
 
 from docket.kernel.errors import InvalidInput, NotFound
+from docket.tasks.application import record as _record
 from docket.tasks.application.repository import TaskRepository
-from docket.tasks.domain.task import HopResult
+from docket.tasks.domain.task import HopResult, TaskRecord
 
 EVIDENCE_V1_1: Literal["1.1.0"] = "1.1.0"
 EvidenceVersion = Literal["1.1.0"]
+
+#: The most of one written file read for the addresses it cites; the rest is not looked at.
+CITATION_READ_MAX_BYTES = 1_048_576
+_ADDRESS = re.compile(r"https?://[^\s<>\"'`]+")
+#: What prose puts after an address and the address does not own.
+_TRAILING_PUNCTUATION = ".,)]>"
 
 
 class EvidenceNotFound(NotFound):
@@ -70,6 +80,13 @@ class HopEvidence(_Model):
     trace: TraceLink | None = None
 
 
+class SourceEvidence(_Model):
+    """An address a hop of the task read; ``stored`` says a copy of the page was kept."""
+
+    url: str
+    stored: bool
+
+
 class TaskEvidence(_Model):
     """The shared shape; ``TaskEvidence11`` is the only published document and pins ``v``."""
 
@@ -78,6 +95,8 @@ class TaskEvidence(_Model):
     task_id: str = Field(alias="taskId")
     status: str
     hops: list[HopEvidence]
+    sources: list[SourceEvidence] | None = None
+    unread_citations: list[str] | None = Field(None, alias="unreadCitations")
 
 
 class GateEvidence(_Model):
@@ -107,7 +126,8 @@ class HopEvidence11(HopEvidence):
 
 
 class TaskEvidence11(TaskEvidence):
-    """``directives`` is absent, never ``null``, when no hop composed a repository file."""
+    """``directives`` is absent, never ``null``, when no hop composed a repository file.
+    ``sources`` and ``unreadCitations`` are a folder task's only, and likewise absent when empty."""
 
     v: Literal["1.1.0"] = EVIDENCE_V1_1
     hops: list[HopEvidence11]  # type: ignore[assignment]
@@ -116,8 +136,13 @@ class TaskEvidence11(TaskEvidence):
     @model_serializer(mode="wrap")
     def _omit_absent(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
         data = cast("dict[str, Any]", handler(self))
-        if self.directives is None:
-            data.pop("directives", None)
+        for key, value in (
+            ("directives", self.directives),
+            ("sources", self.sources),
+            ("unreadCitations", self.unread_citations),
+        ):
+            if value is None:
+                data.pop(key, None)
         return data
 
 
@@ -198,6 +223,48 @@ def _directives(hops: list[HopResult]) -> list[DirectiveEvidence]:
     return [DirectiveEvidence(path=p, sha256=d) for p, d in seen]
 
 
+def _written_text(folder: str, named: str) -> str:
+    """The first ``CITATION_READ_MAX_BYTES`` of the file a hop wrote, ``""`` when it is gone, is not
+    a regular file or UTF-8 text, or (a relative path) resolves outside *folder*."""
+    root = Path(folder).resolve()
+    given = Path(named)
+    path = (given if given.is_absolute() else root / given).resolve()
+    if not given.is_absolute() and not path.is_relative_to(root):
+        return ""
+    try:
+        if not path.is_file():
+            return ""
+        with path.open("rb") as handle:
+            data = handle.read(CITATION_READ_MAX_BYTES)
+        cut = len(data) == CITATION_READ_MAX_BYTES
+        return codecs.getincrementaldecoder("utf-8")().decode(data, final=not cut)
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def _folder_sources(project: str, task: TaskRecord) -> tuple[list[SourceEvidence], list[str]]:
+    """``(sources, unreadCitations)`` of a folder task: every address a hop read once, first read
+    first, and every ``http``/``https`` address in the files the hops wrote that no hop read, in
+    first-found order. A code task has neither."""
+    folder = _record.task_folder(project)
+    if not folder:
+        return [], []
+    stored: dict[str, bool] = {}
+    written: dict[str, None] = {}
+    for hop in task.hops:
+        for source in hop.artifact.sources if hop.artifact is not None else ():
+            stored[source.url] = stored.get(source.url, False) or bool(source.artifact)
+        for named in hop.artifact.files_written if hop.artifact is not None else ():
+            written.setdefault(named)
+    unread: dict[str, None] = {}
+    for named in written:
+        for found in _ADDRESS.finditer(_written_text(folder, named)):
+            address = found.group().rstrip(_TRAILING_PUNCTUATION)
+            if address.split("//", 1)[1] and address not in stored:
+                unread.setdefault(address)
+    return [SourceEvidence(url=u, stored=ok) for u, ok in stored.items()], list(unread)
+
+
 def task_evidence(project: str, task_id: str, version: EvidenceVersion) -> TaskEvidence:
     """The one evidence builder: *task_id*'s record in pod *project* as the *version* document.
     Raises ``EvidenceNotFound`` for an unknown task and ``ValueError`` for an unknown version."""
@@ -205,6 +272,7 @@ def task_evidence(project: str, task_id: str, version: EvidenceVersion) -> TaskE
         raise InvalidInput(f"unknown evidence version {version!r}")
     task = TaskRepository.for_pod(project).get(task_id)
     if task is not None:
+        sources, unread = _folder_sources(project, task)
         return TaskEvidence11(
             pod=project,
             task_id=task_id,
@@ -214,5 +282,7 @@ def task_evidence(project: str, task_id: str, version: EvidenceVersion) -> TaskE
                 for hop in task.hops
             ],
             directives=_directives(task.hops) or None,
+            sources=sources or None,
+            unread_citations=unread or None,
         )
     raise EvidenceNotFound(f"no task {task_id!r} in pod {project!r}")

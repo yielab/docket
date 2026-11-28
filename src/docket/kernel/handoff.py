@@ -40,7 +40,12 @@ other field at its default).
   by ``cap_diff``, for any role whose hop changed the tree. All stay at their
   empty default for a ``workdir`` (non-codebase) pod, a workspace that is not a
   git repository, or a host with no ``git`` binary — an honest degrade, never an
-  exception, never a crash mid-dispatch.
+  exception, never a crash mid-dispatch. A ``workdir`` pod's hop keeps what it wrote in
+  ``files_written`` instead (below).
+- ``files_written`` -- a ``workdir`` pod's hop only: the paths its successful ``write``/``edit`` calls
+  named, read from the task's trace like ``sources``; the evidence document reads them to find the
+  addresses a report cites. Never rendered into a prompt, so what a hop is sent does not change.
+  Empty under ``DOCKET_NO_TRACE``.
 - ``assumptions`` / ``questions`` — what the hop's ``handoff`` tool call declared
   (``HandoffCall``); empty for a hop that closed with text alone. A question informs the next hop
   and the operator's view; it never parks a task (a question that needs an answer is a consult).
@@ -246,6 +251,11 @@ class HandoffArtifact(BaseModel):
     #: The pages the hop fetched (see the module docstring); last of the droppable fields, so a
     #: tight budget loses the list before it cuts the summary.
     sources: list[HandoffSource] = Field(default_factory=list, exclude_if=_is_empty)
+    #: The files a hop of a folder (``workdir``) pod wrote, as its successful ``write`` and ``edit``
+    #: calls named them in the task's trace: relative to the folder when inside it, else absolute.
+    #: A folder has no git list, so ``files_changed`` is empty there. Record-keeping for evidence
+    #: only: never rendered, never shed, and ``[]`` (so omitted from the dump) for a repository task.
+    files_written: list[str] = Field(default_factory=list, exclude_if=_is_empty)
 
     #: Least-valuable-first shedding order for a token-budgeted consumer.
     DROP_ORDER: ClassVar[tuple[str, ...]] = (
