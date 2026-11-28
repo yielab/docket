@@ -18,6 +18,10 @@
 >
 > ## ▶ ACTIVE BOARD — WAVE 75-A · Phase 75 (D-93, the direction of ROADMAP §5; ten cards) opened 2026-11-26 · Phase 74 (six cards, the documentation audit's code defects) closed 2026-11-23; Phase 73 (D-92, three cards) closed 2026-11-11; Phase 72 (D-76 amended, two cards) closed 2026-11-09; Phase 71 (triage, 15 of 16 cards) closed 2026-11-08; Phases 69 (D-90) and 70 (D-91) closed 2026-11-07; Phases 67 (D-88) and 68 (D-89) closed 2026-11-06, Phase 66 (D-87) closed 2026-11-05
 >
+> **Phases 77 and 78 are planned** (D-94, accepted by the maintainer 2026-11-27; ROADMAP §5.5): the recipe library
+> goes from 22 to 10 neutral recipes and the Researcher is rebuilt on what the live traces show it uses (nine cards),
+> then six jobs outside software, each on a query that checks the pod's records (seven cards). Their sections are
+> below the active ones; Phase 77 starts when Phase 76's working tree is committed.
 > **Phase 76 opened 2026-11-27** (the maintainer's request after the console audit of that day; no new decision):
 > the console voice. One card wrote the rules (a wordmark, six colour roles, text that fits the terminal) and seven
 > applied them by file owner; a second wave the same day (P76-11 to P76-16) gave a screen four zones in one order and
@@ -426,7 +430,7 @@ integrator · **Size:** M
   `bash scripts/validate-specs.sh` passes.
 - **Gate:** `bash scripts/validate-specs.sh`; `tests/guards/test_cli_invocations_true.py`.
 
-## ▶ PHASE 76 ACTIVE — WAVES 76-A to 76-C · the console voice: one brand, text that fits, no noise (sixteen cards)
+## ▶ PHASE 76 ACTIVE — WAVES 76-A to 76-C · the console voice: one brand, text that fits, no noise (eighteen cards)
 
 > **Trigger:** the maintainer's request of 2026-11-27 (apply every recommendation of the console audit of that day,
 > with a brand and a colour and text discipline of docket's own). The audit ran a new operator's journey in a
@@ -998,9 +1002,60 @@ integrator · **Size:** M
 - **RED test:** the `build` pod without the advice.
 - **Gate:** the per-commit checks; the three test files, `tests/guards` and `tests/architecture` under `timeout 120`.
 
+### P76-17 — Plain mode prints no `·`: a command module never writes the separator
+
+**Status:** DONE 2026-11-27 (2a51bdd1; a Sonnet worker) · **Model:** Sonnet · **Size:** S
+- **Trigger (measured after wave 76-C, 2026-11-27):** `rg -c "·" src/docket/interfaces/cli` counts about 35 literal
+  separators in eight modules (`status.py` 11, `run.py` 7, `render/progress.py` 5, `log.py` 3,
+  `setup_model_provider.py` 3, `agents.py` 2, `task_trace_render.py` 1), so a pipe or `NO_COLOR` gets ASCII
+  symbols (`ok`, `->`) around a non-ASCII separator. `ui.header` already prints `docket - pods` there.
+- **Goal:** every separator a command prints comes from `ui.sep()`; plain output of every command has no `·`;
+  terminal output is byte for byte what it is today.
+- **Non-goals:** a `·` produced below `interfaces/` (listed, not changed); the symbols themselves.
+- **Files:** the modules above; `specs/api/cli-interface.spec.md` "The console voice" (one sentence);
+  a guard in `tests/guards/` beside the console-voice guard.
+- **RED test:** the guard: a string literal with `·` in a module under `interfaces/cli/` other than `render/ui.py`.
+- **Gate:** the per-commit checks; the unit files of the touched modules, `tests/guards`, `tests/architecture`;
+  `bash tests/golden/run.sh verify-all` (a golden may move only by that one character); `tests/e2e`.
+
+- **Done:** thirty printed literals in seven modules go through `ui.sep()`; the guard
+  `test_no_command_writes_the_separator_literally` failed on them and on a planted one; spec 5.25.1; no golden
+  moved. Found and passed to P76-18: the marks `✓ ✗ ▶ ⏸` the progress view and `setup check` write by hand, and
+  guides that quote plain output with the old separator. Not changed: the recipe summary line built in
+  `teams/apply/recipes.py`, below the interface.
+
+### P76-18 — Plain mode prints no hand-written mark: progress and `setup check` ask `ui` for theirs
+
+**Status:** DONE 2026-11-28 (89e9a434; a Sonnet worker) · **Model:** Sonnet · **Size:** M
+- **Trigger (measured by P76-17's worker and an `ast` count, 2026-11-27):** the spec's plain mode carries "only the
+  ASCII symbols `ok`, `x`, `!`, `->`, `-`", yet `render/progress.py` writes `✓ ✗ ▶ ⏸ …` itself (twelve constants;
+  `_closing` finds the mark by searching the line for `✓`), `run.py` writes `▶`, and the five `setup_check*.py`
+  modules print `[red]✗[/red]` fourteen times and `→` twice. With `NO_COLOR` on a terminal, or `--progress` into a
+  file, `docket run` prints `  ✓ implementer 1m 32s - 3.2k tokens`.
+- **Goal:** a mark a command prints comes from `ui` for the current mode: `ok`/`x` for a hop's end, `->` for a
+  start, `!` for a wait, `...` for the start's ellipsis; `setup check` uses the voice's `fail`, `warn` and
+  `success`. Terminal output is byte for byte what it is today. The guides that quote plain output agree with it.
+- **Non-goals:** prose punctuation (an em dash inside a sentence); the recipe summary line built below the
+  interface; the wording of any check.
+- **Files:** `render/ui.py` (a public way to ask for a mark; two new marks), `render/progress.py`,
+  `commands/run.py`, `commands/setup_check*.py`; `specs/api/cli-interface.spec.md` ("Plain mode", "Foreground
+  dispatch progress"); the guard in `tests/guards/test_console_voice.py` (extended to the marks); the raw-markup
+  baseline shrinks; `docs/*.md` blocks that quote plain output.
+- **RED test:** the guard on `✓ ✗ ⚠ → ▶ ⏸` as a string constant outside `render/ui.py`; one unit test of the
+  progress view in plain mode.
+- **Gate:** the per-commit checks; the unit files of the touched modules, `tests/guards`, `tests/architecture`,
+  `tests/integration/interfaces`, `tests/integration/tasks`; the goldens; `tests/e2e`; `tests/agent/truth`.
+
+- **Done:** `ui.mark(name)` is the public accessor (it replaces `_sym`), with three new marks (`start`, `wait`,
+  `ellipsis`); `ui.failure` is a failed row on stdout. The progress view takes a closing line's colour from the
+  event's outcome; the setup doctor's summary counts rows by the failed mark (in plain mode it counted nothing).
+  The guard `test_no_command_writes_a_mark_literally` failed on twenty-nine sites and on a planted one; the
+  raw-markup baseline shrank; spec 5.25.2; three guides quote real plain output; no golden moved. The baseline's three
+  stale entries (two paths that no longer exist, one count already at zero) were deleted after it.
+
 ### P76-10 — An in-turn approval records the deadline it is really denied at
 
-**Status:** TODO · **Model:** Sonnet · **Size:** M
+**Status:** DONE 2026-11-28 (ed720e9b; a Sonnet worker) · **Model:** Sonnet · **Size:** M
 - **Trigger (deterministic defect, found by the wave's real runs):** in `wait` mode `dispatch_tool` blocks for
   `Home.tool_approval_timeout` (120 s) and then denies the call (`governance/approval.py:616-640`), while the approval's
   record is created with `expiresAt` 900 s ahead (`:265`, `Home.approval_timeout`; `ToolContext.approval_expires_at` is
@@ -1023,6 +1078,14 @@ integrator · **Size:** M
 - **RED test:** the `wait` case: today `expiresAt` is 900 s ahead of a call denied at 120 s.
 - **Gate:** the per-commit checks; the two unit files and `tests/architecture` under `timeout 120`; `uv run pytest
   tests/e2e -n 4 -q` (the escalation routes carry `expiresAt`).
+- **Done:** `governance.gate.in_turn_wait(ctx)` is the one length of the wait (the hop's bound, else the home's,
+  cut to what the turn has left); it is the waiter's timeout and, through `approval.expiry_after`, the record's
+  `expiresAt`, for a gated call and an in-turn consult; the waiter's last sleep stops at the deadline. Spec
+  security-gates 3.27.0. Eval: suite `regression`, local endpoint, `team`, base
+  `internal-docs/baselines/evals-v2/3f50f8fe/p71-nightly-local` (the newest run of that suite), threshold no task
+  regressed (`nightly`).
+  Left: a sweep by another process in the last moment can expire the record first (the model is then told
+  `approval_denied`, not `approval_timeout`); a model request in flight when the turn's time ends is not cut.
 
 ### P76-9 — A task's commit leaves out what the run itself generated
 
@@ -1037,6 +1100,409 @@ integrator · **Size:** M
   sets `PYTHONDONTWRITEBYTECODE=1` and nothing else: changes the agent's environment, so it names an eval suite
   first (AGENTS.md step 5); (d) nothing in docket, and `docket init` warns when the repository has no `.gitignore`.
 - **Non-goals until then:** any change to `platform/git.py`.
+
+## ◇ PHASE 77 PLANNED — WAVES 77-A to 77-D · ten neutral recipes and a Researcher built on what it uses (D-94, ROADMAP §5.5; nine cards)
+
+> **Trigger:** the maintainer's acceptance of 2026-11-27 ("yes to everything proposed", with five directions: research
+> stays robust, no recipe fixes a language, what adds no value today is deleted with no legacy kept, recipes reach
+> beyond software, and the audit is measured before it is planned), after the audit of recipes and roles of that day.
+> The rules are ROADMAP §5.5.1; each card quotes the measurement it answers. No new ADR and no contract version bump;
+> the one published schema that changes is the role file's (P77-2).
+> **Starts when Phase 76's working tree is committed:** both phases edit `docs/*.md`,
+> `src/docket/interfaces/cli/commands/task_render.py` and the unit tests of `pod_config_library`.
+> **Waves by file contention:** 77-A = P77-1 and P77-2 in parallel. 77-B = P77-3 and P77-7 in parallel. 77-C = P77-4,
+> P77-5 and P77-6 in parallel. 77-D = P77-8, then the integrator's P77-9.
+> **One owner per wave for the hot spec:** `specs/functional/pod-blueprints.spec.md` belongs to P77-1 in wave A, to
+> P77-3 in wave B and to P77-5 in wave C. Any other card that needs a sentence there reports it to the integrator.
+> **Integrator-owned:** `docs/recipes.md` (generated by `scripts/gen_recipe_docs.py`, once, in P77-9), `TODO.md`,
+> `ROADMAP.md`, `README.md`, `CHANGELOG.md`, `docs/commands.md`.
+> **Workers:** Sonnet, each in a worktree made by hand from `develop`'s head (check `git log -1` against the base
+> before editing; `uv sync --all-extras` in a fresh worktree), own `DOCKET_HOME` and temp directory. Only P77-3,
+> P77-5 and P77-6 call a model endpoint: the local one (check `/slots` is idle first); a hosted run waits for the
+> maintainer's go.
+> **A card that changes what an agent sees or may do** (P77-3, P77-5, P77-6) names its eval suite, its threshold and
+> its base before it starts (`AGENTS.md`, change contract 5).
+> **Not scheduled, each with its trigger:** ROADMAP §5.5.4 (a role's name deciding behaviour, `secure-build`'s vetter,
+> the approval order of `operate`, the jail's loopback).
+
+### P77-1 — Eleven recipes leave the library
+
+**Status:** TODO · **Model:** Sonnet · **Size:** L
+- **Trigger (D-94 choices 1 to 4):** of 22 shipped recipes, 13 are method pipelines for code and none is applied in a
+  pod of the live home. Seven only rearrange model roles, which P75-8 measured as no detectable difference; two name
+  the runner of one language; two have no recorded real run.
+- **Goal:** these directories and their tests are gone: `reflexion`, `cross-family-review`, `explore-then-edit`,
+  `parallel-explore`, `frugal`, `strong-plan-cheap-edit`, `spec-writer`, `anti-tautology`, `mutation`, `spec-first`,
+  `code-intel`. `docket pod recipes` lists the eleven that remain, and `docket init --recipe reflexion` is refused
+  with the valid names.
+- **Non-goals:** any change to a recipe that stays; guide prose (P77-8); `docs/recipes.md` (generated, P77-9); `src/`
+  (check first with `rg` that no module names a deleted recipe: the hits for `mutation` are the verb).
+- **Files:** `src/docket/templates/recipes/<the eleven>/` (delete); `tests/integration/tasks/test_check_recipes.py`
+  (delete: both its subjects are gone); `tests/integration/teams/test_recipe_methodologies.py` (keep the `tdd` cases);
+  `tests/integration/teams/test_recipes.py` (drop the cases of the deleted names);
+  `tests/integration/teams/test_recipe_mcp_servers.py` and
+  `tests/unit/interfaces/cli/commands/test_pod_config_library.py` (both use `code-intel` as the recipe that carries
+  `mcp-servers/`: build that recipe in `tmp_path`, the behaviour stays tested);
+  `tests/fixtures/operator-v2/pod-fetch.json` and `pod-reach.json` (the recipe names they list: re-record the way the
+  test that reads them says); `specs/functional/pod-blueprints.spec.md` (every sentence that names a deleted recipe,
+  and rule 1 of ROADMAP §5.5.1 where shipped recipes are specified; version); `specs/functional/pod-dispatch.spec.md`
+  (one mention of `anti-tautology`).
+- **Acceptance (RED first):** the contract test that compares the two fixtures fails once the directories are gone
+  and passes on the re-recorded files. In a throwaway home `uv run docket pod recipes` prints the eleven names and no
+  other, and `uv run docket init --recipe reflexion` exits non-zero. `rg -n` of each deleted name over `src tests specs
+  evals` returns nothing.
+- **Gate:** per-commit checks; the five test files above by path; the contract test of the two fixtures;
+  `uv run pytest tests/guards -q`; `bash scripts/validate-specs.sh`.
+
+### P77-2 — `toolProfile` leaves the role format
+
+**Status:** TODO · **Model:** Sonnet · **Size:** M
+- **Trigger:** `src/docket/teams/roles.py:9` calls the field "descriptive, never enforced". Nine archetypes carry a
+  string (`coordination`, `research-read-write`, `send-only`) that no code reads; what a role may call is decided by
+  `denied_tools` and `tools`.
+- **Goal:** the field is gone from `RoleArchetype`, from the wire object, from both schema files and from the spec. A
+  role file that still carries `toolProfile` is refused like any unknown key, with no alias. The tools each built-in
+  role is offered in a hop do not change.
+- **Non-goals:** `denied_tools`, `tools`, gates, model classes; the one mention in
+  `specs/functional/pod-blueprints.spec.md` (P77-1's file in this wave: report the line to the integrator).
+- **Files:** `src/docket/teams/builtin_roles.py` (nine entries), `role_schema.py` (`:56`, `:65`, `:72`, `:137`, `:212`),
+  `roles.py` (`:9`, `:415`, `:459`), `config_models.py:43`, `src/docket/templates/schemas/role.schema.json`,
+  `docs/contracts/config-v1/role.schema.json`, `specs/functional/role-archetypes.spec.md` (six mentions; version),
+  and the tests that name the key (`rg -l "toolProfile|tool_profile" tests`: nine files, by a one-shot script).
+- **Acceptance (RED first, `tests/unit/teams/test_role_schema.py`):** a role document with `toolProfile` is refused
+  and the message names the key; the wire object of every built-in archetype has no such key;
+  `tests/integration/agent/role_tools/test_denied_tools.py` passes with no change but the key.
+- **Gate:** per-commit checks; `uv run pytest tests/unit/teams tests/integration/teams/test_archetypes.py
+  tests/integration/agent/role_tools -q`; `uv run pytest tests/architecture -q`; `bash scripts/validate-specs.sh`.
+
+### P77-3 — One `research` recipe, its steps chosen by a measurement
+
+**Status:** TODO · **Model:** Sonnet · **Size:** XL
+- **Trigger:** `research-review` is the most used recipe of the live home: 12 tasks, 67 hops, 3.45 million input tokens,
+  of which the Researcher took 40%, the Writer 28%, the Analyst 15%, the Reviewer 13% and the Lead 4%. The
+  Researcher, the Analyst and the Writer each rewrote the same report file (14, 12 and 21 writes). `web-research`
+  brings a search service and no review; `research-review` brings a review and no search. One eval task covers
+  research (`evals/tasks/capability/research-three-hosts`).
+- **Goal, in order:**
+  1. Two more research tasks in the `capability` suite, built like `research-three-hosts` (fixed public hosts, a
+     hidden check on the facts and on the hosts cited): one whose answer needs two pages combined, one where a
+     tempting claim is on none of the listed pages and the hidden check refuses a report that states it.
+  2. A measurement on the three tasks, three trials each, on the local endpoint, of three pipelines: A, today's
+     (`lead -> researcher -> analyst -> writer -> reviewer`); B, without the Analyst; C, `researcher -> reviewer`, where
+     the Researcher writes the report. Passes and counted tokens per trial, paired by task.
+  3. The recipe `research` ships the shortest pipeline that no longer one beats detectably (a paired interval that
+     excludes zero). It carries `web-research`'s `services/search.yaml`, `searxng/`, `brave/` and `needs`, a Reviewer
+     step with one rework, and no parallel group.
+  4. `research-review` and `web-research` are deleted. `docket setup search searxng|brave` reads its files from the
+     new directory.
+  5. The README says how a report becomes items for a plan of record: the pod declares a record set, the last
+     step adds one row per proposed item, and the plan of record reads `GET /pods/<pod>/records/<set>`. No new code.
+- **Eval contract:** suite `capability`, the three research tasks; base, the commit of step 1 under pipeline A;
+  threshold, the shipped pipeline's paired pass@1 difference against A has an interval that includes zero or is
+  above it, at fewer counted tokens.
+- **Non-goals:** the Researcher's tools and prompts (P77-6); what evidence says about citations (P77-7); parallel
+  Researchers (a pipeline an operator writes); a new record set shipped by the recipe.
+- **Files:** `src/docket/templates/recipes/research/` (new) and the two deleted directories;
+  `src/docket/teams/apply/search.py`, `src/docket/interfaces/cli/commands/setup_search.py`,
+  `src/docket/teams/pod_provisioning.py` (the four places that name the old directory);
+  `evals/tasks/capability/research-three-hosts/task.yaml` and two new task directories; the tests that name either
+  recipe (`rg -l "web-research|research-review" tests`: about a dozen files, the names by a one-shot script, the two
+  fixtures under `tests/fixtures/operator-v2/` re-recorded); `specs/functional/pod-blueprints.spec.md` and
+  `specs/functional/role-archetypes.spec.md` (one mention). The one mention in `pod-dispatch.spec.md` is P77-7's
+  file in this wave: report it.
+- **Acceptance (RED first):** in a throwaway home `docket init --recipe research` gives the roster and the pipeline of
+  the chosen shape and prints the three needs, each with its command; `docket init --recipe web-research` is refused;
+  the search tests pass under the new name; `check-solutions` passes for the three tasks. The handoff carries the
+  measurement table (a task worktree has no `internal-docs/`; the integrator files it).
+- **Gate:** per-commit checks; the renamed test files by path; `uv run pytest evals/tests -n 4 -q`;
+  `uv run python -m evals.evaluator.run check-solutions`; `bash scripts/validate-specs.sh`.
+
+### P77-4 — Two policy packs with one source each: `git-safety` and `outward`
+
+**Status:** TODO · **Model:** Sonnet · **Size:** M
+- **Trigger (D-91, one source per check):** `git-safety-block-destructive` matches a force push, `reset --hard` and a
+  forced `clean` with a regular expression over the text of `bash`; the default policy
+  `src/docket/templates/policies/block-destructive.yaml` already asks for the same three with structured `command:`
+  predicates. `outward`'s `ask-before-send.yaml` names `mcp__outbox__send`, a tool no pod has, while its own README
+  says a `send` asks whatever a policy says.
+- **Goal:** `git-safety` keeps what only it does, as structured predicates: ask before a push that names a protected
+  branch or is made from one (the `branch` predicate stays), block `git branch -D` and `git config --global`.
+  `outward` keeps `send-quota.yaml` alone; its README shrinks to what the recipe brings and points to the guide for
+  the rest (the guide gains it in P77-8).
+- **Non-goals:** `block-destructive`, `secrets-guard`, `no-egress`, the command classifier, how a `send` is approved.
+- **Files:** `src/docket/templates/recipes/git-safety/policies/*.yaml` and `README.md`;
+  `src/docket/templates/recipes/outward/policies/ask-before-send.yaml` (delete) and `README.md`;
+  `tests/integration/teams/test_recipes.py` (the `git-safety` and `outward` cases);
+  `tests/e2e/test_workdir_pod.py` and `tests/support/e2e_workdir.py` (where they apply `outward`);
+  `specs/functional/security-gates.spec.md` (only if it states either policy; version).
+- **Acceptance (RED first):** with `git-safety` applied, `docket pod check "git push origin main" --role implementer`
+  asks and names the recipe's policy; `git branch -D x` and `git config --global user.name x` are blocked by it;
+  `git push --force origin feature` is decided by `block-destructive` and by no policy of the recipe. With `outward`
+  applied to a `respond` pod, a `send` asks with no recipe policy involved and the eleventh send of a day is refused
+  by the quota.
+- **Gate:** per-commit checks; `tests/integration/teams/test_recipes.py`; `uv run pytest tests/e2e/test_workdir_pod.py
+  -q`; `uv run pytest tests/guards -q`.
+
+### P77-5 — `tdd` asks the pod's own check to fail first, and no shipped recipe names a runner or a model
+
+**Status:** TODO · **Model:** Sonnet · **Size:** M
+- **Trigger:** `tdd`'s `check-red` runs `python3 -m pytest -q` and routes `fail` to `green`. A `run` step is `pass` or
+  `fail` by exit code (`specs/functional/pipeline-format.spec.md:395`), so on a repository without that runner, or
+  where it collects nothing, the step reads as red and the guarantee is empty. The live home's code pod is not
+  Python. After P77-1 this is the last `run:` step of a shipped recipe.
+- **Goal:** the pipeline is `red` (Implementer: one failing test and nothing else; `verify: true` with
+  `on: {pass: fail, fail: green}`) then `green` (Implementer, `verify: true`). No `run:` step and no runner's name in
+  the pipeline, the README or the skill. One guard walks every shipped recipe's pipelines: a step's `model` is absent
+  or a class, and no step has `run`.
+- **Check first:** (a) that a mechanical gate's `pass` and `fail` route through `on`, to `fail` and to a later step
+  (the spec lists both labels for a mechanical gate); (b) what `red` does on a pod with no verify command: it must
+  fail the task and name the missing command, never read as red; (c) whether anything runs `verify` on the task's
+  base before the first step. If nothing does, the README's "What it does not do" says that a check which fails
+  before the task also reads as red, and names `docket pod check` as the way to see it first. This card adds no
+  step kind.
+- **Eval contract:** suite `regression` (seven tasks), one trial each on the local endpoint with the recipe applied
+  (a copy of each task with `pod.apply: [tdd]`, not committed); base, the same tasks without it at this card's first
+  commit; threshold, passes not below the base's minus one. Below it after one fix, the recipe is deleted in this
+  card (ROADMAP §5.5.1 rule 3) and the handoff says so.
+- **Non-goals:** a baseline step, a new gate kind, a check on which files the red step touched.
+- **Files:** `src/docket/templates/recipes/tdd/pipeline.yaml`, `README.md`, `skills/test-first/SKILL.md`;
+  `tests/integration/teams/test_recipe_methodologies.py`; `tests/guards/test_shipped_recipes_neutral.py` (new; seen
+  failing on a planted recipe); `specs/functional/pod-blueprints.spec.md` (rule 2 of ROADMAP §5.5.1; version).
+- **Acceptance (RED first, fake model, a repository whose verify command is a shell script):** the red hop leaves
+  the check failing and the task goes on to `green`; the red hop leaves it passing and the task fails with a reason
+  that says the new test passed before the change; a pod with no verify command fails at `red` naming it.
+- **Gate:** per-commit checks; the two test files by path; `uv run pytest tests/guards -q`;
+  `bash scripts/validate-specs.sh`.
+
+### P77-6 — The Researcher reads without a shell
+
+**Status:** TODO · **Model:** Sonnet · **Size:** L
+- **Trigger:** in the live home's research tasks the Researcher made 78 `fetch` calls, 22 `bash` calls, 14 writes to
+  its report, 8 `grep` and 3 searches. Fourteen of the 22 shell calls were `cd <the pod's stored copies> && sed | grep
+  | head`, the rest `date`, `pwd` and `ls`: none computed anything. The Analyst's seven were `ls`, `cat`, `date` and
+  one `curl` to see whether the network answered. No hop message carries the date, and only the Analyst's identity
+  says that a stored copy opens with `read`. The role that reads pages nobody vetted is the one that holds a shell.
+- **Goal, in order, each step green before the next:**
+  1. Every hop's message says today's date (UTC), in its `## Hop` section and the Lead's equivalent, never in the
+     identity layer (the cached prefix must not move every day; load the `docket-context-runtime` skill).
+  2. `read`, `grep` and `glob` open the pod's stored copies by the path a handoff names. Check first:
+     `src/docket/agent/tools/builtins/toolbox.py:85` already adds that directory to the roots of `read` and `grep`;
+     confirm it from a hop whose working directory is the folder, and whether `glob` lists it. The Researcher's
+     identity says so, as the Analyst's does.
+  3. The `researcher` and `analyst` archetypes deny `bash`. They keep `write` and `edit` (their notes and the report
+     are files), `fetch`, the declared services and the records tools.
+- **Eval contract:** suite `capability`, the three research tasks of P77-3 and `hn-digest-records`; base, wave 77-B's
+  head; three trials each on the local endpoint; threshold, no task loses a trial it passed at the base, and no
+  record shows a refused `bash` call. If step 3 misses it after one fix of the prompt, steps 1 and 2 ship, step 3
+  is reverted and the handoff says what the role still needed a shell for.
+- **Non-goals:** the Writer, the Reviewer and the Lead; `fetch` itself and its error texts (they already name the
+  cause); the search service.
+- **Files:** `src/docket/teams/builtin_roles.py` (`researcher` `:142`, `analyst` `:155`);
+  `src/docket/templates/prompts/identity/researcher.md` and `analyst.md` (version bump);
+  `src/docket/hops/application/compose.py` (`_hop_message` `:357`); `toolbox.py:85` only if step 2 finds a gap;
+  `specs/functional/role-archetypes.spec.md` ("Per-role tool sets" and the starter table; version);
+  `specs/functional/pod-dispatch.spec.md` (what a hop is sent: the date); `tests/unit/hops/application/
+  test_compose__hop_message.py`, `tests/integration/agent/role_tools/test_denied_tools.py`; the fixtures under
+  `tests/fixtures/operator-v2/` that list a role's tools, re-recorded.
+- **Acceptance (RED first):** a hop message of each role carries the date once, and two messages of one task built
+  the same day are byte-equal in every layer they shared before; a Researcher hop reads and greps a stored copy by
+  the handoff's path with no shell; `bash` is absent from the tools offered to a Researcher and an Analyst and present
+  for an Implementer.
+- **Gate:** per-commit checks; the two test files by path; `uv run pytest tests/integration/agent/role_tools -q`;
+  `uv run pytest tests/e2e -n 4 -q` (the tools a role is offered are on the wire); `uv run pytest evals/tests -n 4 -q`.
+
+### P77-7 — A folder task's evidence says which cited addresses nobody read
+
+**Status:** TODO · **Model:** Sonnet · **Size:** M
+- **Trigger:** the Reviewer of the live home's research tasks sent back 7 of 13 reviews, most over a citation that did
+  not match the page it named, and once miscounted and withdrew its own objection. A hop's handoff already records
+  each page it read as a typed source (`src/docket/kernel/handoff.py`, `HandoffSource`), and the evidence of a folder
+  task has an empty `commit` and `diffStat` and nothing in their place.
+- **Goal:** for a folder task, `GET /tasks/<pod>/<id>/evidence` and `docket task show` carry `sources` (each address a
+  hop of the task read, and whether its copy is stored) and `unreadCitations` (each http or https address in the
+  files the task's handoffs list as changed that is in no hop's sources). Additive on API 6. A code task's evidence
+  is byte for byte what it is today.
+- **Check first:** how the files a folder task wrote are known without git: the handoff's `filesChanged`. If a hop
+  that wrote a report leaves it empty, stop and report; do not scan the folder.
+- **Non-goals:** a gate on the list (it is evidence a person or a plan of record reads); checking that a quoted
+  sentence is on its page; any change to what a hop is sent.
+- **Files:** `src/docket/tasks/application/evidence.py` (`_hop_evidence` `:124`, `task_evidence` `:201`) and the
+  evidence model it fills; `src/docket/interfaces/cli/commands/task_render.py`; the spec that states the evidence
+  shape (locate it through `specs/README.md`; version) and its schema under `docs/contracts/operator-v2/`;
+  `specs/functional/pod-dispatch.spec.md` ("Hop evidence"); a unit test beside the evidence module and one case in
+  `tests/e2e/test_workdir_pod.py`.
+- **Acceptance (RED first):** a folder task whose hops read two addresses and whose report cites three: the evidence
+  lists the two under `sources` and the third under `unreadCitations`, and `docket task show` says so in one line; a
+  code task's recorded evidence fixture is unchanged.
+- **Gate:** per-commit checks; the unit file by path; `uv run pytest tests/e2e -n 4 -q` (the HTTP API changes);
+  `bash scripts/validate-specs.sh`.
+
+### P77-8 — The guides say what ships
+
+**Status:** TODO · **Model:** Sonnet · **Size:** M
+- **Trigger:** `docs/AGENT-TEAMS.md` "The standard teams of a small business" offers seven departments; four of them
+  rest on `respond`'s send or on `operate`, which have no real run against a real system, and D-93 does not take
+  that market. After waves 77-A to 77-C the guides also name recipes that no longer exist.
+- **Goal:** no guide names a deleted recipe. The departments table is replaced by the jobs that ship with a recorded
+  real run (code, research, a scheduled digest), each with what the operator adds; `respond`'s send and `operate`
+  are described as shapes not yet run against a real system. "A pod reaches a service" gains what `outward`'s README
+  held. "What the roles were measured to do" is not touched.
+- **Non-goals:** `README.md` (report its sentences to the integrator), `docs/recipes.md` and `docs/commands.md`
+  (generated), `docs/QUICK-START-DOCKET.md`'s `secure-build` journey.
+- **Files:** `docs/AGENT-TEAMS.md`, `docs/CONFIGURATION.md`, `docs/SECURITY-SIMPLE.md`, `docs/UNATTENDED-RUNS.md`,
+  `docs/QUICK-START-DOCKET.md` (only a line that names a deleted or changed recipe).
+- **Acceptance:** `rg -n` of each deleted name over `docs README.md`, outside `docs/cycles-ended` and `docs/adr`,
+  returns nothing; every command quoted in a changed guide runs as written in a throwaway home.
+- **Gate:** `uv run pytest tests/guards -q` (a quoted line that starts with `docket <verb>` is read as an
+  invocation); `uv run python scripts/gen_cli_docs.py --check`.
+
+### P77-9 — The close: two real runs and the generated documents
+
+**Status:** TODO · **Model:** Opus (the integrator) · **Size:** M
+- **Goal:** `docs/recipes.md` regenerated; the README's sentences on recipes; `CHANGELOG.md`; ROADMAP's status and
+  the wording of §5.2 gap J (a hosted planner with a local implementer, by model settings); the follow-up line of
+  this file that still names `ops-approval`, a recipe that no longer ships, deleted.
+- **Real run 1:** the `research` recipe on a hosted model in a research pod of the live home, on a question the
+  maintainer names. The task ends `done` and its evidence lists the sources read.
+- **Real run 2:** `tdd` on a repository that is not Python, with that repository's own verify command, on a hosted
+  model: the red step's check is recorded as failed and the green step's as passed.
+- **Reported, not done here (outside this repository):** the onboarding skill recommends recipes this phase deletes
+  and names `ops-approval`; an operations pod's own README states a policy that is not installed; a research pod's
+  Lead was told to add rows to a record set the pod never declared (two refused calls in its trace).
+- **Gate:** the phase-close list of `CLAUDE.md` "Testing budget".
+
+## ◇ PHASE 78 PLANNED — the jobs outside software: a query is a folder pod's check (D-94 choice 6, ROADMAP §5.5.3; seven cards)
+
+> **Trigger:** the maintainer's direction of 2026-11-27 (recipes cover business beyond software) and the research
+> pass of that day: of 26 batch jobs sold outside software, 20 are one of five shapes (extract, produce, watch,
+> reconcile, research) and the rest are a sixth (review each item against a checklist); a report for a third party
+> is never a job of its own, it is the last step of one.
+> **After Phase 77.** P78-1 is the only card that changes `src/` and runs alone. P78-2 to P78-7 are recipes: documents
+> under `src/docket/templates/recipes/<job>/`, one integration test, one task in the `capability` suite. They share no
+> file and run in parallel once P78-1 is merged; the integrator adds each job's row to
+> `specs/functional/pod-blueprints.spec.md` and to the guides.
+> **Each job waits for its real case** (ROADMAP §5.5.1 rule 3): the maintainer names the data or the system, the
+> card's last step runs the job on it with a hosted model, and a job with no recorded run is not merged.
+> **Every job is neutral** (rule 2): its record set, its pipeline and its README name the work, never a trade, a
+> language or a model. Its README lists the trades the research found it sold to and the ones not taken.
+> **What a job never does:** decide about a person (hiring, a grade, a claim), file anything with an authority, or
+> send without a person's approval.
+
+### P78-1 — A pipeline step checks the pod's records with a query that must return no row
+
+**Status:** TODO · **Model:** Sonnet · **Size:** L
+- **Trigger:** a code pod's work is judged by `verify`; a folder pod's is judged by a Reviewer turn. The `records`
+  recipe's `check` step is a model counting rows against the input, and the live home's digest Reviewer spent a full
+  model turn on each of its 11 reviews. Published pipelines get their quality from steps that are not a model
+  (ROADMAP §5).
+- **Goal:** a step with no agent turn and no tokens: `- complete: {check: "SELECT ref FROM entries WHERE amount IS
+  NULL", message: "entries with no amount"}`. It runs one `SELECT` on the read-only connection `rec__query` uses,
+  bounded in rows and time as that tool is. No row is `pass`; any row is `fail`, and the step's report carries the
+  message and the first rows so a rework hop sees them. `on` routes both labels as for a `run` step. `docket pod
+  update` refuses a pipeline with a `check` step on a pod that declares no record set, and refuses anything but a
+  single `SELECT`.
+- **Check first:** how a `run` step is planned and executed (`src/docket/pipeline/domain/step.py`, the short form,
+  `src/docket/hops/application/steps.py`) and the function behind `rec__query`
+  (`src/docket/agent/tools/records_tools.py`); the layer rule (a `domain/` is pure, so the executor in `hops` runs the
+  query and the pipeline domain only describes the step).
+- **Non-goals:** a write, a query over another pod's records, a check on files, a second query language.
+- **Files:** `specs/functional/pipeline-format.spec.md` (the step, in the spec first; version) and
+  `specs/functional/pod-records.spec.md` (who may read); `src/docket/pipeline/domain/step.py` and the short form;
+  the plan and the executor of a step in `src/docket/hops/application/`; `src/docket/templates/schemas/pipeline.schema.json`;
+  a unit test per changed module and one case in `tests/e2e/` on a `routine` pod.
+- **Acceptance (RED first):** a `routine` pod with one set and a pipeline `capture -> complete -> report`: with a row
+  missing its amount the task goes back to `capture` once with the message and the row in its hop message, then
+  fails; with every row complete it reaches `report`; the step's hop record shows no model and no tokens; a `check`
+  that holds an `UPDATE` is refused at `pod update`.
+- **Gate:** per-commit checks; the unit files by path; `uv run pytest tests/architecture -q`;
+  `uv run pytest tests/e2e -n 4 -q`; `bash scripts/validate-specs.sh`.
+
+### P78-2 — `extract`: documents in a folder become checked rows
+
+**Status:** BLOCKED (needs P78-1 merged, and the real case: a folder of the maintainer's own documents) · **Model:** Sonnet · **Size:** L
+- **Trigger:** the job with the firmest prices by the unit in the research (a lease, a page of records, an invoice).
+  `records` is its skeleton with three placeholder columns and a Reviewer that counts.
+- **Goal:** the recipe `extract` for a `routine` pod: a record set whose columns the operator edits, with `source`
+  (the file a row came from) and `page`; a pipeline `capture` (Analyst: one row per item, each with its source) ->
+  `complete` (P78-1: required fields present, the key unique) -> `tie` (P78-1: the totals the operator names agree)
+  -> `report` (Writer: `rec__export`, the rows never pass through the model). `records` is deleted in this card and
+  its tests move to the new name.
+- **Mirrors:** invoices and receipts, leases, forms, survey answers, catalogue rows. Not taken: medical coding, a
+  claim's decision, anything filed with an authority.
+- **Acceptance:** fake-model integration test of the three outcomes (complete, a missing field sent back once,
+  totals that do not tie); a `capability` task with a hidden check on the rows; the real run named in the status.
+
+### P78-3 — `watch`: a source on a schedule becomes rows and a digest
+
+**Status:** BLOCKED (needs P78-1 merged, and the real case: a second source the maintainer names) · **Model:** Sonnet · **Size:** L
+- **Trigger:** `hacker-news` is this job with one source built in: eight tasks in the live home, an e2e test and an
+  eval task. ROADMAP §5.2 gap K asks for two more sources that are not a public example.
+- **Goal:** build the second source by copying `hacker-news`; what the two share becomes the recipe `watch` (the set
+  with `id`, `title`, `url`, `captured`, `summary`; the digest pipeline; the weekly report routine; a `complete` step
+  of P78-1 for rows with no address, day or summary), and each source is one service document under it. The name
+  `hacker-news` is deleted; its e2e test and its eval task move to `watch`.
+- **Mirrors:** competitor prices, public tenders and grants, regulatory pages, mentions. Not taken: a source behind
+  OAuth, a page whose terms forbid storing it (the README says to read them).
+- **Acceptance:** the moved e2e test and eval task pass; a second eval task on the second source; the real run on it
+  for one scheduled week.
+
+### P78-4 — `produce`: a deliverable from a brief, every requirement answered from a source
+
+**Status:** BLOCKED (needs P78-1 merged, and the real case: a brief and its source library) · **Model:** Sonnet · **Size:** L
+- **Trigger:** the second shape by payment evidence: a proposal or a grant draft from an answer library, catalogue
+  text, a translation against a glossary. No shipped recipe drafts anything but a research report.
+- **Goal:** the recipe `produce` for a folder pod: a set `requirements` (`ref`, `text`, `answer`, `source`), a
+  pipeline `list` (Analyst: one row per requirement of the brief) -> `draft` (Writer: the deliverable, and each row's
+  `answer` and `source`) -> `covered` (P78-1: no requirement without an answer and a source) -> `review` (Reviewer,
+  one rework) -> an `input` step where a person accepts the deliverable.
+- **Mirrors:** proposals and grant drafts, catalogue descriptions, translations with a glossary. Not taken: text
+  written for a search engine in volume, a court filing, an application whose funder refuses generated text.
+- **Acceptance:** fake-model integration test (a requirement left unanswered goes back to `draft` once); a
+  `capability` task whose hidden check reads the deliverable against the brief; the real run.
+
+### P78-5 — `reconcile`: two sets compared by a query, each difference explained
+
+**Status:** BLOCKED (needs P78-1 merged, and the real case: two exports of one system) · **Model:** Sonnet · **Size:** M
+- **Trigger:** firm but few examples in the research (a monthly close from files, e-invoices against a ledger); it
+  is the job where the model must not compute.
+- **Goal:** the recipe `reconcile` for a `routine` pod: two sets the operator fills (P78-2's `capture`, or rows a
+  service returns), a set `differences` (`key`, `kind`, `explanation`), a pipeline `match` (Analyst: adds one
+  `differences` row per result of the query the README gives, never its own arithmetic) -> `explained` (P78-1: no
+  difference without an explanation; and no difference the query finds that is not in the set) -> `report`.
+- **Mirrors:** bank lines against invoices, e-invoices against a ledger, stock against orders. Not taken: a bank
+  feed (OAuth), filing the result.
+- **Acceptance:** fake-model integration test (a difference left out fails `explained`); a `capability` task with
+  planted differences; the real run.
+
+### P78-6 — `review`: every item judged against a checklist, a sample to a person
+
+**Status:** BLOCKED (needs P78-1 merged, and the real case: documents and the checklist the maintainer already uses) · **Model:** Sonnet · **Size:** M
+- **Trigger:** the shape the six-shape hypothesis missed, and the one with the weakest checks and the heaviest
+  rules: a contract against a playbook, a document against a checklist. Its only checks with no model are that every
+  item was judged against every criterion, and a sample a person re-reads.
+- **Goal:** the recipe `review` for a `routine` pod: a set `findings` (`item`, `criterion`, `verdict`, `reason`,
+  `quote`), a checklist as a skill the Reviewer reads, a pipeline `judge` (Reviewer: one row per item and
+  criterion) -> `covered` (P78-1: no item without a row for each criterion) -> `sample` (an `input` step: a person
+  confirms or corrects the rows the README's query picks) -> `report`.
+- **Mirrors:** contracts against a playbook, documents against a policy, a change against a security checklist.
+  Not taken, and the README says why: screening people for a job, a final grade, a claim or coverage decision.
+- **Acceptance:** fake-model integration test (an item with a criterion missing fails `covered`; a corrected sample
+  row reaches the report); a `capability` task; the real run.
+
+### P78-7 — `upkeep`: scheduled maintenance of a repository under its own check
+
+**Status:** BLOCKED (needs the real case: a repository of the maintainer's and one class of upkeep) · **Model:** Sonnet · **Size:** M
+- **Trigger:** what every product gallery ships for code, and the classes with measured acceptance: stale
+  documentation, dead code, a failing or unstable check, a mechanical migration. docket has the pod, the gate, the
+  branch per task and the budget, and no routine that queues such a task.
+- **Goal:** the recipe `upkeep` for a `build` pod: routines that queue one task each on a schedule, their
+  descriptions naming the class and the boundary (one directory, one kind of change), on the pod's pipeline and its
+  own `verify`. Check first that a `kind: routine` document fires on a `codebase` pod (nothing in
+  `src/docket/tasks/application/routines.py` reads the workspace kind; there is no recorded run).
+- **Mirrors:** the upkeep a maintenance retainer sells. Not in the first cut: dependency upgrades (the class with the
+  weakest evidence).
+- **Acceptance:** an integration test that a routine queues its task on a code pod and the task runs the pod's
+  pipeline; the real run for two scheduled weeks, with how many branches a person merged.
 
 ## ◇ FOLLOW-UPS WITH TRIGGERS (not cards; triage when a trigger fires)
 

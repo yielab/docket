@@ -60,6 +60,17 @@ longer written. Routines are unchanged. `docket pod validate` now refuses any `s
 
 ### Changed
 
+- **The console speaks in one voice (Phase 76).** Every screen prints in one order: a title (`docket · <noun>`),
+  the answer, what needs attention, and one `→ Next:` line. A standing condition (no model endpoint, the sandbox
+  off, nothing notifying beyond the console) is one line, shown only where it matters, three at most. On a
+  terminal `docket run` replaces a hop's start line with its result; a pipe gets plain ASCII symbols and no
+  colour (`NO_COLOR`, `TERM=dumb`, and `FORCE_COLOR` to keep colour in a pipe). Ids are short
+  (`task-7b4cf8b1-9537`), paths relative, token totals read `9.2k`. `docket status` draws the budget as a bar and
+  `status --history` a trend; `docket init` and `docket run` draw the pipeline; the first `docket setup` shows the
+  wordmark and a checklist. `docket pod show` lists only settings that differ from the default and
+  `docket task trace` reads as a story (`--all` on either for everything); `docket task show` leads with why a
+  task failed; `docket pod check TEXT` no longer needs `--role`; a bare `docket setup provider` lists the
+  providers. `--json` shapes, exit codes and HTTP API 6 are unchanged: only human text moved.
 - **docket says what it is for: running AI agents unattended, under your rules, on the record.** The README,
   the documentation index, the package description, the CLI tagline (`delegate · cap · verify · record`) and
   the A2A card carry the line the maintainer accepted on 2026-11-27. The README gains "Built for runs nobody
@@ -90,6 +101,17 @@ longer written. Routines are unchanged. `docket pod validate` now refuses any `s
 
 ### Fixed
 
+- **`docket init` leaves the sandbox on when its last question is cancelled.** Isolation is recorded right after
+  the pod is provisioned; before, Ctrl-C at the optional desktop-notification question ended `init` with the
+  sandbox off and nothing saying so. No answer to that question now means no.
+- **An approval asked during a turn shows the deadline it is really denied at.** The record of an approval a
+  running turn waits on carried an expiry fifteen minutes ahead while the wait denied the call after two, so
+  `docket run`, the inbox and the escalation routes of the API showed a deadline that did not hold. The record now
+  expires when the waiter denies it, and the wait never lasts longer than the turn has left. A parked approval is
+  unchanged.
+- **A task that failed after unanswered approvals says so.** `run`, `inbox`, `task list` and `task show` name the
+  approvals nobody answered first and the time limit that then ended the turn second; before, they blamed the
+  limit alone.
 - **An identity prompt override reaches the agent.** A `prompts/identity/<role>.md` in the pod overlay or the
   operator's configuration was named in the hop's prompt manifest while `SOUL.md` kept the shipped text; a
   built-in or starter role's `SOUL.md` is now rendered from the resolved prompt. With no override nothing changes.
