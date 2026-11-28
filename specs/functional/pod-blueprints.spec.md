@@ -1,6 +1,6 @@
 # Pod Blueprints Specification
 
-**Version**: 4.18.0
+**Version**: 4.19.0
 **Status**: Implemented
 **Last Updated**: 2026-11-28
 
@@ -120,7 +120,7 @@ This specification does NOT cover:
     archetype (`role-archetypes.spec.md`, "Starter library" requirement 70), so the shape needs no
     role file; the send tool the Actor holds is the operator's role overlay's to name.
 71. A shipped recipe **MUST** carry only what a blueprint cannot. `outward` is `respond`'s policy
-    pack (`ask` before every `send` tool, a send quota) and a README; it ships no pipeline, no
+    pack (a send quota; a `send` already asks whatever a policy says) and a README; it ships no pipeline, no
     `roles/` directory and no members. A deploy-shaped command asks whatever the role, through the
     built-in high-risk classes (security-gates.spec.md, "High-risk action classes"), so `operate`
     needs no recipe for its Operator. `intake` stays: an intake step on a `build` pod.
@@ -131,8 +131,9 @@ This specification does NOT cover:
 73. **A shipped recipe is neutral.** It **MUST NOT** name a programming language, a test runner
     or a provider's model. A command it needs is the pod's own `verify` or one the operator
     declares; a step's `model` is a class (`cheap`, `strong`). The same holds for a business: a
-    job is named after the work (`extract`), never after a trade or a department. The one
-    exception today is `tdd`'s `check-red`, which names a runner (see "The recipe library").
+    job is named after the work (`extract`), never after a trade or a department.
+    `tests/guards/test_shipped_recipes_neutral.py` fails when a shipped recipe's pipeline has a
+    `run` step or a step `model` that is not a class.
     The shipped library is `git-safety`, `hacker-news`, `intake`, `no-egress`, `outward`,
     `records`, `research`, `secrets-guard`, `secure-build` and `tdd`, and
     a name outside it is an unknown recipe (requirement 8 of "Pod manifests: apply").
@@ -720,21 +721,22 @@ requirement 1). The shipped library groups by what a directory contains, not by 
 | --- | --- | --- |
 | Team | `secure-build` | roles (`security-vetter`, read-only) + policies + members + pipeline + skills (`security-review`) |
 | Team | `research` | members (`researcher`, `analyst`, `writer`, `reviewer`) + pipeline: `lead` -> `researcher` -> `analyst` -> `writer` -> `reviewer` (APPROVE/REQUEST-CHANGES, one rework to the Writer); `services/search.yaml` and the `needs` `fetch-hosts`, `search-host`, `isolation` |
-| Policy pack | `outward` | policies only: ask before every `send` tool, and a send quota, for a `respond` pod; no MCP server ships, the README shows the server shapes and how the operator's role overlay names the Actor's send tool |
-| Policy pack | `git-safety` | policies only |
+| Policy pack | `outward` | policies only: a send quota for a `respond` pod (a `send` already asks whatever a policy says); no MCP server ships |
+| Policy pack | `git-safety` | policies only: ask before a push that names or is made from a protected branch, block `git branch -D`, block `git config --global` |
 | Policy pack | `no-egress` | policies only |
 | Policy pack | `secrets-guard` | policies only |
-| Methodology | `tdd` | no added members; skills (`test-first`); a pipeline: `red` (Implementer writes one failing test) -> `check-red` (a `run` command step routed `on: {pass: fail, fail: green}`, so an unexpectedly passing test fails the task outright) -> `green` (Implementer, its own verify command) |
+| Methodology | `tdd` | no added members; skills (`test-first`); `settings` (`requireVerify`); a pipeline: `red` (Implementer writes one failing test; `verify: true` routed `on: {pass: fail, fail: green}`, so the pod's own verify command must fail, and a passing one fails the task) -> `green` (Implementer, the same verify command). A pod with no verify command fails at `red` naming it |
 | Methodology | `intake` | members (`reviewer`); a pipeline: `lead` (Lead writes a typed brief and ends with one of READY, NEEDS-INPUT, REJECT, routed with `on:`) -> `ask` (an `input` step that puts the brief's questions to the operator and returns to `lead`, at most three times) -> `build` (Implementer, its own verify command) -> `review` (Reviewer, APPROVE/REQUEST-CHANGES, bounded rework to `build`) |
 
 A policy pack's `pod.yaml` carries `kind: pod`, `name`, and `description` only (no `members`,
 `settings`, or `pipeline` key); applying one to any pod changes no
 roster and no dispatch step. A policy pack's guardrails narrow what a role already in that pod's
 own pipeline may do. Every policy pack states its rules with the policy engine's structured
-predicates (`tool`, `path`, `branch`, `anyOf`), not free text, so a pack's guardrail fires on the
-call itself: `git-safety` blocks force-push, hard reset, forced clean, forced branch delete, forced
-checkout, and a global git config edit, and asks before a push that names or is made from a
-protected branch (`main`/`master`/`production`/`prod`); `no-egress` asks before a bash-run network
+predicates (`tool`, `path`, `branch`, `command`, `anyOf`), not free text, so a pack's guardrail fires on the
+call itself: `git-safety` asks before a push that names or is made from a protected branch
+(`main`/`master`/`production`/`prod`) and blocks a forced branch delete (`git branch -D`) and a
+global git config edit (a force-push, a hard reset and a forced clean are the default policy
+`block-destructive`'s, not the pack's); `no-egress` asks before a bash-run network
 client, a package install, or a `fetch` call; `secrets-guard` blocks a write/edit whose path looks
 like a credential file (`.env`, `.pem`, `.key`, `id_rsa`, `.p12`) or whose rendered text carries a
 private-key header, an AWS access-key id shape, or a bearer-token shape (a hop's output is
@@ -743,13 +745,10 @@ built-in high-risk classes apply to every tool that acts (security-gates). `secu
 of `{tool, path}` pairs plus a `matches` for text) rather than free-text matching.
 
 Each methodology recipe is expressed only with the dialect `pipeline-format.spec.md` defines
-(`verify`, `verdict`, `on:` with `max`, `parallel`, `run:`, `model:`, `input`, and the manifest's
+(`verify`, `verdict`, `on:` with `max`, `parallel`, `model:`, `input`, and the manifest's
 `settings`); a recipe adds no pipeline or manifest field. Every recipe's own `README.md` names the
 practice, its one-line source idea, what docket's gates make structural about it (as opposed to
-merely advisory), and how to undo it. `tdd`'s `check-red` step runs the literal shell command
-`python3 -m pytest -q`: a step's `run` field carries no `${var}`-style interpolation (only a
-step's own `instructions` does), so it cannot reference a pod's own verify command, and the
-recipe's README says to edit the line by hand for a project whose test runner differs.
+merely advisory), and how to undo it.
 
 ## Interface Contracts
 

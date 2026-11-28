@@ -1,8 +1,8 @@
 # CLI JSON Output Shapes
 
-**Version**: 6.0.2
+**Version**: 6.0.3
 **Status**: Complete. The shapes were checked against the commands run with `--json` in a throwaway `DOCKET_HOME` and against their code; shapes that need a live run or a hand-built state (run records, pending approvals) were checked against the code alone.
-**Last Updated**: 2026-11-27
+**Last Updated**: 2026-11-28
 
 ## Purpose
 
@@ -667,7 +667,7 @@ snake_case.
   "status": "needs_review",
   "reviewCode": "c8ce5ddc7dee5024",
   "items": [
-    { "kind": "pipeline-step", "name": "check-red", "runs": "python3 -m pytest -q" }
+    { "kind": "pipeline-step", "name": "check", "runs": "make check" }
   ]
 }
 ```
