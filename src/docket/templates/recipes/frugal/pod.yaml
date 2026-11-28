@@ -1,9 +1,0 @@
-kind: pod
-name: frugal
-description: >-
-  A token cap and cheap-tier planning and review: an ordinary build that stops at the pod's
-  budgetTokens instead of running on.
-members: [reviewer]
-settings:
-  budgetTokens: 1000000
-  turnTimeoutS: 600

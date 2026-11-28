@@ -48,9 +48,6 @@ RECIPES_DIR = _templates.RECIPES_DIR
 REQUIRED_RECIPES = (
     "secure-build",
     "research-review",
-    "explore-then-edit",
-    "strong-plan-cheap-edit",
-    "parallel-explore",
     "web-research",
     "outward",
 )
@@ -528,11 +525,26 @@ def test_recipes_show_unknown_name_exits_1_naming_both_scopes(tmp_path: Path) ->
 
 def test_a_recipe_step_env_survives_apply_and_export(tmp_path: Path) -> None:
     project = "envpod"
+    recipe = tmp_path / "recipe"
+    recipe.mkdir()
+    (recipe / "pod.yaml").write_text("kind: pod\nname: envcheck\n", encoding="utf-8")
+    (recipe / "pipeline.yaml").write_text(
+        "kind: pipeline\n"
+        "name: envcheck\n"
+        "steps:\n"
+        "  - build: implementer\n"
+        "  - check-score:\n"
+        "      env:\n"
+        '        THRESHOLD: "80"\n'
+        '        SCORE_CMD: "scorer"\n'
+        "      run: 'true'\n",
+        encoding="utf-8",
+    )
     with _seed_fixture_pod(tmp_path / "source", project):
-        _write.apply(_pod_apply.plan_apply(project, RECIPES_DIR / "mutation"))
+        _write.apply(_pod_apply.plan_apply(project, recipe))
         export_dir = tmp_path / "exported"
         assert _pod_cli("export", str(export_dir), "--pod", project).exit_code == 0
         result = _loaded(export_dir / "pipeline.yaml")
         assert result.spec is not None, result.errors
-        step = next(s for s in result.spec.steps if s.id == "check-mutation-score")
-        assert step.env == {"MUTATION_THRESHOLD": "80", "MUTATION_CMD": "mutmut"}
+        step = next(s for s in result.spec.steps if s.id == "check-score")
+        assert step.env == {"THRESHOLD": "80", "SCORE_CMD": "scorer"}

@@ -1,8 +1,8 @@
 # Pod Blueprints Specification
 
-**Version**: 4.16.2
+**Version**: 4.17.0
 **Status**: Implemented
-**Last Updated**: 2026-11-27
+**Last Updated**: 2026-11-28
 
 ## Purpose
 
@@ -124,6 +124,18 @@ This specification does NOT cover:
     `roles/` directory and no members. A deploy-shaped command asks whatever the role, through the
     built-in high-risk classes (security-gates.spec.md, "High-risk action classes"), so `operate`
     needs no recipe for its Operator. `intake` stays: an intake step on a `build` pod.
+72. **A shipped recipe is a job, a policy pack or a check.** A job names what is delegated, the
+    check that judges it without a model, and its limits. A rearrangement of model roles (which
+    role plans, which reviews, which model runs a step) is not a recipe: it is a pipeline an
+    operator writes, or a model setting (`docket setup model set`).
+73. **A shipped recipe is neutral.** It **MUST NOT** name a programming language, a test runner
+    or a provider's model. A command it needs is the pod's own `verify` or one the operator
+    declares; a step's `model` is a class (`cheap`, `strong`). The same holds for a business: a
+    job is named after the work (`extract`), never after a trade or a department. The one
+    exception today is `tdd`'s `check-red`, which names a runner (see "The recipe library").
+    The shipped library is `git-safety`, `hacker-news`, `intake`, `no-egress`, `outward`,
+    `records`, `research-review`, `secrets-guard`, `secure-build`, `tdd` and `web-research`, and
+    a name outside it is an unknown recipe (requirement 8 of "Pod manifests: apply").
 
 ### Workspace kind and the working directory
 
@@ -712,19 +724,11 @@ requirement 1). The shipped library groups by what a directory contains, not by 
 | Policy pack | `git-safety` | policies only |
 | Policy pack | `no-egress` | policies only |
 | Policy pack | `secrets-guard` | policies only |
-| Tooling | `code-intel` | `mcp-servers` only: `ast-grep` and `language-intel`, both declared `access: read` with a tool allowlist |
 | Methodology | `tdd` | no added members; skills (`test-first`); a pipeline: `red` (Implementer writes one failing test) -> `check-red` (a `run` command step routed `on: {pass: fail, fail: green}`, so an unexpectedly passing test fails the task outright) -> `green` (Implementer, its own verify command) |
-| Methodology | `spec-first` | members (`writer`, `reviewer`); skills (`writing-a-spec`); a pipeline: `spec` (Writer) -> `approve-spec` (Reviewer, APPROVE/REQUEST-CHANGES, bounded rework to `spec`) -> `build` (Implementer, its own verify command) -> `review` (Reviewer, APPROVE/REQUEST-CHANGES, bounded rework to `build`) |
-| Methodology | `reflexion` | members (`reviewer`); a pipeline: `build` (Implementer, its own verify command) -> `critique` (Reviewer, APPROVE/REQUEST-CHANGES, bounded rework to `build`, two cycles) |
-| Methodology | `frugal` | members (`reviewer`); `settings` (`budgetTokens`, `turnTimeoutS`); a pipeline: `plan` (Lead, `model: cheap`) -> `build` (Implementer, its own verify command) -> `review` (Reviewer, `model: cheap`, APPROVE/REQUEST-CHANGES, bounded rework to `build` by its own `on:` bound) |
-| Methodology | `spec-writer` | no added members; a pipeline: `write-tests` (Implementer, `model: openai/gpt-4.1-mini`, custom instructions for test writing) -> `build` (Implementer, `model: anthropic/claude-sonnet-4-6`, its own verify command) |
-| Methodology | `cross-family-review` | members (`reviewer`); a pipeline: `build` (Implementer, `model: anthropic/claude-sonnet-4-6`, its own verify command) -> `review` (Reviewer, `model: openai/gpt-4.1-mini`, APPROVE/REQUEST-CHANGES, bounded rework to `build`) |
-| Methodology | `anti-tautology` | no added members; a pipeline: `plan` (Lead) -> `build` (Implementer, its own verify command) -> `check-tests-fail-on-base` (a `run` command step that runs the test files added or changed since `DOCKET_BASE_COMMIT` in a disposable worktree of that commit and fails the task if they pass there; overridable through the step's `env:` entries `ANTI_TAUTOLOGY_GLOB`/`ANTI_TAUTOLOGY_RUNNER`) |
-| Methodology | `mutation` | no added members; a pipeline: `plan` (Lead) -> `build` (Implementer, its own verify command) -> `check-mutation-score` (a `run` command step that runs `mutmut`, which must be installed, over the source files changed since `DOCKET_BASE_COMMIT` and fails the task below `MUTATION_THRESHOLD`, default 80, with `MUTATION_THRESHOLD`/`MUTATION_CMD` declared in the step's `env:`; scoped by file, not by line) |
 | Methodology | `intake` | members (`reviewer`); a pipeline: `lead` (Lead writes a typed brief and ends with one of READY, NEEDS-INPUT, REJECT, routed with `on:`) -> `ask` (an `input` step that puts the brief's questions to the operator and returns to `lead`, at most three times) -> `build` (Implementer, its own verify command) -> `review` (Reviewer, APPROVE/REQUEST-CHANGES, bounded rework to `build`) |
 
 A policy pack's `pod.yaml` carries `kind: pod`, `name`, and `description` only (no `members`,
-`settings`, or `pipeline` key), and so does `code-intel`'s; applying one to any pod changes no
+`settings`, or `pipeline` key); applying one to any pod changes no
 roster and no dispatch step. A policy pack's guardrails narrow what a role already in that pod's
 own pipeline may do. Every policy pack states its rules with the policy engine's structured
 predicates (`tool`, `path`, `branch`, `anyOf`), not free text, so a pack's guardrail fires on the

@@ -1984,8 +1984,7 @@ counts to attribute usage to.
      through a temporary index (`git_snapshot_commit`), leaving the index, the branch and the working
      tree untouched; a tree equal to HEAD's yields HEAD itself.
    - A failure of either **MUST** leave `commit` `None` (never the unpinned HEAD), so a check step
-     receives an empty `DOCKET_HEAD_COMMIT` and fails instead of comparing the base to itself. The
-     shipped `anti-tautology` and `mutation` recipes **MUST** fail on an empty `DOCKET_HEAD_COMMIT`.
+     receives an empty `DOCKET_HEAD_COMMIT` and fails instead of comparing the base to itself.
 
 ### Task preparation (ADR 0029)
 

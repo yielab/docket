@@ -16,7 +16,6 @@ import pytest
 from tests.support.cli import invoke_pod
 from tests.support.pods import build_pod
 
-import docket.kernel.templates as _templates
 from docket.agent.tools import mcp_tools as _mt
 from docket.agent.tools import mcp_types as _mcp_types
 from docket.agent.tools.builtins.toolbox import ToolOutcome
@@ -187,14 +186,6 @@ def test_validate_rejects_a_malformed_server_document(tmp_path: Path) -> None:
     assert len(errors) == 1
 
 
-def test_code_intel_validates_and_plans() -> None:
-    directory = _templates.RECIPES_DIR / "code-intel"
-
-    assert _config_docs.validate_directory(directory) == []
-    plan = _pod_apply.plan_apply("shop", directory)
-    assert any(i.kind == "mcp-server" for i in plan.items)
-
-
 _ISOLATE_DOC = _SERVER_DOC.replace("name: fakesrv", "name: freesrv") + "isolate: false\n"
 
 
@@ -224,12 +215,6 @@ def test_the_plan_summary_carries_no_unjailed_note(
     _render_apply.render_apply_plan(_pod_apply.plan_apply("shop", directory))
     assert "unjailed" not in capsys.readouterr().out
     assert "unjailed" not in _recipes.summarize_recipe(directory).render()
-
-
-def test_code_intel_servers_declare_no_isolate_key() -> None:
-    directory = _templates.RECIPES_DIR / "code-intel"
-    for path in (directory / "mcp-servers").glob("*.yaml"):
-        assert "isolate" not in path.read_text(encoding="utf-8")
 
 
 def _acting_recipe(tmp_path: Path, tools: str) -> Path:

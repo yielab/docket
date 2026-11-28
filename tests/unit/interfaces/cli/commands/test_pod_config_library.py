@@ -328,12 +328,23 @@ class TestPodPlan:
 
 
 class TestLibraries:
-    def test_recipes_lists_and_shows_json(self) -> None:
-        listed = json.loads(_pod_run("recipes", "--json").output)
-        assert any(r["name"] == "code-intel" for r in listed)
-        shown = json.loads(_pod_run("recipes", "code-intel", "--json").output)
-        assert "unjailed_mcp_servers" not in shown
-        assert shown["mcp_servers"] == ["ast-grep", "language-intel"]
+    def test_recipes_lists_and_shows_json(self, tmp_path: Path) -> None:
+        with _seed_pod(tmp_path):
+            servers = current_home().user_recipes_dir / "toolbox" / "mcp-servers"
+            servers.mkdir(parents=True)
+            for name in ("ast-grep", "language-intel"):
+                (servers / f"{name}.yaml").write_text(
+                    f"kind: mcp-server\nname: {name}\ncommand: {name}\naccess: read\n",
+                    encoding="utf-8",
+                )
+            (current_home().user_recipes_dir / "toolbox" / "pod.yaml").write_text(
+                "kind: pod\nname: toolbox\n", encoding="utf-8"
+            )
+            listed = json.loads(_pod_run("recipes", "--json").output)
+            assert any(r["name"] == "toolbox" for r in listed)
+            shown = json.loads(_pod_run("recipes", "toolbox", "--json").output)
+            assert "unjailed_mcp_servers" not in shown
+            assert shown["mcp_servers"] == ["ast-grep", "language-intel"]
 
     def test_recipe_json_carries_the_exporters_a_recipe_names(self, tmp_path: Path) -> None:
         (tmp_path / "pod.yaml").write_text(
@@ -385,15 +396,23 @@ class TestRecipeRows:
 class TestLibraryTables:
     """The three library lists are `ui` tables: whole cells, one column grid, no `print(`."""
 
-    def test_every_recipe_row_starts_its_brings_cell_in_the_header_column(self) -> None:
-        names = [r["name"] for r in json.loads(_pod_run("recipes", "--json").output)]
-        assert max(len(n) for n in names) >= 22
-        lines = _pod_run("recipes").output.splitlines()
-        header = next(ln for ln in lines if ln.lstrip().startswith("NAME"))
-        column = header.index("BRINGS")
-        for name in names:
-            row = next(ln for ln in lines if ln.lstrip().startswith(name + " "))
-            assert row[column - 1] == " " and row[column] != " ", row
+    def test_every_recipe_row_starts_its_brings_cell_in_the_header_column(
+        self, tmp_path: Path
+    ) -> None:
+        with _seed_pod(tmp_path):
+            long_name = current_home().user_recipes_dir / "a-recipe-with-a-long-name"
+            long_name.mkdir(parents=True)
+            (long_name / "pod.yaml").write_text(
+                "kind: pod\nname: a-recipe-with-a-long-name\n", encoding="utf-8"
+            )
+            names = [r["name"] for r in json.loads(_pod_run("recipes", "--json").output)]
+            assert max(len(n) for n in names) >= 22
+            lines = _pod_run("recipes").output.splitlines()
+            header = next(ln for ln in lines if ln.lstrip().startswith("NAME"))
+            column = header.index("BRINGS")
+            for name in names:
+                row = next(ln for ln in lines if ln.lstrip().startswith(name + " "))
+                assert row[column - 1] == " " and row[column] != " ", row
 
     def test_recipes_of_one_scope_say_it_once_and_drop_the_column(self) -> None:
         out = _pod_run("recipes").output
