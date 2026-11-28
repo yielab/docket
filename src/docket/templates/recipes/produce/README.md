@@ -30,20 +30,19 @@ The pod is a `routine` pod on a folder that holds the brief and the library. The
 returns no row:
 
 ```sql
-SELECT ref FROM requirements WHERE _task = (SELECT _task FROM requirements ORDER BY _id DESC LIMIT 1) AND (trim(coalesce(answer, '')) = '' OR trim(coalesce(source, '')) = '') ORDER BY _id
+SELECT '(no requirement was listed)' AS ref WHERE NOT EXISTS (SELECT 1 FROM requirements WHERE _task = :task) UNION ALL SELECT ref FROM requirements WHERE _task = :task AND (trim(coalesce(answer, '')) = '' OR trim(coalesce(source, '')) = '')
 ```
 
-It reads the rows of the task that wrote the newest row, so a brief left half answered by an earlier
-task does not hold up the next one. A returned row is a requirement with no answer or no source; the
+It reads the rows of the task the step runs in (`:task`), so a brief left half answered by an earlier
+task does not hold up the next one, and a task whose `list` step wrote no row fails the check. A returned row is a requirement with no answer or no source; the
 Writer's next hop is shown the message and the first five.
 
 What it catches: a requirement the Analyst listed and the Writer never answered, an answer with no
 source, a source left blank. What it cannot: it knows that a source is named, not that the file
 exists, and not that the answer is true to it. The word `none` is a source as far as the query is
 concerned. Those two judgements are the Reviewer's step, and then the person's. The check also
-cannot tell a listing that missed a requirement from a complete one, and a task whose `list` step
-wrote no row at all is read against the previous task's rows; the Reviewer is told to count the
-brief's requirements against the rows.
+cannot tell a listing that missed a requirement from a complete one; the Reviewer is told to count
+the brief's requirements against the rows.
 
 ## What the operator provides
 
@@ -80,7 +79,8 @@ a decline carries no text of its own, and the Writer reads `feedback.md` when it
 - A decline is allowed once; a second decline fails the task.
 - The rows of a task belong to that task (`scope: task`): a second brief with the same numbers adds
   its own rows.
-- One brief at a time: the check reads the task that wrote the newest row.
+- One brief at a time: the queries the Reviewer and the report run read the task that wrote the
+  newest row (only a check step can name its own task).
 
 ## What it does not do
 

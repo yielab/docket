@@ -14,7 +14,7 @@ from typing import Any
 
 from tests.support import e2e_oracles as oracles
 from tests.support.e2e import World
-from tests.support.e2e_workdir import workdir_pod
+from tests.support.e2e_workdir import run_queue, workdir_pod
 from tests.support.model_server import FakeModel, Reply, call, say
 
 TASK = "Extract the items and the stated totals of the documents in this folder"
@@ -65,11 +65,6 @@ def _report() -> list[Reply]:
     ]
 
 
-def _drain(w: World) -> None:
-    """Run the pod's queue; a task that fails exits 1, which a test asserts on the task itself."""
-    w.docket("run", "--pod", w.pod, "--timeout", "45", check=False)
-
-
 def _steps(w: World, task_id: str) -> list[tuple[str, str]]:
     return [
         (e, s)
@@ -95,7 +90,7 @@ def test_rows_that_are_whole_and_tie_reach_the_report_and_the_task_ends_done(
     w.docket("pod", "update", "extract", "--pod", w.pod)
     task_id = w.add_task(TASK)
 
-    _drain(w)
+    run_queue(w)
 
     assert w.stored_task(task_id)["status"] == "done"
     assert _steps(w, task_id) == [
@@ -137,7 +132,7 @@ def test_an_item_without_its_amount_is_sent_back_once_with_the_message_and_then_
     w.docket("pod", "update", "extract", "--pod", w.pod)
     task_id = w.add_task(TASK)
 
-    _drain(w)
+    run_queue(w)
 
     stored = w.stored_task(task_id)
     assert stored["status"] == "failed"
@@ -174,7 +169,7 @@ def test_totals_that_do_not_tie_fail_at_the_tie_step_and_name_the_document(
     w.docket("pod", "update", "extract", "--pod", w.pod)
     task_id = w.add_task(TASK)
 
-    _drain(w)
+    run_queue(w)
 
     stored = w.stored_task(task_id)
     assert stored["status"] == "failed"

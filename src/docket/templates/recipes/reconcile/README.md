@@ -20,8 +20,9 @@ in a folder.
   `only_b` or `amount_differs`, as the query returns it: a column is a string, the set format has no
   closed values, so the check below holds the three), `amount_a`, `amount_b` and `explanation`.
 - All three sets have scope `task`: a ref is unique within a task, so the next period's exports can
-  carry the same refs, and every query below reads the rows of the newest task that wrote `side_a`
-  (the CTE `cur`).
+  carry the same refs. The two checks read the rows of the task they run in (`:task`); the queries
+  the Analyst and the Writer run read the newest task that wrote `side_a` (the CTE `cur`), since
+  only a check step can name its own task.
 - `pipelines/reconcile.yaml`, five steps:
   1. `load` (Analyst): reads the two files the task names, one row per data line, into `side_a` and
      `side_b`, the text of each line copied as written. The task says how each file writes its
@@ -57,7 +58,7 @@ It is a full comparison by two `LEFT JOIN`s and a `JOIN`, joined with `UNION ALL
 The completeness query (the `explained` step; one row is a failure):
 
 ```sql
-WITH cur AS (SELECT _task AS id FROM side_a ORDER BY _id DESC LIMIT 1), a AS (SELECT ref, amount FROM side_a WHERE _task = (SELECT id FROM cur)), b AS (SELECT ref, amount FROM side_b WHERE _task = (SELECT id FROM cur)), d AS (SELECT a.ref AS ref, 'only_a' AS kind, a.amount AS amount_a, NULL AS amount_b FROM a LEFT JOIN b ON b.ref = a.ref WHERE b.ref IS NULL UNION ALL SELECT b.ref, 'only_b', NULL, b.amount FROM b LEFT JOIN a ON a.ref = b.ref WHERE a.ref IS NULL UNION ALL SELECT a.ref, 'amount_differs', a.amount, b.amount FROM a JOIN b ON b.ref = a.ref WHERE a.amount <> b.amount), k AS (SELECT ref, kind, amount_a, amount_b, explanation FROM differences WHERE _task = (SELECT id FROM cur)) SELECT ref, 'missing from differences' AS problem FROM d WHERE ref NOT IN (SELECT ref FROM k) UNION ALL SELECT ref, 'not a difference the query finds' FROM k WHERE ref NOT IN (SELECT ref FROM d) UNION ALL SELECT k.ref, 'kind or amounts differ from the query' FROM k JOIN d ON d.ref = k.ref WHERE k.kind IS NOT d.kind OR k.amount_a IS NOT d.amount_a OR k.amount_b IS NOT d.amount_b UNION ALL SELECT ref, 'no explanation' FROM k WHERE explanation IS NULL OR trim(explanation) = '' ORDER BY ref
+WITH cur AS (SELECT :task AS id), a AS (SELECT ref, amount FROM side_a WHERE _task = (SELECT id FROM cur)), b AS (SELECT ref, amount FROM side_b WHERE _task = (SELECT id FROM cur)), d AS (SELECT a.ref AS ref, 'only_a' AS kind, a.amount AS amount_a, NULL AS amount_b FROM a LEFT JOIN b ON b.ref = a.ref WHERE b.ref IS NULL UNION ALL SELECT b.ref, 'only_b', NULL, b.amount FROM b LEFT JOIN a ON a.ref = b.ref WHERE a.ref IS NULL UNION ALL SELECT a.ref, 'amount_differs', a.amount, b.amount FROM a JOIN b ON b.ref = a.ref WHERE a.amount <> b.amount), k AS (SELECT ref, kind, amount_a, amount_b, explanation FROM differences WHERE _task = (SELECT id FROM cur)) SELECT ref, 'missing from differences' AS problem FROM d WHERE ref NOT IN (SELECT ref FROM k) UNION ALL SELECT ref, 'not a difference the query finds' FROM k WHERE ref NOT IN (SELECT ref FROM d) UNION ALL SELECT k.ref, 'kind or amounts differ from the query' FROM k JOIN d ON d.ref = k.ref WHERE k.kind IS NOT d.kind OR k.amount_a IS NOT d.amount_a OR k.amount_b IS NOT d.amount_b UNION ALL SELECT ref, 'no explanation' FROM k WHERE explanation IS NULL OR trim(explanation) = '' ORDER BY ref
 ```
 
 What they catch: a difference the query finds that `differences` lacks (a difference left out), a
@@ -68,7 +69,7 @@ true, or sensible (any non-empty text passes), and whether the load step copied 
 The load check (the `loaded` step):
 
 ```sql
-WITH cur AS (SELECT _task AS id FROM side_a ORDER BY _id DESC LIMIT 1) SELECT 'side_a' AS side, ref, 'amount does not follow as_written' AS problem FROM side_a WHERE _task = (SELECT id FROM cur) AND CAST(replace(as_written, '.', '') AS INTEGER) IS NOT amount UNION ALL SELECT 'side_b', ref, 'amount does not follow as_written' FROM side_b WHERE _task = (SELECT id FROM cur) AND CAST(replace(as_written, '.', '') AS INTEGER) IS NOT amount UNION ALL SELECT 'side_a', '', 'no row from this task' WHERE NOT EXISTS (SELECT 1 FROM side_a WHERE _task = (SELECT id FROM cur)) UNION ALL SELECT 'side_b', '', 'no row from this task' WHERE NOT EXISTS (SELECT 1 FROM side_b WHERE _task = (SELECT id FROM cur)) ORDER BY side, ref
+WITH cur AS (SELECT :task AS id) SELECT 'side_a' AS side, ref, 'amount does not follow as_written' AS problem FROM side_a WHERE _task = (SELECT id FROM cur) AND CAST(replace(as_written, '.', '') AS INTEGER) IS NOT amount UNION ALL SELECT 'side_b', ref, 'amount does not follow as_written' FROM side_b WHERE _task = (SELECT id FROM cur) AND CAST(replace(as_written, '.', '') AS INTEGER) IS NOT amount UNION ALL SELECT 'side_a', '', 'no row from this task' WHERE NOT EXISTS (SELECT 1 FROM side_a WHERE _task = (SELECT id FROM cur)) UNION ALL SELECT 'side_b', '', 'no row from this task' WHERE NOT EXISTS (SELECT 1 FROM side_b WHERE _task = (SELECT id FROM cur)) ORDER BY side, ref
 ```
 
 It catches an amount that was converted wrongly relative to the text the load step itself wrote in
@@ -124,8 +125,8 @@ together (a different key, a date to match on, a tolerance) in `records/` and in
   fails on any.
 - There is no delete: a `differences` row the model invented stays, fails `explained` until the
   second try and fails the task. Queue a new task: its rows are its own.
-- The comparison is of the newest task that wrote `side_a`. A task whose `load` wrote nothing there
-  compares the previous task's rows again.
+- A task whose `load` wrote nothing fails `loaded`. One comparison at a time: the queries the
+  Analyst and the Writer run read the newest task that wrote `side_a`.
 
 ## What it does not do
 

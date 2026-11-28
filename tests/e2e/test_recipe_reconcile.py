@@ -14,7 +14,7 @@ import yaml
 from docket.kernel.templates import RECIPES_DIR
 from tests.support import e2e_oracles as oracles
 from tests.support.e2e import World
-from tests.support.e2e_workdir import workdir_pod
+from tests.support.e2e_workdir import run_queue, workdir_pod
 from tests.support.model_server import FakeModel, Reply, call, say
 
 RECIPE = RECIPES_DIR / "reconcile"
@@ -70,10 +70,6 @@ def _pod(world: Callable[..., World], model: FakeModel) -> World:
     return w
 
 
-def _drain(w: World) -> None:
-    w.docket("run", "--pod", w.pod, "--timeout", "60", check=False)
-
-
 def _routes(w: World, task_id: str) -> list[tuple[str, str, str]]:
     return [
         row
@@ -93,7 +89,7 @@ def test_a_difference_the_step_left_out_goes_back_once_naming_the_key_and_then_f
     w = _pod(world, model)
     task_id = w.add_task(_TASK, "--pipeline", "reconcile")
 
-    _drain(w)
+    run_queue(w)
 
     stored = w.stored_task(task_id)
     assert stored["status"] == "failed"
@@ -129,7 +125,7 @@ def test_a_difference_the_step_invented_fails_the_check_and_cannot_be_withdrawn(
     w = _pod(world, model)
     task_id = w.add_task(_TASK, "--pipeline", "reconcile")
 
-    _drain(w)
+    run_queue(w)
 
     assert w.stored_task(task_id)["status"] == "failed"
     sent_back = next(
@@ -161,7 +157,7 @@ def test_every_difference_present_and_explained_reaches_the_report_and_the_task_
     w.docket("pod", "update", str(RECIPE), "--pod", w.pod)
     task_id = w.add_task(_TASK, "--pipeline", "reconcile")
 
-    _drain(w)
+    run_queue(w)
 
     assert w.stored_task(task_id)["status"] == "done", w.stored_task(task_id)
     analyst = model.by_role("analyst")

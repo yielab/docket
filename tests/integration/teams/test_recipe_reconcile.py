@@ -76,7 +76,7 @@ def _find_sql() -> str:
 
 
 def _problems(step: str) -> list[tuple[Any, ...]]:
-    return [tuple(r) for r in _records.run_check("books", _check(step)).rows]
+    return [tuple(r) for r in _records.run_check("books", _check(step), task=TASK).rows]
 
 
 def _differences(task: str, *rows: tuple[str, str, int | None, int | None, str]) -> None:
@@ -193,6 +193,13 @@ class TestTheLoadQuery:
     def test_a_set_with_no_row_from_this_task_is_named(self) -> None:
         _load(TASK, {"1": "12.50"}, {})
         assert _problems("loaded") == [("side_b", "", "no row from this task")]
+
+    def test_a_task_that_loaded_nothing_fails_whatever_an_earlier_task_loaded(self) -> None:
+        _load("task-0", {"1": "12.50"}, {"1": "12.50"})
+        assert set(_problems("loaded")) == {
+            ("side_a", "", "no row from this task"),
+            ("side_b", "", "no row from this task"),
+        }
 
 
 class TestTheRecipeTextAgrees:

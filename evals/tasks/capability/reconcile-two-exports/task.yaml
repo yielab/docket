@@ -1,5 +1,5 @@
 id: reconcile-two-exports
-version: 1
+version: 2
 suite: capability
 shape: routine
 origin: "the reconcile recipe's own job: two exports of one system that disagree on a few lines, written for it (no recorded real run yet)"

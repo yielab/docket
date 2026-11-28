@@ -14,7 +14,7 @@ from typing import Any
 
 from tests.support import e2e_oracles as oracles
 from tests.support.e2e import World
-from tests.support.e2e_workdir import workdir_pod
+from tests.support.e2e_workdir import run_queue, workdir_pod
 from tests.support.model_server import FakeModel, Reply, call, say
 
 _ENTRIES = """\
@@ -56,11 +56,6 @@ def _capture(*amounts: float | None, prefix: str = "inv") -> list[Reply]:
     return [*replies, say("captured")]
 
 
-def _run(w: World) -> None:
-    """Run the pod's queue; a task that fails exits 1, which a test asserts on the task itself."""
-    w.docket("run", "--pod", w.pod, "--timeout", "60", check=False)
-
-
 def _check_hop(w: World, task_id: str) -> dict[str, Any]:
     hops = [h for h in w.stored_task(task_id)["hops"] if h.get("stepId") == "complete"]
     assert hops, w.stored_task(task_id)["hops"]
@@ -75,7 +70,7 @@ def test_a_row_without_its_amount_sends_the_task_back_once_with_the_row_and_then
     w.docket("pod", "update", str(_recipe(w)), "--pod", w.pod)
     task_id = w.add_task("Capture the invoices")
 
-    _run(w)
+    run_queue(w)
 
     stored = w.stored_task(task_id)
     assert stored["status"] == "failed"
@@ -111,7 +106,7 @@ def test_every_row_complete_reaches_the_report_and_the_check_hop_has_no_model_or
     w.docket("pod", "update", str(_recipe(w)), "--pod", w.pod)
     task_id = w.add_task("Capture the invoices")
 
-    _run(w)
+    run_queue(w)
 
     assert w.stored_task(task_id)["status"] == "done"
     assert len(model.by_role("writer")) == 1
@@ -139,7 +134,7 @@ def test_a_check_naming_the_task_judges_only_the_rows_that_task_wrote(
     first = w.add_task("Capture the first invoices")
     second = w.add_task("Capture the second invoices")
 
-    _run(w)
+    run_queue(w)
 
     assert w.stored_task(first)["status"] == "failed"
     assert "complete" in w.stored_task(first)["reason"]
@@ -183,7 +178,7 @@ def test_a_query_the_store_refuses_fails_the_task_naming_the_error_and_takes_no_
     w.docket("pod", "update", str(_recipe(w, broken)), "--pod", w.pod)
     task_id = w.add_task("Capture the invoices")
 
-    _run(w)
+    run_queue(w)
 
     stored = w.stored_task(task_id)
     assert stored["status"] == "failed"

@@ -14,7 +14,7 @@ from typing import Any
 
 from docket.kernel.templates import RECIPES_DIR
 from tests.support.e2e import World
-from tests.support.e2e_workdir import workdir_pod
+from tests.support.e2e_workdir import run_queue, workdir_pod
 from tests.support.model_server import FakeModel, Reply, call, say
 
 RECIPE = RECIPES_DIR / "produce"
@@ -46,11 +46,6 @@ def _draft(refs: tuple[str, ...], tag: str) -> list[Reply]:
     body = "".join(f"## {r}\n{_ANSWER[r]}\n\n" for r in _REFS)
     writes = [call("write", f"w{tag}", path="deliverable.md", content=body)]
     return [*writes, *(_answer(r, f"u{tag}{r}") for r in refs), say("Drafted.")]
-
-
-def _drain(w: World) -> None:
-    """Run the pod's queue; a task that fails or parks exits non-zero, which a test reads on the task."""
-    w.docket("run", "--pod", w.pod, "--timeout", "60", check=False)
 
 
 def _state_of(w: World, task_id: str) -> str:
@@ -86,7 +81,7 @@ def test_a_requirement_left_unanswered_goes_back_to_draft_once_and_then_fails_th
     w, work_dir = _pod(world, model)
     task_id = w.add_task("Draft the answer sheet from brief.md and the library folder")
 
-    _drain(w)
+    run_queue(w)
 
     stored = w.stored_task(task_id)
     assert stored["status"] == "failed"
@@ -119,7 +114,7 @@ def test_full_coverage_reaches_review_parks_at_accept_and_a_persons_acceptance_e
     w, work_dir = _pod(world, model)
     task_id = w.add_task("Draft the answer sheet from brief.md and the library folder")
 
-    _drain(w)
+    run_queue(w)
 
     assert _state_of(w, task_id) == "waiting_input", w.task(task_id)
     assert _steps(w, task_id) == ["list", "draft", "covered", "review"]
@@ -133,7 +128,7 @@ def test_full_coverage_reaches_review_parks_at_accept_and_a_persons_acceptance_e
     assert (work_dir / "deliverable.md").read_text(encoding="utf-8").count("## R") == 3
 
     w.docket("task", "answer", task_id, "Accepted, thank you.", "--pod", w.pod)
-    _drain(w)
+    run_queue(w)
 
     assert _state_of(w, task_id) == "done", w.task(task_id)
     assert _steps(w, task_id) == ["list", "draft", "covered", "review", "accept"]
@@ -152,10 +147,10 @@ def test_a_person_who_declines_sends_it_back_to_draft_once_and_the_second_accept
     w, _ = _pod(world, model)
     task_id = w.add_task("Draft the answer sheet from brief.md and the library folder")
 
-    _drain(w)
+    run_queue(w)
     assert _state_of(w, task_id) == "waiting_input", w.task(task_id)
     w.docket("task", "answer", task_id, "--decline", "--pod", w.pod)
-    _drain(w)
+    run_queue(w)
 
     assert _state_of(w, task_id) == "waiting_input", w.task(task_id)
     assert _steps(w, task_id) == [
@@ -169,6 +164,6 @@ def test_a_person_who_declines_sends_it_back_to_draft_once_and_the_second_accept
         "review",
     ]
     w.docket("task", "answer", task_id, "Accepted.", "--pod", w.pod)
-    _drain(w)
+    run_queue(w)
 
     assert _state_of(w, task_id) == "done", w.task(task_id)

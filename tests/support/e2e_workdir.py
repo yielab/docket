@@ -72,3 +72,8 @@ def outward_pack(w: World, send_tool: str) -> Path:
         encoding="utf-8",
     )
     return pack
+
+
+def run_queue(w: World) -> None:
+    """Run the pod's queue; a task that fails or parks exits non-zero, which a test reads on the task."""
+    w.docket("run", "--pod", w.pod, "--timeout", "60", check=False)

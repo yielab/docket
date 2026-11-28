@@ -30,9 +30,8 @@ steps:
     tools: [read, write, edit, glob, grep, rec__requirements, rec__query]
   - covered:
       check: >-
-        SELECT ref FROM requirements WHERE _task = (SELECT _task FROM requirements ORDER BY _id
-        DESC LIMIT 1) AND (trim(coalesce(answer, '')) = '' OR trim(coalesce(source, '')) = '')
-        ORDER BY _id
+        SELECT '(no requirement was listed)' AS ref WHERE NOT EXISTS (SELECT 1 FROM requirements WHERE _task = :task)
+        UNION ALL SELECT ref FROM requirements WHERE _task = :task AND (trim(coalesce(answer, '')) = '' OR trim(coalesce(source, '')) = '')
       message: requirements with no answer or no source
       on: {fail: {goto: draft, max: 1}}
   - review: reviewer

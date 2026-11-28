@@ -14,7 +14,7 @@ from typing import Any
 from docket.kernel.templates import RECIPES_DIR
 from tests.support import e2e_oracles as oracles
 from tests.support.e2e import World
-from tests.support.e2e_workdir import workdir_pod
+from tests.support.e2e_workdir import run_queue, workdir_pod
 from tests.support.model_server import FakeModel, Reply, call, say
 
 _ITEMS = ("a.txt", "b.txt")
@@ -51,10 +51,6 @@ def _the_recipe(w: World) -> None:
     w.docket("pod", "update", str(RECIPES_DIR / "review"), "--pod", w.pod)
 
 
-def _run_the_queue(w: World) -> None:
-    w.docket("run", "--pod", w.pod, "--timeout", "60", check=False)
-
-
 def _rows(w: World, sql: str) -> list[dict[str, Any]]:
     shown = w.docket("pod", "records", "findings", "--sql", sql, "--pod", w.pod, "--json").json()
     return [
@@ -73,7 +69,7 @@ def test_a_cell_nobody_judged_goes_back_to_the_judge_once_and_then_fails_the_tas
     _the_recipe(w)
     task_id = w.add_task("Review a.txt and b.txt against checklist.md")
 
-    _run_the_queue(w)
+    run_queue(w)
 
     stored = w.stored_task(task_id)
     assert stored["status"] == "failed"
@@ -128,7 +124,7 @@ def test_full_coverage_parks_at_the_sample_and_a_persons_correction_reaches_the_
     _the_recipe(w)
     task_id = w.add_task("Review a.txt and b.txt against checklist.md")
 
-    _run_the_queue(w)
+    run_queue(w)
 
     assert w.task(task_id)["task"]["status"] == "waiting_input"
     assert not model.by_role("lead") and not model.by_role("writer")
@@ -136,7 +132,7 @@ def test_full_coverage_parks_at_the_sample_and_a_persons_correction_reaches_the_
     assert [e["task"] for e in asked] == [task_id]
 
     w.docket("task", "answer", task_id, correction, "--pod", w.pod)
-    _run_the_queue(w)
+    run_queue(w)
 
     assert w.task(task_id)["task"]["status"] == "done"
     apply_request = model.by_role("lead")[0]
