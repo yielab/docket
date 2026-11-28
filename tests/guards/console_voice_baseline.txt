@@ -1,8 +1,5 @@
 # Rich markup literals outside interfaces/cli/render/ui.py; shrink-only, regenerate with --write
 interfaces/cli/commands/agents.py 1
-cli/_channels.py 1
-cli/_conversations.py 4
 interfaces/cli/commands/pod_settings.py 2
 interfaces/cli/commands/setup_check.py 2
 interfaces/cli/commands/setup_check_config.py 1
-interfaces/cli/commands/setup_notify.py 1
