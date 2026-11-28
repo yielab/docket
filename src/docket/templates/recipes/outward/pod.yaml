@@ -1,3 +1,3 @@
 kind: pod
 name: outward
-description: The policy pack of a respond pod - a send tool asks a person first, and the pod's sends are capped.
+description: The policy pack of a respond pod - the pod's sends are capped per day.
