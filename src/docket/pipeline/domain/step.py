@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from docket.kernel.errors import InvalidInput
 from docket.kernel.ports import jail as _jail
 from docket.pipeline.domain.gates import EXTERNAL_OUTCOMES, ExternalGate, Gate
+from docket.pipeline.domain.records_check import check_problem
 
 _SLUG_RE = re.compile(r"^[a-z][a-z0-9_-]*$")
 
@@ -122,8 +123,8 @@ def _check_env(step_id: str, env: dict[str, str]) -> None:
 
 
 class Step(BaseModel):
-    """One node in the pipeline: a unit step (``role`` xor ``agent`` xor ``run`` xor ``input``)
-    or a parallel group (unit-step children, one level deep). See
+    """One node in the pipeline: a unit step (one of ``role``, ``agent``, ``run``, ``input``, ``wait``,
+    ``check``) or a parallel group (unit-step children, one level deep). See
     specs/functional/pipeline-format.spec.md ("Steps", "Parallel groups", "Operator input")."""
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
@@ -165,6 +166,10 @@ class Step(BaseModel):
     # loosely so a bare YAML number reaches `_check_wait`, whose error names the step.
     wait: Any = None
     until: WaitUntil | None = None
+    # A records-check step: one SELECT over the pod's records that must return no row, with no
+    # agent turn; `message` says what a returned row means. Exclusive of every other step kind.
+    check: str | None = None
+    message: str | None = None
     parallel: list[Step] | None = None
     # Outcome routing: each key is a gate outcome label (a verdict marker, or
     # "pass"/"fail" for a mechanical gate), compared case-insensitively at
@@ -196,6 +201,7 @@ class Step(BaseModel):
             ("run' (command) step", self.run is not None),
             ("input' step", self.input is not None),
             ("wait' step", self.wait is not None),
+            ("check' step", self.check is not None),
         ):
             if present:
                 raise InvalidInput(f"step {self.id!r}: a '{kind} carries no 'tools'")
@@ -242,6 +248,40 @@ class Step(BaseModel):
             )
         return self
 
+    def _check_query(self) -> Step:
+        """A records-check step: one ``SELECT``, an optional ``message``, ``when`` and a
+        ``pass``/``fail`` ``on`` route only."""
+        if self.check is None:
+            raise InvalidInput(f"step {self.id!r}: 'message' needs 'check' (a query)")
+        problem = check_problem(self.check)
+        if problem is not None:
+            raise InvalidInput(f"step {self.id!r}: 'check' {problem}")
+        for field_name, value in (
+            ("role", self.role),
+            ("agent", self.agent),
+            ("run", self.run),
+            ("input", self.input),
+            ("wait", self.wait),
+            ("until", self.until),
+            ("gate", self.gate),
+            ("retries", self.retries),
+            ("timeout", self.timeout),
+            ("instructions", self.instructions),
+            ("model", self.model),
+            ("archetype", self.archetype),
+            ("tools", self.tools),
+            ("env", self.env),
+        ):
+            if value is not None:
+                raise InvalidInput(f"step {self.id!r}: a 'check' step carries no {field_name!r}")
+        invalid = {str(k).lower() for k in self.on or {}} - {"pass", "fail"}
+        if invalid:
+            raise InvalidInput(
+                f"step {self.id!r}: a check step's 'on' keys must be a subset of "
+                f"['fail', 'pass']; got invalid key(s): {sorted(invalid)}"
+            )
+        return self
+
     def _check_group(self) -> None:
         """A ``parallel`` group: no hop fields of its own, and unit-step children with none of the
         step kinds a group cannot run."""
@@ -275,6 +315,7 @@ class Step(BaseModel):
             ("archetype", self.archetype),
             ("wait", self.wait),
             ("until", self.until),
+            ("check", self.check),
         ):
             if group_value is not None:
                 raise InvalidInput(
@@ -290,6 +331,7 @@ class Step(BaseModel):
                 ("on", child.on),
                 ("wait", child.wait),
                 ("until", child.until),
+                ("check", child.check),
             ):
                 if child_value is not None:
                     raise InvalidInput(
@@ -316,6 +358,9 @@ class Step(BaseModel):
         if self.parallel is not None:
             self._check_group()
             return self
+
+        if self.check is not None or self.message is not None:
+            return self._check_query()
 
         if self.wait is not None or self.until is not None:
             return self._check_wait()

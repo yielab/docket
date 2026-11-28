@@ -69,6 +69,25 @@ class TestUnresolvablePipelineSteps:
         problems = _recipes.unresolvable_pipeline_steps(plan, "proj")
         assert problems == ["step 'b': role 'missing-role' not in pod 'proj'"]
 
+    def test_a_check_step_needs_a_declared_set(self) -> None:
+        check = _orch.PlannedUnit(
+            step_id="complete",
+            role=None,
+            agent=None,
+            archetype=None,
+            member_id=None,
+            gate=None,
+            retries=None,
+            timeout=None,
+            check="SELECT ref FROM entries",
+        )
+        plan = _orch.ExecutionPlan(pipeline_name="p", nodes=(check,))
+        assert _recipes.unresolvable_pipeline_steps(plan, "proj", declared_sets=["entries"]) == []
+        assert _recipes.unresolvable_pipeline_steps(plan, "proj", declared_sets=[]) == [
+            "step 'complete': a 'check' step reads the pod's records and pod 'proj' declares no "
+            "record set"
+        ]
+
 
 class TestSummarizeRecipe:
     """``summarize_recipe`` derives what a directory brings from its contents, never a

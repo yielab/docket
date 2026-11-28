@@ -103,6 +103,16 @@ class PlannedUnit:
     # The step's own outcome-routing map (a copy of ``Step.on``), or ``None``.
     # See specs/functional/pipeline-format.spec.md ("Outcome routing").
     on: dict[str, Any] | None = None
+    # A records-check step's query and message, or `None` for any other step
+    # (specs/functional/pipeline-format.spec.md, "Records-check steps").
+    check: str | None = None
+    check_message: str | None = None
+
+    @property
+    def runs_turn(self) -> bool:
+        """Whether the step runs an agent turn: it is none of a command, an input, a wait or a
+        records-check step."""
+        return self.run is None and self.input is None and self.wait is None and self.check is None
 
 
 @dataclass(frozen=True)
@@ -181,8 +191,9 @@ def _resolve_unit(step: _step.Step, roster: dict[str, str], registry: RoleRegist
         # A command step needs no member -- it never runs an agent turn.
         member_id: str | None = None
         skipped = False
-    elif step.input is not None or step.wait is not None:
-        # An input or wait step needs no member -- it asks the operator, or sleeps.
+    elif step.input is not None or step.wait is not None or step.check is not None:
+        # An input, wait or records-check step needs no member -- it asks the operator, sleeps,
+        # or reads the pod's records.
         member_id = None
         skipped = False
     elif step.agent is not None:
@@ -211,6 +222,8 @@ def _resolve_unit(step: _step.Step, roster: dict[str, str], registry: RoleRegist
         wait=step.wait,
         until=step.until,
         on=step.on,
+        check=step.check,
+        check_message=step.message,
     )
 
 
@@ -283,6 +296,9 @@ def _render_unit(unit: PlannedUnit) -> str:
     if unit.run is not None:
         base = f"run {unit.run!r}"
         gate = "exit code"
+    elif unit.check is not None:
+        base = f"checks records: {unit.check!r}"
+        gate = "no row"
     elif unit.input is not None:
         base = f"asks the operator (from {unit.input.from_})"
     elif unit.wait is not None and unit.until is not None:

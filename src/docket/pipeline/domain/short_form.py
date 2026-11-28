@@ -9,7 +9,8 @@ from docket.pipeline.domain.step import REFUSED_HOP_LIMITS, hop_limit_refusal
 #
 # The one authored form of a step: `<id>: <role-or-agent>` plus optional `verify`/`verdict`/
 # `approval`/`gate`/`instructions`/`timeout`/`retries`/`model`/`archetype`/`when`/`on`/`until`/
-# `max` keys, `<id>: {run: ...}`, `<id>: {input: ...}`, `<id>: {wait: ...}` or `<id>: {parallel: [...]}`. A step
+# `max` keys, `<id>: {run: ...}`, `<id>: {input: ...}`, `<id>: {wait: ...}`, `<id>: {check: ...}` or
+# `<id>: {parallel: [...]}`. A step
 # written with an `id:` key (the canonical form, which is the in-memory model) is refused. See
 # specs/functional/pipeline-format.spec.md ("Short form", "Outcome routing").
 
@@ -31,6 +32,9 @@ _STEP_SUGAR_KEYS = frozenset(
         "tools",
     }
 )
+# The keys that make a one-key mapping value a step of its own kind (the command, input, wait and
+# records-check steps) rather than a role/agent target.
+_MAPPING_STEP_KEYS = ("run", "input", "wait", "check")
 _NO_ON = object()
 _EXTERNAL_GATE_KEYS = frozenset({"external", "timeout", "exitMap"})
 
@@ -247,12 +251,12 @@ def _normalize_short_step(
     target = entry[step_id]
     if isinstance(target, dict) and "parallel" in target:
         return _normalize_parallel_short_step(step_id, target, roles)
-    if isinstance(target, dict) and ("run" in target or "input" in target or "wait" in target):
+    if isinstance(target, dict) and any(key in target for key in _MAPPING_STEP_KEYS):
         return _normalize_mapping_short_step(step_id, target)
     if not isinstance(target, str):
         raise _ShortFormError(
             f"step {step_id!r}: expected a role or agent name, or a mapping carrying "
-            "'run', 'input', 'wait' or 'parallel'"
+            "'run', 'input', 'wait', 'check' or 'parallel'"
         )
     step: dict[str, Any] = {"id": step_id}
     _assign_target(step, target, roles)

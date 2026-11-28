@@ -19,6 +19,11 @@ from docket.kernel.records_port import ReadLimits, Rows, SetChange
 _COUNT_LIMIT = 5
 _READ = ReadLimits(max_chars=200_000, timeout_s=5.0)
 _EXPORT = ReadLimits(timeout_s=30.0)
+# A pipeline check's bounds: the rows its report shows, the characters of them, the seconds the
+# query may run (the store's own default, the one `rec__query` runs under).
+CHECK_ROWS = 5
+CHECK_CHARS = 2000
+CHECK_TIMEOUT_S = ReadLimits().timeout_s
 _IMPLICIT = ("_id", "_at", "_task", "_session", "_step", "_role", "_updated_at")
 
 
@@ -101,6 +106,26 @@ def row_count(project: str, record_set: RecordSet) -> int:
         return 0
     sql = f'SELECT count(*) FROM "{record_set.name}"'
     return int(store.read(sql, replace(_READ, max_rows=_COUNT_LIMIT)).rows[0][0])
+
+
+def declared_set_names(project: str, directory: Path | None = None) -> frozenset[str]:
+    """The names of the sets *project*'s documents declare, with those of *directory*'s ``records/``
+    (a directory about to be applied) when one is given; a document that does not load is left out."""
+    names = {s.name for s in pod_record_sets(project)[0]}
+    for path in records_files(directory) if directory is not None else ():
+        try:
+            names.add(load_records_document(path).name)
+        except RecordsDocError:
+            continue
+    return frozenset(names)
+
+
+def run_check(project: str, sql: str, *, timeout_s: float = CHECK_TIMEOUT_S) -> Rows:
+    """Run a pipeline check's *sql* on *project*'s records through ``RecordStore.read``, the path
+    ``rec__query`` takes, keeping ``CHECK_ROWS`` rows and counting the rest as cut. A refused or
+    stopped statement and a pod with no records raise ``RecordsError``."""
+    limits = ReadLimits(max_rows=CHECK_ROWS, max_chars=CHECK_CHARS, timeout_s=timeout_s)
+    return records.open(project).read(sql, limits)
 
 
 def default_sql(record_set: RecordSet, newest_first: bool = False) -> str:

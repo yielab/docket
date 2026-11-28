@@ -1,10 +1,10 @@
 # Pipeline Format Specification
 
-**Version**: 4.9.0
+**Version**: 5.0.0
 **Status**: Implemented. The document format, its validation, variable resolution, `${var}`
 interpolation of step instructions, the short form, outcome routing, command, conditional and
-operator-input and wait steps and the external gate are all live. Running a pipeline is `pod-dispatch.spec.md`.
-**Last Updated**: 2026-11-27
+operator-input, wait and records-check steps and the external gate are all live. Running a pipeline is `pod-dispatch.spec.md`.
+**Last Updated**: 2026-11-28
 
 ## Purpose
 
@@ -25,14 +25,15 @@ This specification covers:
 
 - The `PipelineSpec` document shape: `name`, `description`, `variables`, `steps`
 - Step targeting: a step names exactly one of a `role` or a specific `agent`, plus an optional
-  `archetype` reference; and the three targetless step kinds, `run` (a command), `input` (an
-  operator question) and `wait` (a pause until a time or an event)
+  `archetype` reference; and the four targetless step kinds, `run` (a command), `input` (an
+  operator question), `wait` (a pause until a time or an event) and `check` (a query over the pod's
+  records that must return no row)
 - Per-step `retries`, `timeout`, `instructions` and `model`
 - The four gate kinds a step may declare: `mechanical` (a command), `verdict` (regex-matched marker
   output), `approval` and `external` (an operator command mapped through an exit-code table)
 - Bounded `rework` edges on a `verdict` gate, and the general per-step `on` outcome routing
 - `parallel` step groups
-- Conditional steps (`when`) and command steps (`run`, `env`)
+- Conditional steps (`when`), command steps (`run`, `env`) and records-check steps (`check`, `message`)
 - Pipeline-level `variables`, their resolution and the interpolation of `${name}` references in step
   instructions
 - The short form, the one authored spelling of a step, which expands to the in-memory model before
@@ -130,8 +131,9 @@ step expands to; the canonical spelling of that model (a step with an `id:` key,
    `parallel` group — a duplicate anywhere **MUST** be a validation error.
 2. A **unit step** (one not using `parallel`) **MUST** target exactly one of `role` (`str`) or
    `agent` (`str`) — declaring both, or neither, **MUST** be a validation error — unless it is a
-   command step (`run`, Requirement 9), an operator-input step (`input`, "Operator input steps") or
-   a wait step (`wait`, "Wait steps"), which are exclusive of `role` and `agent`.
+   command step (`run`, Requirement 9), an operator-input step (`input`, "Operator input steps"), a
+   wait step (`wait`, "Wait steps") or a records-check step (`check`, "Records-check steps"), which
+   are exclusive of `role` and `agent`.
 3. `role` **MUST** be a lowercase slug (`^[a-z][a-z0-9_-]*$`). The format does **not** restrict
    `role` to the three built-in roles (`lead`/`implementer`/`reviewer`); any slug-shaped
    value validates, since whether it names a role a given pod has is a plan-time concern.
@@ -184,6 +186,10 @@ step expands to; the canonical spelling of that model (a step with an `id:` key,
     carries either one, in the canonical form or the short form, **MUST** be refused as a
     validation error that names the key and says a step declares only its `timeout`. It is never
     ignored.
+13. A unit step **MAY** declare `check` (`str`, one `SELECT` over the pod's records) and, only with
+    it, `message` (`str`) instead of `role`/`agent`; "Records-check steps" is its contract. `check`
+    beside `role`, `agent`, `run`, `input` or `wait`, or in a `parallel` group or one of its
+    children, **MUST** be a validation error.
 
 ### Gates
 
@@ -326,10 +332,12 @@ step expands to; the canonical spelling of that model (a step with an `id:` key,
    below (`verify`, `verdict`, `approval`, `gate`, `instructions`, `timeout`, `retries`, `model`,
    `archetype`, `when`, `tools`, `on`, `until`, `max`), so a step id cannot be a sugar key's name; that key
    becomes the step's `id`. Its value is a string (a role or agent step, Requirement 3) or a mapping
-   carrying `run`, `input` or `parallel` (a command, input or parallel-group step). Any other shape
+   carrying `run`, `input`, `wait`, `check` or `parallel` (a command, input, wait, records-check or
+   parallel-group step). Any other shape
    **MUST** be a load error naming the step. A command or input step's mapping carries the
-   canonical step's own keys unchanged (an unknown key is rejected by validation); a `parallel`
-   group's mapping carries only `parallel`.
+   canonical step's own keys unchanged (an unknown key is rejected by validation); a wait or
+   records-check step's mapping is written the same way (`- <id>: {check: "<SELECT>", message:
+   "..."}`); a `parallel` group's mapping carries only `parallel`.
 3. The target string **MUST** become `role:` when it is one of the caller's role names, or when it
    is not shaped like a pod member id; it **MUST** become `agent:` when it is shaped like one --
    `<prefix>-<role>` or `<prefix>-<role>-<index>` where `<role>` is one of the caller's role names
@@ -393,7 +401,8 @@ step expands to; the canonical spelling of that model (a step with an `id:` key,
    for an external gate (any other key on an external-gated step **MUST** be a validation error);
    `answered`/`declined` for an `input` step (any other key **MUST** be a validation error); for a
    `run` step, `pass`/`fail` by exit code, or the command's last non-blank output line when that
-   line is a single upper-case token. Labels are compared case-insensitively. A `Route` is either a
+   line is a single upper-case token; for a `check` step, `pass` (no row) or `fail` (a row) and no
+   other key. Labels are compared case-insensitively. A `Route` is either a
    mapping `{goto: <step id>, max: <int>}` (`max`, wherever it is written, **MUST** be an integer
    `>= 1`, and **MUST** be present when `goto` names a step at or before this one) or one of the literal strings `"fail"` or `"stop"`, or a bare step id
    (a forward target equivalent to `{goto: <that id>}` with no bound). A route mapping with any
@@ -457,6 +466,45 @@ step expands to; the canonical spelling of that model (a step with an `id:` key,
    non-string value **MUST** be a validation error. It is written inside a short command step
    (`- lint: {run: ..., env: {...}}`), is carried on the planned step, and survives `pod export`
    because the bound pipeline is exported verbatim.
+
+### Records-check steps
+
+A pod that keeps records has no test runner for them. A `check` step is the folder pod's `verify`: a
+query that must return no row, run with no agent turn and no token.
+
+1. `check` is the records-check step: `- <id>: {check: "<SELECT>", message: "<what a row means>", on:
+   {...}}`. `check` is a non-empty string holding exactly one `SELECT` statement (a leading `WITH` is
+   allowed). `message` (`str`, optional) says what a returned row means and is carried on the step's
+   report. A `check` step **MUST NOT** declare `role`, `agent`, `run`, `input`, `wait`, `until`,
+   `parallel`, `gate`, `retries`, `timeout`, `instructions`, `model`, `archetype`, `tools` or `env`;
+   each is a validation error naming the step and the field (its time bound is the store's,
+   `pod-records.spec.md` requirement 12). It **MAY** declare `when` and `on`. `message` without
+   `check` is a validation error.
+2. Loading **MUST** refuse a `check` that is empty or blank, that holds more than one statement (a
+   `;` followed by anything but whitespace or a comment, outside a quoted string), or that does not
+   begin, after whitespace and comments, with `SELECT` or `WITH`, each as a validation error naming
+   the step and saying what is wrong (`step 'complete': 'check' must be one SELECT statement ...`).
+   This is a syntactic filter and not the guarantee: what keeps a query from writing is the
+   read-only connection and its authorizer (`pod-records.spec.md` requirement 10), which run it at
+   execution.
+3. `on` keys, case-insensitive, **MUST** be a subset of `pass` and `fail`; any other key is a
+   validation error. Both labels route as a `run` step's do (Outcome routing): a backward route needs
+   `max`, and a `fail` the map does not name fails the task. A query the store refuses or stops is not a `fail` and no route takes it
+   (`pod-records.spec.md` requirement 42).
+4. A pipeline with a `check` step **MUST** be refused where it is applied to a pod that declares no
+   record set (`docket pod update`, `docket pod validate`, `docket pod set pipeline`, and a task's
+   named pipeline when it is claimed), by the same check that refuses a step the pod's roster cannot
+   run; the refusal names the step and says the pod declares no record set. Sets in the directory
+   being applied count. Whether the query compiles against the declared sets is **not** checked
+   there (the store has no prepare, and the file may not exist before the first apply): a query over
+   an unknown table or column fails the step when it runs, with SQLite's message.
+5. `docket pod plan` renders a check step on its own numbered line as `checks records: <query>` with
+   `gate: no row`; the plan only describes the step, it never reads a record.
+6. Execution is `pod-records.spec.md` ("Pipeline checks"): the query runs once on the pod's own
+   records, read-only, bounded in rows, characters and seconds; no row is `pass`, any row `fail`.
+   The hop it leaves has no member, no model and no tokens, and a `fail` routed backward tells the
+   target's next hop why, in a `--- GATE FAILED: <step id> ---` section that holds the `message` and
+   the first rows.
 
 ### Operator input steps
 
@@ -697,8 +745,11 @@ Where the names used above live today.
   `interpolate_instructions`
 - `src/docket/pipeline/domain/plan.py`: `resolve_gate`, `resolve_plan`, `render_plan`, `parse_verdict`
   (the verdict-line rule of Gates Requirement 3), `run_group`; it holds no step loop
+- `src/docket/pipeline/domain/records_check.py`: `check_problem`, the syntactic filter of Records-check
+  steps requirement 2
 - `src/docket/hops/application/steps.py`: `PIPELINE_ORDER`, `effective_pipeline`,
-  `_run_command_step` (`_command_outcome_label`)
+  `_run_command_step` (`_command_outcome_label`), `_run_check_step`
+- `src/docket/teams/apply/recipes.py`: `unresolvable_pipeline_steps` (Records-check steps requirement 4)
 - `src/docket/hops/application/sweep.py`: `dispatch_pod` (the unresolved-variable refusal)
 - `src/docket/hops/application/executor.py`: `_run_pipeline` (the step loop), `_route_outcome`
 - `src/docket/teams/config_docs.py`: `validate_path`, `load_document` (`docket pod validate`, and the
@@ -708,6 +759,8 @@ Where the names used above live today.
   `docket pod set pipeline`; `src/docket/interfaces/cli/commands/run.py`: `docket run --pipeline`/`--var`
 - `src/docket/interfaces/http/routes/dispatch.py`: the dispatch webhook's variable resolution
 - `src/docket/sandbox/launch.py`: `credential_names` (the credential strip used by `env`)
+- `tests/unit/pipeline/domain/test_step__records_check.py`, `tests/unit/pipeline/domain/test_records_check.py`
+  (Records-check steps)
 - `tests/unit/pipeline/domain/test_spec__spec.py` (`TestZeroMigration` and the format),
   `tests/unit/pipeline/domain/test_spec__external_gate.py`, `tests/unit/pipeline/domain/test_spec__step_env.py`,
   `tests/unit/pipeline/domain/test_spec__webhook_variables.py`, `tests/integration/teams/test_archetypes.py`

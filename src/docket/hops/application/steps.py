@@ -14,15 +14,18 @@ from docket.governance import secrets as _secrets
 from docket.governance import security as _sec
 from docket.hops.application.compose import _brief_from_step, _brief_questions_schema, _gate_report
 from docket.hops.application.runner import when_cwd
+from docket.hops.domain.gate_decisions import verify_evidence
 from docket.hops.gates.post_hop import _match_on_route, _run_in_envelope, _task_command_env
 from docket.hops.gates.pre_hop import _gate_pre_hop_approval
 from docket.kernel import clock as _clock
 from docket.kernel import operator_contract as _oc
 from docket.kernel.errors import DispatchError, InvalidInput
 from docket.kernel.home import current_home
+from docket.kernel.records import RecordsError
 from docket.pipeline.domain import gates as _gates
 from docket.pipeline.domain import plan as _orch
 from docket.pipeline.domain import spec as _pipeline
+from docket.pipeline.domain.records_check import check_report
 from docket.tasks.application import escalations as _escalations
 from docket.tasks.application.record import UnitContext, UnitOutcome, trace_locked
 from docket.tasks.domain import state as _state
@@ -31,6 +34,7 @@ from docket.teams import autonomy as _autonomy
 from docket.teams import blueprints as _blueprints
 from docket.teams import fleet as _fleet
 from docket.teams import pod as _pod
+from docket.teams import records as _records
 from docket.teams import roles as _roles
 from docket.teams.apply.recipes import unresolvable_pipeline_steps
 from docket.teams.pod import TASK_PIPELINE_NAME
@@ -253,9 +257,9 @@ def _task_gate(task: TaskRecord) -> _gates.ExternalGate | None:
 
 def _task_gate_step_id(nodes: tuple[_orch.PlannedNode, ...]) -> str | None:
     """The step a task gate follows: the last ``implementer`` unit, else the last unit that runs
-    an agent turn (a ``run``, ``input`` or ``wait`` step never takes it)."""
+    an agent turn (a ``run``, ``input``, ``wait`` or ``check`` step never takes it)."""
     units = [u for n in nodes for u in (n.children if isinstance(n, _orch.PlannedGroup) else (n,))]
-    turns = [u for u in units if u.run is None and u.input is None and u.wait is None]
+    turns = [u for u in units if u.runs_turn]
     chosen = [u for u in turns if u.role == "implementer"] or turns
     return chosen[-1].step_id if chosen else None
 
@@ -382,6 +386,63 @@ def _command_outcome_label(output: str, passed: bool) -> str:
         if " " not in last and last.upper() == last and any(c.isalpha() for c in last):
             return last
     return "pass" if passed else "fail"
+
+
+def _run_check_step(ctx: UnitContext, node: _orch.PlannedUnit) -> UnitOutcome:
+    """Run *node*'s ``check`` on the pod's own records, with no agent turn: no row is ``pass``, a row
+    is ``fail`` with the message and first rows as its output, and a refused read fails the task
+    whatever ``on`` says (pod-records.spec.md, "Pipeline checks")."""
+    assert node.check is not None
+    role = node.step_id
+    message = node.check_message or ""
+    started = _clock.monotonic()
+    error = ""
+    passed = False
+    try:
+        found = _records.run_check(ctx.project, node.check)
+    except RecordsError as exc:
+        error = str(exc)
+        report = f"{message or 'the check'} could not run: {error}".strip()
+    else:
+        passed = not found.rows and not found.cut
+        report = "the check returned no row" if passed else check_report(message, found)
+    redacted = _secrets.redact(report)
+    trace_locked(
+        ctx.project,
+        ctx.session_id,
+        role,
+        "command_step",
+        _json.dumps({"step": node.step_id, "cmd": node.check, "exit": 0 if passed else 1}),
+    )
+    label = "pass" if passed else "fail"
+    hop = HopResult(role=role, member_id="", ok=passed, output=redacted, step_id=node.step_id)
+    hop.verify = verify_evidence(
+        node.check,
+        0 if passed else 1,
+        _clock.monotonic() - started,
+        redacted,
+        current_home().verify_evidence_tail_chars,
+    ) | {"label": label}
+    if ctx.on_hop is not None:
+        ctx.on_hop(hop)
+    if error:
+        return UnitOutcome(
+            kind="failed",
+            hops=[hop],
+            reason=f"check step {node.step_id!r} could not run its query: {error}",
+            label=label,
+        )
+    if _match_on_route(node.on, label) is not None:
+        return UnitOutcome(kind="routed", hops=[hop], label=label)
+    if not passed:
+        shown = redacted.splitlines()[0]
+        return UnitOutcome(
+            kind="failed",
+            hops=[hop],
+            reason=f"check step {node.step_id!r} failed: {shown}",
+            label=label,
+        )
+    return UnitOutcome(kind="advance", hops=[hop], label=label)
 
 
 _DEFAULT_INPUT_SCHEMA: dict[str, Any] = {

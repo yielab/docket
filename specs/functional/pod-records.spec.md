@@ -1,12 +1,12 @@
 # Pod Records Specification
 
-**Version**: 1.9.0
+**Version**: 1.10.0
 **Status**: Implemented in part. The port (`RecordStore`, `kernel/records_port.py`), its SQLite adapter
 (`platform/records_sqlite.py`), the `kind: records` document
 (`pod update` and `pod export` carry it), `docket pod records` and the `rec__*` tools a hop's agent
 reads and writes records with ("The tools") and the two read routes of the HTTP API ("Over HTTP") are
 implemented. Nothing is proven against a live model yet.
-**Last Updated**: 2026-11-01
+**Last Updated**: 2026-11-28
 
 ## Purpose
 
@@ -30,6 +30,7 @@ This specification covers:
 - `docket pod records`: listing a pod's sets and reading their rows
 - The `rec__*` tools: the operations a pod's agent has on its records, and how a role names them
 - `GET /pods/<pod>/records` and `GET /pods/<pod>/records/<set>`: reading records over the HTTP API
+- Pipeline checks: the `check` step, which reads the pod's records with no agent turn
 
 This specification does NOT cover:
 
@@ -228,6 +229,31 @@ SQLite adapter, SQLite's. docket does not translate it.
     read-only directory a hop's jail is given, so a command the model runs reads and writes no
     record.
 
+### Pipeline checks
+
+A pipeline's `check` step (`pipeline-format.spec.md`, "Records-check steps") is the one reader of the
+records that is neither an agent's tool nor the operator's command. It is not a second query path: it
+calls `RecordStore.read` on the pod's own store, so requirements 10-12 hold unchanged.
+
+40. A `check` step **MUST** read only the records of the pod that runs the task, through
+    `RecordStore.read` with `ReadLimits(max_rows=5, max_chars=2000)` and the store's default
+    time bound (5 s, requirement 12). It **MUST** write nothing and append nothing to the audit log.
+    The constants are `CHECK_ROWS`, `CHECK_CHARS` in `teams/records.py`.
+41. No row **MUST** be the label `pass`; one row or more (`len(rows) + cut > 0`) **MUST** be `fail`.
+    The step's report **MUST** be, in order: the step's `message` (or `the check returned rows`),
+    each row kept as one line of `column=value` pairs (a newline in a value becomes a space), then,
+    when `cut` is above 0, `(+N more)`; a pass reports `the check returned no row`. The report is
+    the hop's output and its `verify.outputTail`, so a failed check routed backward reaches the
+    target's next hop as the `--- GATE FAILED: <step id> ---` section.
+42. A `RecordsError` of the read (a statement the store refuses, a query stopped at the time bound,
+    an unknown table or column, a pod that has written no row) **MUST** fail the task, never pass the
+    step and never raise uncaught. The step's report **MUST** be `<message or "the check"> could not
+    run: <the store's message>` and the task's `reason` **MUST** be `check step '<id>' could not run
+    its query: <the store's message>` (`the query was stopped after 5 s`, `the query was refused: no
+    such table: nowhere`). The step's `on` map **MUST NOT** route it: a refused query is a defect of
+    the pipeline, which sending the task back to an earlier step does not mend.
+43. The hop a check step leaves **MUST** carry no member, no model, no usage and no tokens.
+
 ### Over HTTP
 
 50. `GET /pods/<pod>/records` **MUST** answer `200` with `{"records": [...], "problems": [...]}`:
@@ -344,7 +370,8 @@ store.read("DELETE FROM listings", ReadLimits(200, 2500, 5.0))  # RecordsError, 
 - `src/docket/kernel/records.py`: the typed config of the document and `RecordsError`
 - `src/docket/kernel/ports.py`: the `records` binding (`records.open(pod)`)
 - `src/docket/platform/records_sqlite.py`: the SQLite adapter, built by `bootstrap.py`
-- `src/docket/teams/records.py`: loading, validating and applying a pod's documents
+- `src/docket/teams/records.py`: loading, validating and applying a pod's documents; `run_check`, the
+  read of a pipeline check (requirement 40)
 - `src/docket/teams/apply/records.py`: the `records/` plan, write and export
 - `src/docket/agent/tools/records_tools.py`: the tools; `hops/application/driver_support.py` loads them
   each turn (`_load_records_tools`); `teams/roles.py`, `teams/role_composer.py` and
@@ -365,3 +392,6 @@ store.read("DELETE FROM listings", ReadLimits(200, 2500, 5.0))  # RecordsError, 
 - `tests/integration/interfaces/test_pod_records_cli.py`: requirements 17-23 (`pod update`, `pod
   export`, `pod records`)
 - `tests/integration/interfaces/test_pod_records_api.py`: requirements 50-53 (the two routes)
+- `tests/integration/teams/test_pod_records_check.py`: requirements 40 and 42 on the real store, and
+  what `pod update` refuses of a `check` step
+- `tests/e2e/test_records_check_step.py`: requirements 41-43 and the step's routes, run as `docket`

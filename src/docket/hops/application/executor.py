@@ -11,6 +11,7 @@ from docket.hops.application import waits as _waits
 from docket.hops.application.runner import execute_unit, when_cwd
 from docket.hops.application.steps import (
     _refuse_unstaffed_pipeline,
+    _run_check_step,
     _run_command_step,
     _run_input_step,
     _task_gate,
@@ -341,9 +342,7 @@ def _park_turn(
         or not outcome.hops
         or len(result.hops) >= conversation.max_turns
         or not isinstance(node, _orch.PlannedUnit)
-        or node.run is not None
-        or node.input is not None
-        or node.wait is not None
+        or not node.runs_turn
     ):
         return False
     hop = outcome.hops[-1]
@@ -380,6 +379,8 @@ def _run_pipeline(
             continue
         elif node.run is not None:
             outcome = _run_command_step(ctx, node, prior, pipeline_index)
+        elif node.check is not None:
+            outcome = _run_check_step(ctx, node)
         elif node.input is not None:
             outcome = _run_input_step(ctx, node, prior, pipeline_index)
         elif node.wait is not None:

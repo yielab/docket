@@ -561,6 +561,8 @@ def _step_view(node: _orch.PlannedNode) -> dict[str, Any]:
 def _step_kind(node: _orch.PlannedUnit) -> str:
     if node.run is not None:
         return "command"
+    if node.check is not None:
+        return "check"
     if node.input is not None:
         return "ask"
     if node.wait is not None or node.until is not None:

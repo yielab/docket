@@ -36,6 +36,7 @@ from docket.teams import pod
 from docket.teams import pod_provisioning as _pp
 from docket.teams import pod_settings as _pod_settings
 from docket.teams import prompts as _prompts
+from docket.teams import records as _records
 from docket.teams import role_schema as _role_schema
 from docket.teams import roles as _arch
 from docket.teams.apply import lock as _lock
@@ -371,7 +372,9 @@ def _plan_pipeline(
         refused = PodApplyRefused if result.canonical else PodApplyError
         raise refused(f"{pipeline_file}: invalid pipeline: {'; '.join(result.errors)}")
     exec_plan = _orch.resolve_plan(result.spec, roster, registry=registry)
-    problems = unresolvable_pipeline_steps(exec_plan, project)
+    problems = unresolvable_pipeline_steps(
+        exec_plan, project, _records.declared_set_names(project, directory)
+    )
     if problems:
         raise PodApplyError(f"{pipeline_file}: " + "; ".join(problems))
 

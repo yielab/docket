@@ -402,7 +402,7 @@ def _step_clocks(
     return [
         (u.step_id, _budget.resolve_seconds(step=u.timeout, pod=pod_turn, default=default))
         for u in units
-        if u.run is None and u.input is None and u.wait is None and not u.skipped
+        if u.runs_turn and not u.skipped
     ]
 
 

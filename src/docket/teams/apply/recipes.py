@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -13,19 +14,32 @@ from docket.pipeline.domain import spec as _pipeline
 from docket.teams import config_docs as _config_docs
 from docket.teams import mcp_servers as _mcp_servers
 from docket.teams import pod
+from docket.teams import records as _records
 from docket.teams import roles as _roles
 from docket.teams.apply import needs as _needs
 from docket.teams.apply.model import PodApplyError
 
 
-def unresolvable_pipeline_steps(plan: _orch.ExecutionPlan, project: str) -> list[str]:
-    """Every unit step this pod's roster cannot run against *plan* -- shared by
-    ``docket pod set pipeline`` and this module so the two can never disagree."""
+def unresolvable_pipeline_steps(
+    plan: _orch.ExecutionPlan, project: str, declared_sets: Collection[str] | None = None
+) -> list[str]:
+    """Every unit step this pod cannot run against *plan*: a role or agent its roster lacks, a
+    ``check`` step when no record set is declared. *declared_sets* are the names the pod will declare
+    (``pod update`` adds its directory's); ``None`` reads the pod's documents."""
     problems: list[str] = []
     for node in plan.nodes:
         units = node.children if isinstance(node, _orch.PlannedGroup) else (node,)
         for unit in units:
             if unit.run:
+                continue
+            if unit.check is not None:
+                if declared_sets is None:
+                    declared_sets = _records.declared_set_names(project)
+                if not declared_sets:
+                    problems.append(
+                        f"step '{unit.step_id}': a 'check' step reads the pod's records and "
+                        f"pod '{project}' declares no record set"
+                    )
                 continue
             if unit.role is not None and unit.skipped:
                 problems.append(f"step '{unit.step_id}': role '{unit.role}' not in pod '{project}'")
