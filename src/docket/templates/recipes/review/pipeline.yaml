@@ -73,9 +73,12 @@ steps:
     instructions: |-
       Write the findings. Export the rows with rec__export, so they do not pass through you: the
       SQL is SELECT item, criterion, verdict, reason, quote, corrected FROM findings WHERE _task = (SELECT _task FROM findings ORDER BY _id DESC LIMIT 1) ORDER BY item, criterion
-      to findings.md, format md. Then count the verdicts with rec__query
-      (SELECT verdict, count(*) FROM findings WHERE _task = (SELECT _task FROM findings ORDER BY _id DESC LIMIT 1) GROUP BY verdict)
-      and the rows with corrected = 1, and write report.md: the counts, the list of the fails
-      rows (item, criterion, reason), the number of rows a person corrected, and a line saying
-      that every verdict is a model's and a sample of them was read by a person. State only what
-      the queries returned.
+      to findings.md, format md. Then export the verdict counts to verdict_counts.csv, format csv,
+      (SELECT verdict, count(*) AS rows FROM findings WHERE _task = (SELECT _task FROM findings ORDER BY _id DESC LIMIT 1) GROUP BY verdict)
+      and the fails and corrected rows to fails.csv, format csv,
+      (SELECT item, criterion, verdict, reason, corrected FROM findings WHERE _task = (SELECT _task FROM findings ORDER BY _id DESC LIMIT 1) AND (verdict = 'fails' OR corrected = 1) ORDER BY item, criterion)
+      read those two files, and write report.md: the counts, the list of the fails rows (item,
+      criterion, reason), the number of rows a person corrected, and a line saying that every
+      verdict is a model's and a sample of them was read by a person. State only what the files
+      hold. The judging is done: judge nothing and add no row.
+    tools: [rec__export, read, write]

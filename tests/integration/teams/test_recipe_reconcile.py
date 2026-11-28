@@ -230,3 +230,7 @@ class TestTheRecipeTextAgrees:
     def test_the_analyst_and_the_writer_hold_no_shell(self) -> None:
         for name in ("analyst", "writer"):
             assert "bash" in STARTER_ARCHETYPES[name].denied_tools
+
+
+def test_the_report_step_is_offered_the_export_and_nothing_else() -> None:
+    assert _steps()["report"]["tools"] == ["rec__export"]

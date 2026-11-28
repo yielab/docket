@@ -174,3 +174,11 @@ class TestSample:
         # one meets row whose _id is a multiple of five.
         assert [row[0] for row in found.rows] == ["i2/C1", "i3/C1", "i4/C1"]
         assert _records.run_check("shop", _SAMPLE.group(1)).rows == found.rows
+
+
+def test_the_report_step_is_offered_no_tool_that_adds_a_row() -> None:
+    # Seen in the recipe's first hosted eval: with every records tool in reach, the Writer judged
+    # the items again in the report step and added a second set of rows under other names.
+    document = yaml.safe_load((_RECIPE / "pipeline.yaml").read_text(encoding="utf-8"))
+    report = next(step for step in document["steps"] if "report" in step)
+    assert report["tools"] == ["rec__export", "read", "write"]
