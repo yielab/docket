@@ -57,8 +57,7 @@ RECIPES_DIR = _templates.RECIPES_DIR
 
 REQUIRED_RECIPES = (
     "secure-build",
-    "research-review",
-    "web-research",
+    "research",
     "outward",
 )
 
@@ -170,9 +169,9 @@ def test_recipe_applies_cleanly_to_a_fixture_pod(recipe_dir: Path, tmp_path: Pat
         assert skipped == [], f"recipe {recipe_dir.name!r} leaves steps unresolvable: {skipped}"
 
 
-def test_web_research_validates_and_its_lead_is_not_told_to_plan_for_the_implementer() -> None:
+def test_research_validates_and_its_lead_is_not_told_to_plan_for_the_implementer() -> None:
     """The recipe's Lead step declares its own instructions, so its request names no Implementer."""
-    recipe_dir = RECIPES_DIR / "web-research"
+    recipe_dir = RECIPES_DIR / "research"
     validated = invoke_pod(["validate", str(recipe_dir)])
     assert validated.exit_code == 0, validated.output
 

@@ -26,6 +26,4 @@ def test_the_counts_agree_with_their_noun_and_pods_without_work_are_left_out() -
 
 
 def test_only_routines_due_is_still_a_line() -> None:
-    assert _startup.will_run_line({}, {"web-research": 1}) == (
-        "will run 1 routine due in web-research"
-    )
+    assert _startup.will_run_line({}, {"research": 1}) == ("will run 1 routine due in research")

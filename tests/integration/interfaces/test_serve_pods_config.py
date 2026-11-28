@@ -367,7 +367,7 @@ def test_the_search_answers_are_the_recorded_fixture_and_tack_switches_provider_
     server: str, tmp_path: Path
 ) -> None:
     _folder_pod(server)
-    recipe = _templates.RECIPES_DIR / "web-research"
+    recipe = _templates.RECIPES_DIR / "research"
     brave = _search_directory(tmp_path, "brave", recipe / "brave" / "services" / "search.yaml")
     searxng = _search_directory(tmp_path, "searxng", recipe / "services" / "search.yaml")
     assert "search" in _get(f"{server}/status.json")[1]["features"]

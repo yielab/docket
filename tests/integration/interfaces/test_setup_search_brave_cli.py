@@ -23,8 +23,8 @@ SUBJECT = "docket.interfaces.cli.commands.setup_search"
 
 _runner = CliRunner()
 _KEY = "BSA-test-key-0123456789abcdef"
-_BRAVE = _templates.RECIPES_DIR / "web-research" / "brave" / "services" / "search.yaml"
-_SEARXNG = _templates.RECIPES_DIR / "web-research" / "services" / "search.yaml"
+_BRAVE = _templates.RECIPES_DIR / "research" / "brave" / "services" / "search.yaml"
+_SEARXNG = _templates.RECIPES_DIR / "research" / "services" / "search.yaml"
 
 pod_home = _support_pods.pod_home
 

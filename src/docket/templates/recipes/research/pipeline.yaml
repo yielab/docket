@@ -1,35 +1,22 @@
 kind: pipeline
-name: web-research
+name: research
 description: >-
-  The Lead splits a question into sub-questions, three cheap-tier Researchers work the
-  sub-questions concurrently (two over the web through the pod's search service and fetch, one
-  over the repository), the Analyst draws conclusions from their replies, and the Writer drafts
-  the answer.
+  The Lead scopes the question, the Researcher gathers sources through the pod's search service and
+  fetch, the Analyst draws conclusions, the Writer drafts the deliverable, and the Reviewer vetoes
+  with an APPROVE/REQUEST-CHANGES verdict (one rework back to the Writer).
 steps:
   - lead: lead
     instructions: >-
-      You are the pod Lead. Split this question into sub-questions for the Researchers: half
-      for each of the two web Researchers, and the ones the repository can answer for the third
-      (you never research or write the answer yourself):
-  - research:
-      parallel:
-        - web-a: researcher
-          model: cheap
-          instructions: >-
-            Work the first half of the Lead's sub-questions. Search with svc__search__search,
-            passing q and format=json, then read the most relevant results with fetch. Reply with
-            the findings and the URL of every page you used.
-        - web-b: researcher
-          model: cheap
-          instructions: >-
-            Work the second half of the Lead's sub-questions. Search with svc__search__search,
-            passing q and format=json, then read the most relevant results with fetch. Reply with
-            the findings and the URL of every page you used.
-        - repo: researcher
-          model: cheap
-          instructions: >-
-            Answer the Lead's sub-questions from this repository only. Find the code and docs
-            with grep and read the matching ranges. Do not search or fetch anything outside the
-            repository. Reply with path:line locators and one line on what each shows.
+      You are the pod Lead. Scope this question into the sub-questions the Researcher must answer,
+      and say which the repository can answer and which need the web (you never research or write
+      the answer yourself):
+  - researcher: researcher
+    instructions: >-
+      Work the Lead's sub-questions. For the web, search with svc__search__search, passing q and
+      format=json, then read the most relevant results with fetch; for the repository, use grep
+      and read. Reply with the findings and the URL or path:line of every source you used.
   - analyst: analyst
   - writer: writer
+  - reviewer: reviewer
+    verdict: [APPROVE, REQUEST-CHANGES]
+    on: {REQUEST-CHANGES: {goto: writer, max: 1}}

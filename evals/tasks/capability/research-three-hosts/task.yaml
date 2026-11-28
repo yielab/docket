@@ -1,5 +1,5 @@
 id: research-three-hosts
-version: 1
+version: 2
 suite: capability
 shape: research
 origin: "P68-6 acceptance: a research pod must end done with a report citing three distinct public hosts"
@@ -11,7 +11,7 @@ instruction: >-
 pod:
   blueprint: routine
   isolation: false
-  apply: [research-review]
+  apply: [research]
   fetch_domains: [docs.python.org, peps.python.org, en.wikipedia.org]
 pipeline: pipeline.yaml
 operator:

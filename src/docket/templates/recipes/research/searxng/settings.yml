@@ -1,4 +1,4 @@
-# SearXNG settings for the `search` service of the web-research recipe. `docket setup search
+# SearXNG settings for the `search` service of the research recipe. `docket setup search
 # searxng` writes this file under the home with a random secret_key; a pod never applies it.
 use_default_settings: true
 server:

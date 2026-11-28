@@ -1,5 +1,5 @@
 kind: pod
-name: web-research
-description: Three cheap-tier Researchers in parallel (two over the web through a search service and fetch, one over the repository), then Analyst and Writer.
-members: [researcher, analyst, writer]
+name: research
+description: Lead, Researcher, Analyst, Writer and Reviewer as a pipeline over the web (a search service and fetch) and the repository, gated on the Reviewer's APPROVE/REQUEST-CHANGES with one rework cycle back to the Writer.
+members: [researcher, analyst, writer, reviewer]
 needs: [fetch-hosts, search-host, isolation]

@@ -259,7 +259,7 @@ _ANSWER = Path(__file__).parents[2] / "fixtures" / "search-service" / "searxng-a
 
 
 _SHIPPED_SEARCH = (
-    Path(__file__).parents[3] / "src/docket/templates/recipes/web-research/services/search.yaml"
+    Path(__file__).parents[3] / "src/docket/templates/recipes/research/services/search.yaml"
 )
 
 

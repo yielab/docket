@@ -24,7 +24,7 @@ from docket.teams.apply import search_probe as _probe
 
 SUBJECT = "docket.teams.apply.search_state"
 
-_RECIPE = _templates.RECIPES_DIR / "web-research"
+_RECIPE = _templates.RECIPES_DIR / "research"
 _KEY = "BSA-test-key-0123456789abcdef"
 _BRAVE_SECRET_FIX = "docket setup secret set brave-search --stdin"
 _runner = CliRunner()
@@ -213,9 +213,7 @@ def _search_line(project: str = "demo") -> str:
 def test_the_need_line_names_the_provider_it_is_met_by(tmp_path: Path) -> None:
     """`ready (searxng at host:port)` and `ready (brave)`: the same function the report uses."""
     with _seed_fixture_pod(tmp_path, "demo"):
-        assert (
-            _runner.invoke(app, ["pod", "update", "web-research", "--pod", "demo"]).exit_code == 0
-        )
+        assert _runner.invoke(app, ["pod", "update", "research", "--pod", "demo"]).exit_code == 0
         on_searxng = _search_line()
         _declare("demo", _brave_doc())
         _store_key()
@@ -228,9 +226,7 @@ def test_the_need_line_names_the_provider_it_is_met_by(tmp_path: Path) -> None:
 def test_the_brave_need_line_without_the_key_names_the_secret_command(tmp_path: Path) -> None:
     """Not ready: the line says which secret is missing and the one command to store it."""
     with _seed_fixture_pod(tmp_path, "demo"):
-        assert (
-            _runner.invoke(app, ["pod", "update", "web-research", "--pod", "demo"]).exit_code == 0
-        )
+        assert _runner.invoke(app, ["pod", "update", "research", "--pod", "demo"]).exit_code == 0
         _declare("demo", _brave_doc())
 
         line = _search_line()

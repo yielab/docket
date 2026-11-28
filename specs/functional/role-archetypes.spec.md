@@ -1,6 +1,6 @@
 # Role Archetypes Specification
 
-**Version**: 5.14.0
+**Version**: 5.15.0
 **Status**: Implemented. Three built-in and six starter archetypes ship; a pod overlay
 adds or overrides roles; `deniedTools` is enforced by name and by capability on every turn.
 **Last Updated**: 2026-11-28
@@ -388,7 +388,7 @@ This specification does NOT cover:
    the library (`pod-blueprints.spec.md`).
 5. At least two recipes **MUST** ship: one gating an Implementer's change on a custom read-only
    reviewing role with a bounded rework cycle (`secure-build`), and one over the research archetypes
-   with the reviewer's veto (`research-review`). Each **MUST** carry a test that loads it from the shipped library (not a
+   with the reviewer's veto (`research`). Each **MUST** carry a test that loads it from the shipped library (not a
    hand-copied transcription) and validates it the way `docket pod validate` would.
 
 ### Role→model policy integration

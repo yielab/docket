@@ -1,4 +1,4 @@
-"""The pod's web search as a declared service: the ``search`` service document the ``web-research``
+"""The pod's web search as a declared service: the ``search`` service document the ``research``
 recipe ships, the SearXNG settings file under the home and the ``docker run`` line that serves it.
 docket writes the files and starts nothing."""
 
@@ -16,7 +16,7 @@ from docket.teams import services as _services
 from docket.teams.apply.external import plan_services, write_services
 from docket.teams.apply.model import ApplyAction
 
-RECIPE = "web-research"
+RECIPE = "research"
 CONTAINER = "docket-searxng"
 SEARXNG_IMAGE = "searxng/searxng"
 

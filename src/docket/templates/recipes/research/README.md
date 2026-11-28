@@ -1,50 +1,56 @@
-# web-research
+# research
 
 ## What it is for
 
-Answer a question from the web and the repository at once. The Lead splits the question into
-sub-questions; three Researchers on the cheap model class work them in parallel, two on the web and
-one in the repository; the Analyst draws conclusions from their replies and the Writer drafts the
-answer.
+Answer a question from the web and the repository, and hand over a written report. The Lead scopes
+the question, the Researcher gathers sources with the pod's search service and `fetch`, the Analyst
+draws conclusions, the Writer drafts the report and the Reviewer must approve it.
+
+The check that judges the report is the Reviewer step, said plainly: it is a model's verdict
+(`APPROVE` or `REQUEST-CHANGES`), not a mechanical check. It reads the Writer's draft against what
+the Researcher reported. Nothing in docket opens a cited page to confirm it says what the report
+claims.
 
 ## What it adds
 
-- `pipeline.yaml`, bound as the pod's pipeline: `lead` (Lead) -> `research` (a parallel group of
-  `web-a`, `web-b` and `repo`, all Researchers on `model: cheap`) -> `analyst` -> `writer`.
-  - Each web Researcher searches with the pod's `svc__search__search` operation, then reads the
-    pages it picks with `fetch`. A PDF among them is read by docket's own interpreter inside the
-    jail.
-  - The repository Researcher uses `grep` and `read` only.
-  - The pages stay in each Researcher's own session; only its reply reaches the Analyst.
+- `pipeline.yaml`, bound as the pod's pipeline: `lead` (scopes the question) -> `researcher`
+  (searches with `svc__search__search`, reads the pages it picks with `fetch`, and the repository
+  with `grep` and `read`) -> `analyst` (draws conclusions) -> `writer` (drafts the report) ->
+  `reviewer`.
+  - The Reviewer's verdict is the last gate: `APPROVE` ends the task, `REQUEST-CHANGES` sends it
+    back to the Writer once.
+  - A PDF among the pages is read by docket's own interpreter inside the jail.
 - `services/search.yaml`: the service `search`, one `GET /search` operation (`q`, `format=json`),
   access `read`, on a local SearXNG at `http://127.0.0.1:8888`. Applied into the pod.
 - `searxng/settings.yml`: the settings the SearXNG container reads. Not applied:
   `docket setup search searxng` copies it under the home with a random `secret_key`.
 - `brave/services/search.yaml`: the same service for the Brave Search API (`q`, `count`; access
   `read`). Not applied: `docket setup search brave` copies it into the pod.
-- Three members, `researcher`, `analyst` and `writer`, each added if the pod has none.
+- Four members, `researcher`, `analyst`, `writer` and `reviewer`, each added if the pod has none.
+  The first three are starter archetypes and `reviewer` is built in (`docket pod roles`), so the
+  recipe ships no role file.
 - `needs: [fetch-hosts, search-host, isolation]` in `pod.yaml`: `docket init --recipe` and
   `docket pod update` print which of these are still missing, each with the command that fixes it.
 
 ## How to use it
 
 ```bash
-docket init --recipe web-research    # a new pod for the current repository
-docket pod update web-research       # onto an existing pod
+docket init --recipe research    # a new pod for the current repository
+docket pod update research       # onto an existing pod
 ```
 
 `docket pod update` checks the roster, `services/search.yaml` and the pipeline before it writes
 anything and is safe to run again; `--dry-run` shows the plan without writing.
 
 The recipe needs three things the operator sets up. A team that works in a folder (the `respond`
-blueprint) needs only the third: under the jail its `fetch` reads any public host with no list. A
+blueprint) needs only the second: under the jail its `fetch` reads any public host with no list. A
 team on a repository needs all three.
 
-1. The hosts whose pages the Researchers may read, for a team on a repository or one whose jail
+1. The hosts whose pages the Researcher may read, for a team on a repository or one whose jail
    does not run. `fetchDomains` replaces the pod's list, so give the whole list:
 
    ```bash
-   docket pod set fetchDomains '*.wikipedia.org,docs.python.org'
+   docket pod set fetchDomains '*.wikipedia.org,www.rfc-editor.org'
    ```
 
    `*.wikipedia.org` covers every subdomain but not the apex. The search service is reached by
@@ -105,6 +111,20 @@ the report's `fix` is the command to run on the machine (`docket setup secret se
 Brave to find out, because a probe would spend the key's quota. Switch back with
 `docket setup search searxng`, which keeps the stored key.
 
+## From a report to items for a plan of record
+
+A report is prose. A plan of record accepts items, so the pod keeps them as rows:
+
+1. The pod declares a record set: a `records/<set>.yaml` document (`kind: records`, a `key` column
+   and the columns of one proposed item) in a directory applied with `docket pod update <dir>`.
+   See the `records` recipe for a worked set.
+2. The last working step, the Writer, is told in its pipeline `instructions` to add one row per
+   proposed item with the set's `rec__<set>__add` tool. A repeated key returns the row that exists,
+   so a resumed hop writes it once. The recipe's own pipeline does not do this: it declares no
+   set, so the instruction is the operator's to add to a copy of the pipeline.
+3. The plan of record reads the rows with `GET /pods/<pod>/records/<set>` (or
+   `docket pod records <set>` on the machine), and decides which become its items.
+
 To undo (remove a member only if this recipe added it):
 
 ```bash
@@ -112,12 +132,17 @@ docket pod unset pipeline
 docket pod remove <project>-researcher
 docket pod remove <project>-analyst
 docket pod remove <project>-writer
+docket pod remove <project>-reviewer
 docker rm -f docket-searxng           # the container, if you started it
 docket setup secret remove brave-search   # the Brave key, if you stored one
 ```
 
 ## What it does not do
 
+- It does not check a claim against its page: the Reviewer's verdict is a model's, and a model can
+  approve a report that cites a page it did not read or states what no page says.
+- It sends nothing outside the machine; for that, see the `respond` blueprint and the `outward`
+  recipe.
 - It does not start or supervise SearXNG. SearXNG forwards each query to public engines, which can
   throttle heavy use; a burst of queries or a week of use has not been measured.
 - It does not decide whether Brave's terms allow your use. As read on 2026-11-05 (the API terms

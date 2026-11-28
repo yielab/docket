@@ -387,8 +387,8 @@
         "default": false
       },
       {
-        "name": "research-review",
-        "source": "recipe:research-review",
+        "name": "research",
+        "source": "recipe:research",
         "missingRoles": [
           "analyst"
         ],
@@ -408,14 +408,6 @@
         "source": "recipe:tdd",
         "missingRoles": [
           "implementer"
-        ],
-        "default": false
-      },
-      {
-        "name": "web-research",
-        "source": "recipe:web-research",
-        "missingRoles": [
-          "analyst"
         ],
         "default": false
       }

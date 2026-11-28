@@ -713,7 +713,7 @@ class TestPodContract:
             text = path.read_text(encoding="utf-8")
             if "implementer" in text and path.parent.name != "tdd":
                 assert "implementer" in by_name[path.parent.name]["missingRoles"], path.parent.name
-        assert by_name["web-research"]["missingRoles"] == ["analyst"]
+        assert by_name["research"]["missingRoles"] == ["analyst"]
 
     def test_a_method_the_roster_can_fill_reports_no_missing_role(
         self, live_server: tuple[str, str]

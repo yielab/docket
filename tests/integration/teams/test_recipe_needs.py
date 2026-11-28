@@ -53,10 +53,10 @@ def _needs_lines(output: str) -> list[str]:
     return [line for line in lines if line.startswith("needs ")]
 
 
-def _init_web_research(tmp_path: Path) -> tuple[int, str]:
+def _init_research(tmp_path: Path) -> tuple[int, str]:
     code = tmp_path / "code"
     code.mkdir()
-    result = runner.invoke(app, ["init", "demo", str(code), "--recipe", "web-research"])
+    result = runner.invoke(app, ["init", "demo", str(code), "--recipe", "research"])
     return result.exit_code, result.output
 
 
@@ -103,7 +103,7 @@ def test_init_on_a_fresh_home_lists_three_not_ready_lines_and_writes_no_setting(
     tmp_path: Path, no_backend: None
 ) -> None:
     """Isolation off, no fetchDomains and nothing answering the shipped search: one command each."""
-    code, output = _init_web_research(tmp_path)
+    code, output = _init_research(tmp_path)
 
     assert code == 0, output
     assert _needs_lines(output) == [FETCH_NOT_READY, SEARCH_NOT_ANSWERING, ISOLATION_OFF]
@@ -116,7 +116,7 @@ def test_init_reports_isolation_after_it_turns_isolation_on_where_a_backend_exis
 ) -> None:
     """Init records isolation on when a backend is detected, so the block must not say it is off."""
     bind_launcher(landlock=True)
-    code, output = _init_web_research(tmp_path)
+    code, output = _init_research(tmp_path)
 
     assert code == 0, output
     assert _needs_lines(output) == [FETCH_NOT_READY, SEARCH_NOT_ANSWERING, "needs isolation: ready"]
@@ -124,7 +124,7 @@ def test_init_reports_isolation_after_it_turns_isolation_on_where_a_backend_exis
 
 def test_the_block_prints_once_per_apply(tmp_path: Path, no_backend: None) -> None:
     """One function prints the block: a single `needs fetch-hosts` line per init."""
-    _, output = _init_web_research(tmp_path)
+    _, output = _init_research(tmp_path)
 
     assert output.count("needs fetch-hosts") == 1
 
@@ -132,7 +132,7 @@ def test_the_block_prints_once_per_apply(tmp_path: Path, no_backend: None) -> No
 def test_pod_update_prints_the_same_block(tmp_path: Path, no_backend: None) -> None:
     """The `pod update` path reports the same three lines after its plan."""
     with _seed_fixture_pod(tmp_path, "demo"):
-        result = _pod_cli("update", "web-research", "--pod", "demo")
+        result = _pod_cli("update", "research", "--pod", "demo")
 
         assert result.exit_code == 0, result.output
         assert _needs_lines(result.output) == [FETCH_NOT_READY, SEARCH_NOT_ANSWERING, ISOLATION_OFF]
@@ -146,7 +146,7 @@ def test_everything_ready_after_hosts_isolation_and_an_answering_search_service(
     with _seed_fixture_pod(tmp_path, "demo"), recording_service() as (base, seen):
         assert _pod_cli("set", "fetchDomains", "*.wikipedia.org", "--pod", "demo").exit_code == 0
         _fleet.apply_workspace_isolation()
-        assert _pod_cli("update", "web-research", "--pod", "demo").exit_code == 0
+        assert _pod_cli("update", "research", "--pod", "demo").exit_code == 0
         _declare_search("demo", base)
 
         result = runner.invoke(app, ["pod", "show", "--pod", "demo"])
@@ -204,7 +204,7 @@ def test_isolation_recorded_on_with_no_backend_names_the_backend_command(
     with _seed_fixture_pod(tmp_path, "demo"):
         _fleet.apply_workspace_isolation()
 
-        result = _pod_cli("update", "web-research", "--pod", "demo")
+        result = _pod_cli("update", "research", "--pod", "demo")
 
         assert NO_BACKEND in _needs_lines(result.output)
         assert ISOLATION_OFF not in _needs_lines(result.output)
@@ -294,10 +294,10 @@ def test_a_need_outside_the_three_names_is_refused_naming_needs(tmp_path: Path) 
         _pod_apply.plan_apply("demo", recipe)
 
 
-def test_web_research_declares_the_three_needs_and_its_text_is_not_stale() -> None:
+def test_research_declares_the_three_needs_and_its_text_is_not_stale() -> None:
     """The recipe declares `needs:`; its README leads with the search command, not a search site."""
-    manifest = (RECIPES_DIR / "web-research" / "pod.yaml").read_text(encoding="utf-8")
-    readme = (RECIPES_DIR / "web-research" / "README.md").read_text(encoding="utf-8")
+    manifest = (RECIPES_DIR / "research" / "pod.yaml").read_text(encoding="utf-8")
+    readme = (RECIPES_DIR / "research" / "README.md").read_text(encoding="utf-8")
 
     assert "needs: [fetch-hosts, search-host, isolation]" in manifest
     assert "docket pod set fetchDomains" in readme
@@ -325,8 +325,8 @@ def _recipe_dir(tmp_path: Path, name: str, extra: str) -> Path:
 def test_pod_show_json_carries_the_three_needs_the_recipe_declared(
     tmp_path: Path, no_backend: None
 ) -> None:
-    """A fresh home: `init --recipe web-research` leaves three unsatisfied needs, each with its fix."""
-    code, output = _init_web_research(tmp_path)
+    """A fresh home: `init --recipe research` leaves three unsatisfied needs, each with its fix."""
+    code, output = _init_research(tmp_path)
     assert code == 0, output
 
     assert _show_needs() == [
@@ -358,7 +358,7 @@ def test_pod_show_prints_one_line_per_need_in_the_apply_words(
     tmp_path: Path, no_backend: None
 ) -> None:
     """`pod show` repeats the three lines `init` printed, byte for byte."""
-    _init_web_research(tmp_path)
+    _init_research(tmp_path)
 
     result = runner.invoke(app, ["pod", "show", "--pod", "demo"])
 
@@ -369,7 +369,7 @@ def test_pod_show_json_recomputes_satisfaction_and_keeps_the_recorded_list(
     tmp_path: Path, no_backend: None
 ) -> None:
     """A host meets fetch-hosts alone; a search service that answers meets search-host."""
-    _init_web_research(tmp_path)
+    _init_research(tmp_path)
     before = _fleet.meta_get("demo-lead", "needs", "")
 
     assert _pod_cli("set", "fetchDomains", "html.duckduckgo.com", "--pod", "demo").exit_code == 0
@@ -404,7 +404,7 @@ def test_a_later_directory_without_needs_keeps_the_recorded_three(
 ) -> None:
     """Applying a recipe that declares no `needs` leaves the recorded list as it was."""
     with _seed_fixture_pod(tmp_path, "demo"):
-        assert _pod_cli("update", "web-research", "--pod", "demo").exit_code == 0
+        assert _pod_cli("update", "research", "--pod", "demo").exit_code == 0
 
         assert _pod_cli("update", "secure-build", "--pod", "demo").exit_code == 0
 
@@ -420,7 +420,7 @@ def test_a_later_directory_naming_a_need_already_recorded_adds_no_duplicate(
         assert _pod_cli("update", str(first), "--pod", "demo").exit_code == 0
         assert _fleet.meta_get("demo-lead", "needs", "") == "isolation"
 
-        assert _pod_cli("update", "web-research", "--pod", "demo").exit_code == 0
+        assert _pod_cli("update", "research", "--pod", "demo").exit_code == 0
 
         assert _fleet.meta_get("demo-lead", "needs", "") == "isolation,fetch-hosts,search-host"
         again = _recipe_dir(tmp_path, "again", "needs: [isolation]\n")
@@ -444,11 +444,11 @@ def test_the_recipe_applies_its_service_and_leaves_the_searxng_asset_alone(
     tmp_path: Path, no_backend: None
 ) -> None:
     """`init --recipe` copies `services/search.yaml` into the pod and writes nothing for `searxng/` or `brave/`."""
-    code, output = _init_web_research(tmp_path)
+    code, output = _init_research(tmp_path)
     assert code == 0, output
     overlay = current_home().pod_config_dir("demo")
 
-    shipped = RECIPES_DIR / "web-research"
+    shipped = RECIPES_DIR / "research"
     assert (overlay / "services" / "search.yaml").read_bytes() == (
         shipped / "services" / "search.yaml"
     ).read_bytes()
@@ -457,13 +457,13 @@ def test_the_recipe_applies_its_service_and_leaves_the_searxng_asset_alone(
     assert list(overlay.rglob("settings.yml")) == []
     assert (shipped / "searxng" / "settings.yml").is_file()
     assert (shipped / "brave" / "services" / "search.yaml").is_file()
-    again = _pod_cli("update", "web-research", "--pod", "demo")
+    again = _pod_cli("update", "research", "--pod", "demo")
     assert again.exit_code == 0, again.output
 
 
 def test_the_shipped_search_service_is_a_read_get_the_researchers_read_the_hits_of() -> None:
     """One `search` service on the loopback; its pipeline steps name the tool, not a search site."""
-    shipped = RECIPES_DIR / "web-research"
+    shipped = RECIPES_DIR / "research"
     service = _services.load_service_document(shipped / "services" / "search.yaml")
     pipeline = (shipped / "pipeline.yaml").read_text(encoding="utf-8")
 
@@ -477,5 +477,5 @@ def test_the_shipped_search_service_is_a_read_get_the_researchers_read_the_hits_
     assert operation.access == "read"
     assert {p.name for p in operation.params} == {"q", "format"}
     assert "format=json" in operation.description and "fetch" in operation.description
-    assert pipeline.count("svc__search__search") == 2
+    assert pipeline.count("svc__search__search") == 1
     assert "search site" not in pipeline

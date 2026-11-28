@@ -23,7 +23,7 @@ from docket.teams import services as _services
 SUBJECT = "docket.interfaces.cli.commands.setup_search"
 
 _runner = CliRunner()
-_SHIPPED = _templates.RECIPES_DIR / "web-research" / "services" / "search.yaml"
+_SHIPPED = _templates.RECIPES_DIR / "research" / "services" / "search.yaml"
 
 
 pod_home = _support_pods.pod_home

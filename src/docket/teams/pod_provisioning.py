@@ -404,7 +404,7 @@ def provision_members(
 
 
 def record_reading_needs(project: str) -> bool:
-    """Record the three needs ``web-research`` declares on the Lead's ``needs`` when a ``researcher``
+    """Record the three needs ``research`` declares on the Lead's ``needs`` when a ``researcher``
     is in the pod; writes no ``fetchDomains`` or network setting. True when they are recorded."""
     members = pod.members_of([a.id for a in _fleet.list_agents()], project)
     if not any(role == "researcher" for _mid, role, _idx in members):

@@ -1,6 +1,6 @@
 # Pod Blueprints Specification
 
-**Version**: 4.17.0
+**Version**: 4.18.0
 **Status**: Implemented
 **Last Updated**: 2026-11-28
 
@@ -134,7 +134,7 @@ This specification does NOT cover:
     job is named after the work (`extract`), never after a trade or a department. The one
     exception today is `tdd`'s `check-red`, which names a runner (see "The recipe library").
     The shipped library is `git-safety`, `hacker-news`, `intake`, `no-egress`, `outward`,
-    `records`, `research-review`, `secrets-guard`, `secure-build`, `tdd` and `web-research`, and
+    `records`, `research`, `secrets-guard`, `secure-build` and `tdd`, and
     a name outside it is an unknown recipe (requirement 8 of "Pod manifests: apply").
 
 ### Workspace kind and the working directory
@@ -606,7 +606,7 @@ overlay, policies, members, pipeline binding, settings) into one command.
     blueprint, `docket init`, `POST /pods`) or a member is added (`docket pod add`) and the pod
     holds a `researcher`, docket **MUST** add `fetch-hosts`, `search-host` and `isolation` to the
     Lead's recorded `needs` (the union of this requirement, never a duplicate; the same three
-    `web-research` declares), and `docket init` (one blueprint or `--from`) and `docket pod add` **MUST**
+    `research` declares), and `docket init` (one blueprint or `--from`) and `docket pod add` **MUST**
     print the `fetch-hosts` line after their own output, so a team made to read sources says at its creation
     that it cannot read the web and which command changes that. `docket init` prints it once, after it
     has recorded isolation on where a backend is detected and printed that state, never before, so the
@@ -615,7 +615,7 @@ overlay, policies, members, pipeline binding, settings) into one command.
     `fetch` tool, write `fetchDomains` or change `network`: `fetch` is bounded by the hosts a person
     names or by open read, which `fetch_reach` decides from facts that already exist. A pod without a
     `researcher` records nothing.
-    **The `web-research` recipe ships its search (D-89 choice 4).** It carries `services/search.yaml`,
+    **The `research` recipe ships its search (D-89 choice 4).** It carries `services/search.yaml`,
     a `kind: service` named `search` whose base URL is `http://127.0.0.1:8888` (a local SearXNG),
     `hosts: [127.0.0.1]` and one `GET /search` operation `search` (`q`, `format=json`; access
     `read`, so a researcher keeps `fetch`), described as a web search whose result links are read
@@ -719,7 +719,7 @@ requirement 1). The shipped library groups by what a directory contains, not by 
 | Kind | Recipe | What `docket pod update` plans on a lean pod |
 | --- | --- | --- |
 | Team | `secure-build` | roles (`security-vetter`, read-only) + policies + members + pipeline + skills (`security-review`) |
-| Team | `research-review` | members (`researcher`, `analyst`, `writer`, `reviewer`) + pipeline |
+| Team | `research` | members (`researcher`, `analyst`, `writer`, `reviewer`) + pipeline: `lead` -> `researcher` -> `analyst` -> `writer` -> `reviewer` (APPROVE/REQUEST-CHANGES, one rework to the Writer); `services/search.yaml` and the `needs` `fetch-hosts`, `search-host`, `isolation` |
 | Policy pack | `outward` | policies only: ask before every `send` tool, and a send quota, for a `respond` pod; no MCP server ships, the README shows the server shapes and how the operator's role overlay names the Actor's send tool |
 | Policy pack | `git-safety` | policies only |
 | Policy pack | `no-egress` | policies only |
