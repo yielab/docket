@@ -21,7 +21,9 @@ steps:
       (library/ when it names none); open the entries that bear on a requirement and write only
       what they say. For each requirement call rec__requirements__update with match {ref} and
       values {answer, source}: answer is what the deliverable says to it, source is the file path
-      of the entry it rests on, with #heading or :line where the file has them. When the library
+      of the entry it rests on, with #heading or :line where the file has them. An answer says no
+      more than its source: when it rests on several entries, list each one in source, separated
+      by "; ", and leave out of the answer any statement none of them holds. When the library
       holds nothing a requirement rests on, set source to none and answer to what is missing; do
       not answer it from your own knowledge, and say in the deliverable that the point is open.
       When two entries disagree, follow the one the library marks as newer or as final, and name it.

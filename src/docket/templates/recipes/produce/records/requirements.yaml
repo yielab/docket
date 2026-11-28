@@ -7,4 +7,4 @@ columns:
   - {name: ref, type: string, required: true, description: "The requirement's number as the brief gives it (R1, 3.2, Q7); a second add with the same ref changes nothing"}
   - {name: text, type: string, required: true, description: "The requirement as the brief states it, in its own words"}
   - {name: answer, type: string, description: "What the deliverable says to it; empty until drafted"}
-  - {name: source, type: string, description: "The library entry the answer rests on: a file path, with #heading or :line where the file has them; the word none when the library holds no entry for it"}
+  - {name: source, type: string, description: "The library entries the answer rests on, every one of them, separated by \"; \": a file path each, with #heading or :line where the file has them; the word none when the library holds no entry for it"}
