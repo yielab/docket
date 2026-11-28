@@ -1,18 +1,17 @@
 kind: pipeline
 name: tdd
 description: >-
-  Red-green-refactor as pipeline stages: the Implementer writes one failing test and nothing
-  else, a command step machine-checks that it actually fails, the Implementer then makes it
-  pass under its own verify command.
+  Red-green as two verified Implementer steps: the first writes one failing test and must leave
+  the pod's own verify command failing, the second makes it pass.
 steps:
   - red: implementer
     instructions: >-
       Write exactly one new failing test for this task's behavior. Do not change any other
-      file, and do not modify any existing test or implementation code.
-  - check-red:
-      run: python3 -m pytest -q
-      on:
-        pass: fail
-        fail: green
+      file, and do not modify any existing test or implementation code. The pod's verify
+      command must fail when you finish: that failure is what this step is for.
+    verify: true
+    on:
+      pass: fail
+      fail: green
   - green: implementer
     verify: true
