@@ -1,6 +1,6 @@
 # Role Archetypes Specification
 
-**Version**: 5.15.0
+**Version**: 5.16.0
 **Status**: Implemented. Three built-in and six starter archetypes ship; a pod overlay
 adds or overrides roles; `deniedTools` is enforced by name and by capability on every turn.
 **Last Updated**: 2026-11-28
