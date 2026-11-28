@@ -120,12 +120,14 @@ def declared_set_names(project: str, directory: Path | None = None) -> frozenset
     return frozenset(names)
 
 
-def run_check(project: str, sql: str, *, timeout_s: float = CHECK_TIMEOUT_S) -> Rows:
-    """Run a pipeline check's *sql* on *project*'s records through ``RecordStore.read``, the path
-    ``rec__query`` takes, keeping ``CHECK_ROWS`` rows and counting the rest as cut. A refused or
-    stopped statement and a pod with no records raise ``RecordsError``."""
+def run_check(
+    project: str, sql: str, *, task: str | None = None, timeout_s: float = CHECK_TIMEOUT_S
+) -> Rows:
+    """Run a pipeline check's *sql* through ``RecordStore.read``, ``:task`` bound to *task*,
+    keeping ``CHECK_ROWS`` rows and counting the rest as cut. A refused or stopped statement and a
+    pod with no records raise ``RecordsError``."""
     limits = ReadLimits(max_rows=CHECK_ROWS, max_chars=CHECK_CHARS, timeout_s=timeout_s)
-    return records.open(project).read(sql, limits)
+    return records.open(project).read(sql, limits, {"task": task})
 
 
 def default_sql(record_set: RecordSet, newest_first: bool = False) -> str:

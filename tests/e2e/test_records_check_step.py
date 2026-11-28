@@ -48,11 +48,11 @@ def _recipe(w: World, pipeline: str = _PIPELINE) -> Path:
     return directory
 
 
-def _capture(*amounts: float | None) -> list[Reply]:
+def _capture(*amounts: float | None, prefix: str = "inv") -> list[Reply]:
     replies: list[Reply] = []
     for n, amount in enumerate(amounts):
-        values: dict[str, Any] = {"ref": f"inv-{n}"} | ({"amount": amount} if amount else {})
-        replies.append(call("rec__entries__add", f"a{n}", **values))
+        values: dict[str, Any] = {"ref": f"{prefix}-{n}"} | ({"amount": amount} if amount else {})
+        replies.append(call("rec__entries__add", f"{prefix}{n}", **values))
     return [*replies, say("captured")]
 
 
@@ -121,13 +121,46 @@ def test_every_row_complete_reaches_the_report_and_the_check_hop_has_no_model_or
     assert hop["verify"]["exitCode"] == 0 and hop["verify"]["cmd"] == _QUERY
 
 
+def test_a_check_naming_the_task_judges_only_the_rows_that_task_wrote(
+    world: Callable[..., World], fake_model: Callable[..., FakeModel]
+) -> None:
+    model = fake_model(
+        script={
+            "analyst": [*_capture(10.0, None, prefix="a"), *_capture(20.0, prefix="b")],
+            "writer": [say("report written")],
+        }
+    )
+    w, _ = workdir_pod(world, model)
+    scoped = "SELECT ref FROM entries WHERE _task = :task AND amount IS NULL"
+    pipeline = _PIPELINE.replace(_QUERY, scoped).replace(
+        "      on: {fail: {goto: capture, max: 1}}\n", ""
+    )
+    w.docket("pod", "update", str(_recipe(w, pipeline)), "--pod", w.pod)
+    first = w.add_task("Capture the first invoices")
+    second = w.add_task("Capture the second invoices")
+
+    _run(w)
+
+    assert w.stored_task(first)["status"] == "failed"
+    assert "complete" in w.stored_task(first)["reason"]
+    assert w.stored_task(second)["status"] == "done"
+    hop = _check_hop(w, second)
+    assert hop["ok"] is True and hop["member"] == "" and not hop.get("usage")
+    assert len(model.by_role("writer")) == 1
+
+
 def test_pod_update_refuses_a_write_two_statements_and_a_pod_with_no_record_set(
     world: Callable[..., World], fake_model: Callable[..., FakeModel]
 ) -> None:
     w, _ = workdir_pod(world, fake_model(script={}))
     update = _PIPELINE.replace(_QUERY, "UPDATE entries SET amount = 1")
     two = _PIPELINE.replace(_QUERY, "SELECT 1; SELECT 2")
-    for pipeline, reason in ((update, "must be one SELECT"), (two, "one statement")):
+    other = _PIPELINE.replace(_QUERY, "SELECT ref FROM entries WHERE _task = :pod")
+    for pipeline, reason in (
+        (update, "must be one SELECT"),
+        (two, "one statement"),
+        (other, "the parameter :pod"),
+    ):
         refused = w.docket("pod", "update", str(_recipe(w, pipeline)), "--pod", w.pod, check=False)
         text = refused.out + refused.err
         assert refused.code != 0, text

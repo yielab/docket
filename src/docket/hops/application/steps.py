@@ -399,7 +399,7 @@ def _run_check_step(ctx: UnitContext, node: _orch.PlannedUnit) -> UnitOutcome:
     error = ""
     passed = False
     try:
-        found = _records.run_check(ctx.project, node.check)
+        found = _records.run_check(ctx.project, node.check, task=ctx.task_id)
     except RecordsError as exc:
         error = str(exc)
         report = f"{message or 'the check'} could not run: {error}".strip()

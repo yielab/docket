@@ -31,31 +31,30 @@ message and the first five rows (`--- GATE FAILED: covered ---`). A second failu
 The query, as it is in `pipeline.yaml`:
 
 ```sql
-WITH cur AS (SELECT _task AS t FROM (SELECT _task, _at FROM criteria UNION ALL
-  SELECT _task, _at FROM items UNION ALL SELECT _task, _at FROM findings)
-  ORDER BY _at DESC LIMIT 1)
 SELECT 'no criterion was loaded' AS problem, '' AS item, '' AS criterion
-  WHERE NOT EXISTS (SELECT 1 FROM criteria WHERE _task = (SELECT t FROM cur))
+  WHERE NOT EXISTS (SELECT 1 FROM criteria WHERE _task = :task)
 UNION ALL SELECT 'no item was recorded', '', ''
-  WHERE NOT EXISTS (SELECT 1 FROM items WHERE _task = (SELECT t FROM cur))
+  WHERE NOT EXISTS (SELECT 1 FROM items WHERE _task = :task)
 UNION ALL SELECT 'no finding for this cell', i.item, c.criterion
   FROM items i JOIN criteria c ON c._task = i._task
-  WHERE i._task = (SELECT t FROM cur)
+  WHERE i._task = :task
   AND NOT EXISTS (SELECT 1 FROM findings f
     WHERE f._task = i._task AND f.item = i.item AND f.criterion = c.criterion)
 UNION ALL SELECT 'verdict is not meets, fails or unclear', item, criterion
   FROM findings
-  WHERE _task = (SELECT t FROM cur) AND coalesce(verdict, '') NOT IN ('meets', 'fails', 'unclear')
+  WHERE _task = :task AND coalesce(verdict, '') NOT IN ('meets', 'fails', 'unclear')
 UNION ALL SELECT 'no quote for a ' || verdict, item, criterion
   FROM findings
-  WHERE _task = (SELECT t FROM cur) AND verdict IN ('meets', 'fails')
+  WHERE _task = :task AND verdict IN ('meets', 'fails')
   AND trim(coalesce(quote, '')) = ''
 ```
 
-It looks at the newest task's rows: `criteria`, `items` and `findings` are sets with scope `task`
-(one task's rows do not meet another's, and a checklist that changed between two reviews is read
-again by the second), and the query has no task id, so it takes the task of the newest row of the
-three sets.
+`:task` is the id of the task the step runs in, so the query judges only that task's rows:
+`criteria`, `items` and `findings` are sets with scope `task` (one task's rows do not meet
+another's, and a checklist that changed between two reviews is read again by the second), and a
+task whose judge wrote no row at all fails with `no criterion was loaded`, whatever an earlier
+task wrote. The sample query below and the Writer's export cannot use `:task`, since they are not
+check steps; they read the newest task's rows.
 
 **The sample, a person.** A verdict against a norm has no total that ties: there is no sum a
 query can compare with what the item says, so a query can show that a cell was judged but not
@@ -166,8 +165,6 @@ edits.
 - It does not prove a quote is in the item, or that a verdict is right. A `meets` with a real
   quote can still be wrong; the sample is the only judge of that, and it reads a fraction of the
   rows.
-- A task whose judge wrote no row at all is not seen by the query, which looks at the newest
-  task's rows: the older task's complete rows would pass it.
 - A correction is applied by a model and is not checked again.
 - Nothing in it knows what the checklist means: the criteria are text, and a criterion that two
   readers take differently makes `unclear` rows, not a verdict.

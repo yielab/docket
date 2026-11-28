@@ -74,8 +74,8 @@ def _task(
         _add(task, "items", item=item, source=f"{item}.txt")
 
 
-def _problems(sql: str = _COVERED) -> list[tuple[str, ...]]:
-    found = _records.run_check("shop", sql)
+def _problems(task: str) -> list[tuple[str, ...]]:
+    found = _records.run_check("shop", _COVERED, task=task)
     return [tuple(str(v) for v in row) for row in found.rows]
 
 
@@ -85,19 +85,19 @@ class TestCovered:
         for item in ("a", "b"):
             for criterion in ("C1", "C2"):
                 _cell("t1", item, criterion)
-        assert _problems() == []
+        assert _problems("t1") == []
 
     def test_an_item_with_a_criterion_missing_names_the_cell(self) -> None:
         _task("t1")
         for cell in (("a", "C1"), ("a", "C2"), ("b", "C1")):
             _cell("t1", *cell)
-        assert _problems() == [("no finding for this cell", "b", "C2")]
+        assert _problems("t1") == [("no finding for this cell", "b", "C2")]
 
     def test_an_item_with_no_row_at_all_is_missing_every_criterion(self) -> None:
         _task("t1")
         _cell("t1", "a", "C1")
         _cell("t1", "a", "C2")
-        assert _problems() == [
+        assert _problems("t1") == [
             ("no finding for this cell", "b", "C1"),
             ("no finding for this cell", "b", "C2"),
         ]
@@ -105,13 +105,13 @@ class TestCovered:
     def test_a_verdict_outside_the_three_is_named(self) -> None:
         _task("t1", items=("a",), criteria=("C1",))
         _cell("t1", "a", "C1", verdict="Pass")
-        assert _problems() == [("verdict is not meets, fails or unclear", "a", "C1")]
+        assert _problems("t1") == [("verdict is not meets, fails or unclear", "a", "C1")]
 
     @pytest.mark.parametrize("verdict", ["meets", "fails"])
     def test_a_verdict_with_no_quote_is_named(self, verdict: str) -> None:
         _task("t1", items=("a",), criteria=("C1",))
         _cell("t1", "a", "C1", verdict=verdict, quote="  ")
-        assert _problems() == [(f"no quote for a {verdict}", "a", "C1")]
+        assert _problems("t1") == [(f"no quote for a {verdict}", "a", "C1")]
 
     def test_unclear_needs_no_quote(self) -> None:
         _task("t1", items=("a",), criteria=("C1",))
@@ -124,24 +124,35 @@ class TestCovered:
             verdict="unclear",
             reason="silent",
         )
-        assert _problems() == []
+        assert _problems("t1") == []
 
     def test_a_task_that_loaded_nothing_returns_a_row_for_each_gap(self) -> None:
         _add("t1", "criteria", criterion="C1", text="criterion")
-        assert _problems() == [("no item was recorded", "", "")]
+        assert _problems("t1") == [("no item was recorded", "", "")]
+
+    def test_a_task_that_wrote_no_row_fails_whatever_an_earlier_task_wrote(self) -> None:
+        _task("t1")
+        for item in ("a", "b"):
+            for criterion in ("C1", "C2"):
+                _cell("t1", item, criterion)
+        assert _problems("t1") == []
+        assert _problems("t2") == [
+            ("no criterion was loaded", "", ""),
+            ("no item was recorded", "", ""),
+        ]
 
     def test_the_rows_of_an_earlier_task_do_not_count_against_the_next(self) -> None:
         _task("t1")
         _cell("t1", "a", "C1")
         _task("t2", items=("a",), criteria=("C1",))
         _cell("t2", "a", "C1")
-        assert _problems() == []
+        assert _problems("t2") == []
 
     def test_an_item_of_the_same_name_in_a_later_task_needs_its_own_row(self) -> None:
         _task("t1", items=("a",), criteria=("C1",))
         _cell("t1", "a", "C1")
         _task("t2", items=("a",), criteria=("C1",))
-        assert _problems() == [("no finding for this cell", "a", "C1")]
+        assert _problems("t2") == [("no finding for this cell", "a", "C1")]
 
 
 class TestSample:

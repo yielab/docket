@@ -10,6 +10,8 @@ from collections.abc import Iterator
 from docket.kernel.records_port import Rows
 
 _OPENING_KEYWORDS = ("SELECT", "WITH")
+_PARAMETER_MARKS = ":@$"
+TASK_PARAMETER = ":task"
 _CLOSERS = {"'": "'", '"': '"', "`": "`", "[": "]"}
 
 
@@ -33,8 +35,9 @@ def _skip_quoted(sql: str, start: int) -> int:
 
 
 def _tokens(sql: str) -> Iterator[str]:
-    """The statement's tokens without its comments: a word as itself, ``;`` as itself, a quoted
-    piece as ``'`` and any other character as ``?``."""
+    """The statement's tokens without its comments: a word as itself (``$`` may continue one, as in
+    SQLite), ``;`` and ``?`` as themselves, a named parameter (``:``, ``@`` or ``$`` and the word
+    after it) as itself, a quoted piece as ``'`` and any other character as ``~``."""
     i, size = 0, len(sql)
     while i < size:
         ch = sql[i]
@@ -51,19 +54,26 @@ def _tokens(sql: str) -> Iterator[str]:
             yield "'"
         elif ch.isalnum() or ch == "_":
             j = i
-            while j < size and (sql[j].isalnum() or sql[j] == "_"):
+            while j < size and (sql[j].isalnum() or sql[j] in "_$"):
+                j += 1
+            yield sql[i:j]
+            i = j
+        elif ch in _PARAMETER_MARKS:
+            j = i + 1
+            while j < size and (sql[j].isalnum() or sql[j] in "_$"):
                 j += 1
             yield sql[i:j]
             i = j
         else:
             i += 1
             if not ch.isspace():
-                yield ch if ch == ";" else "?"
+                yield ch if ch in ";?" else "~"
 
 
 def check_problem(sql: str) -> str | None:
     """Why *sql* cannot be a records check, or ``None``: it must be one non-empty ``SELECT`` (or
-    ``WITH ... SELECT``) statement, a closing ``;`` allowed. A syntactic filter, not the guarantee."""
+    ``WITH ... SELECT``) statement, a closing ``;`` allowed, and its only parameter ``:task``, the
+    id of the task the step runs in. A syntactic filter, not the guarantee."""
     try:
         tokens = list(_tokens(sql)) if isinstance(sql, str) else []
     except _Unterminated as exc:
@@ -74,6 +84,14 @@ def check_problem(sql: str) -> str | None:
         return f"must be one SELECT statement, not {tokens[0].upper()}"
     if ";" in tokens[:-1]:
         return "must be one statement: text follows a ';'"
+    for token in tokens:
+        if token == "?":
+            return f"uses a positional '?', which nothing binds; name the task as {TASK_PARAMETER}"
+        if token[0] in _PARAMETER_MARKS and token != TASK_PARAMETER:
+            return (
+                f"uses the parameter {token}; the only parameter a check can name is "
+                f"{TASK_PARAMETER}"
+            )
     return None
 
 

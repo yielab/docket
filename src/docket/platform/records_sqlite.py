@@ -14,7 +14,7 @@ from __future__ import annotations
 import contextlib
 import os
 import sqlite3
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -306,9 +306,11 @@ class SqliteRecordStore:
             row = db.execute(f"SELECT * FROM {table} WHERE _id = ?", (found["_id"],)).fetchone()
             return _row(declared, row)
 
-    def read(self, statement: str, limits: ReadLimits, params: Sequence[Any] = ()) -> Rows:
+    def read(
+        self, statement: str, limits: ReadLimits, params: Sequence[Any] | Mapping[str, Any] = ()
+    ) -> Rows:
         with self._reader(limits.timeout_s) as db:
-            cursor = db.execute(statement, tuple(params))
+            cursor = db.execute(statement, params if isinstance(params, Mapping) else tuple(params))
             return bound_rows([d[0] for d in cursor.description or ()], cursor, limits)
 
     def export(self, statement: str, target: Path, fmt: str, limits: ReadLimits) -> int:

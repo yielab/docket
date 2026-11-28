@@ -26,6 +26,9 @@ class TestCheckProblem:
             "SELECT ';' AS semi FROM entries",
             "SELECT ref FROM entries WHERE note = 'it''s; fine'",
             'SELECT "a;b" FROM entries',
+            "SELECT ref FROM entries WHERE _task = :task",
+            "SELECT ref FROM entries WHERE _task = :task AND ref <> ':pod' AND ref <> '?'",
+            "SELECT a$b FROM entries -- :pod ? @x",
         ],
     )
     def test_one_select_is_accepted(self, sql: str) -> None:
@@ -51,6 +54,28 @@ class TestCheckProblem:
         problem = check_problem(sql)
         assert problem is not None
         assert reason in problem
+
+    @pytest.mark.parametrize(
+        ("sql", "named"),
+        [
+            ("SELECT ref FROM entries WHERE _task = :pod", ":pod"),
+            ("SELECT ref FROM entries WHERE _task = :Task", ":Task"),
+            ("SELECT ref FROM entries WHERE _task = @task", "@task"),
+            ("SELECT ref FROM entries WHERE _task = $task", "$task"),
+            ("SELECT ref FROM entries WHERE _task = :task AND ref = :foo", ":foo"),
+        ],
+    )
+    def test_a_parameter_other_than_task_is_refused_by_name(self, sql: str, named: str) -> None:
+        problem = check_problem(sql)
+        assert problem is not None
+        assert named in problem
+        assert ":task" in problem
+
+    @pytest.mark.parametrize("sql", ["SELECT ref FROM entries WHERE _task = ?", "SELECT ?2"])
+    def test_a_positional_placeholder_is_refused(self, sql: str) -> None:
+        problem = check_problem(sql)
+        assert problem is not None
+        assert "positional" in problem and ":task" in problem
 
 
 class TestCheckReport:

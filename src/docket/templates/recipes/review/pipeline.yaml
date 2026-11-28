@@ -25,24 +25,21 @@ steps:
       exists is changed with rec__findings__update, never added again.
   - covered:
       check: >-
-        WITH cur AS (SELECT _task AS t FROM (SELECT _task, _at FROM criteria UNION ALL
-        SELECT _task, _at FROM items UNION ALL SELECT _task, _at FROM findings)
-        ORDER BY _at DESC LIMIT 1)
         SELECT 'no criterion was loaded' AS problem, '' AS item, '' AS criterion
-        WHERE NOT EXISTS (SELECT 1 FROM criteria WHERE _task = (SELECT t FROM cur))
+        WHERE NOT EXISTS (SELECT 1 FROM criteria WHERE _task = :task)
         UNION ALL SELECT 'no item was recorded', '', ''
-        WHERE NOT EXISTS (SELECT 1 FROM items WHERE _task = (SELECT t FROM cur))
+        WHERE NOT EXISTS (SELECT 1 FROM items WHERE _task = :task)
         UNION ALL SELECT 'no finding for this cell', i.item, c.criterion
         FROM items i JOIN criteria c ON c._task = i._task
-        WHERE i._task = (SELECT t FROM cur)
+        WHERE i._task = :task
         AND NOT EXISTS (SELECT 1 FROM findings f
         WHERE f._task = i._task AND f.item = i.item AND f.criterion = c.criterion)
         UNION ALL SELECT 'verdict is not meets, fails or unclear', item, criterion
         FROM findings
-        WHERE _task = (SELECT t FROM cur) AND coalesce(verdict, '') NOT IN ('meets', 'fails', 'unclear')
+        WHERE _task = :task AND coalesce(verdict, '') NOT IN ('meets', 'fails', 'unclear')
         UNION ALL SELECT 'no quote for a ' || verdict, item, criterion
         FROM findings
-        WHERE _task = (SELECT t FROM cur) AND verdict IN ('meets', 'fails')
+        WHERE _task = :task AND verdict IN ('meets', 'fails')
         AND trim(coalesce(quote, '')) = ''
       message: >-
         Not every item has a verdict on every criterion, or a verdict has no quote. Add the

@@ -1,6 +1,6 @@
 # Pipeline Format Specification
 
-**Version**: 4.10.0
+**Version**: 4.11.0
 **Status**: Implemented. The document format, its validation, variable resolution, `${var}`
 interpolation of step instructions, the short form, outcome routing, command, conditional and
 operator-input, wait and records-check steps and the external gate are all live. Running a pipeline is `pod-dispatch.spec.md`.
@@ -486,7 +486,12 @@ query that must return no row, run with no agent turn and no token.
    the step and saying what is wrong (`step 'complete': 'check' must be one SELECT statement ...`).
    This is a syntactic filter and not the guarantee: what keeps a query from writing is the
    read-only connection and its authorizer (`pod-records.spec.md` requirement 10), which run it at
-   execution.
+   execution. The one named parameter a `check` **MAY** use is `:task` (spelled exactly so), bound at
+   execution to the id of the task the step runs in, so `WHERE _task = :task` reads only the rows
+   that task wrote. Loading **MUST** refuse any other parameter (`:pod`, `@task`, `$task`, `:Task`)
+   and a positional `?` (with or without a number), each as a validation error naming the step and
+   the parameter (`step 'complete': 'check' uses the parameter :pod; the only parameter a check can
+   name is :task`), because nothing would bind it.
 3. `on` keys, case-insensitive, **MUST** be a subset of `pass` and `fail`; any other key is a
    validation error. Both labels route as a `run` step's do (Outcome routing): a backward route needs
    `max`, and a `fail` the map does not name fails the task. A query the store refuses or stops is not a `fail` and no route takes it

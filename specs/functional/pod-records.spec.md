@@ -1,6 +1,6 @@
 # Pod Records Specification
 
-**Version**: 1.10.0
+**Version**: 1.11.0
 **Status**: Implemented in part. The port (`RecordStore`, `kernel/records_port.py`), its SQLite adapter
 (`platform/records_sqlite.py`), the `kind: records` document
 (`pod update` and `pod export` carry it), `docket pod records` and the `rec__*` tools a hop's agent
@@ -238,7 +238,12 @@ calls `RecordStore.read` on the pod's own store, so requirements 10-12 hold unch
 40. A `check` step **MUST** read only the records of the pod that runs the task, through
     `RecordStore.read` with `ReadLimits(max_rows=5, max_chars=2000)` and the store's default
     time bound (5 s, requirement 12). It **MUST** write nothing and append nothing to the audit log.
-    The constants are `CHECK_ROWS`, `CHECK_CHARS` in `teams/records.py`.
+    The constants are `CHECK_ROWS`, `CHECK_CHARS` in `teams/records.py`. The statement's one
+    named parameter is `:task`, bound by `RecordStore.read` to the id of the task the step runs in
+    (`run_check(..., task=<id>)`); a statement that does not name it is unaffected, and a set's
+    `scope: task` rows carry that id in `_task`. No other parameter is bound: the pipeline loader
+    refuses one (`pipeline-format.spec.md`, "Records-check steps"). The `rec__query` tool and `docket
+    pod records --sql` take no parameter.
 41. No row **MUST** be the label `pass`; one row or more (`len(rows) + cut > 0`) **MUST** be `fail`.
     The step's report **MUST** be, in order: the step's `message` (or `the check returned rows`),
     each row kept as one line of `column=value` pairs (a newline in a value becomes a space), then,
