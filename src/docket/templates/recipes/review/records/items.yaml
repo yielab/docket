@@ -1,0 +1,8 @@
+kind: records
+name: items
+description: The items of one review task, one row per item the judge opened.
+scope: task
+key: item
+columns:
+  - {name: item, type: string, required: true, description: "The item's short name, its file name"}
+  - {name: source, type: string, required: true, description: "The path of the file the item was read from"}

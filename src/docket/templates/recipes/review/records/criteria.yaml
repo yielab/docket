@@ -1,0 +1,8 @@
+kind: records
+name: criteria
+description: The checklist of one review task, one row per criterion, loaded from the checklist file.
+scope: task
+key: criterion
+columns:
+  - {name: criterion, type: string, required: true, description: "The checklist's own identifier for the criterion, such as C1"}
+  - {name: text, type: string, required: true, description: "The criterion, in the checklist's own words"}

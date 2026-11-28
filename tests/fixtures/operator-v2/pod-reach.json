@@ -426,6 +426,14 @@
         "default": false
       },
       {
+        "name": "review",
+        "source": "recipe:review",
+        "missingRoles": [
+          "analyst"
+        ],
+        "default": false
+      },
+      {
         "name": "secure-build",
         "source": "recipe:secure-build",
         "missingRoles": [

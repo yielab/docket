@@ -1,0 +1,274 @@
+{
+  "rows": [
+    {
+      "cell": "agreement-1.txt/C1",
+      "item": "agreement-1.txt",
+      "criterion": "C1",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "Invoices fall due 45 days after the invoice date.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-1.txt/C2",
+      "item": "agreement-1.txt",
+      "criterion": "C2",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "Either party may terminate this agreement for convenience by giving the other at least 90 days' written notice.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-1.txt/C3",
+      "item": "agreement-1.txt",
+      "criterion": "C3",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "The Supplier's total liability under this agreement is limited to the fees paid by the Customer in the 12 months before the claim.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-1.txt/C4",
+      "item": "agreement-1.txt",
+      "criterion": "C4",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "This agreement is governed by the laws of England and Wales.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-1.txt/C5",
+      "item": "agreement-1.txt",
+      "criterion": "C5",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "The Supplier processes personal data only on the written instructions of the Customer.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-2.txt/C1",
+      "item": "agreement-2.txt",
+      "criterion": "C1",
+      "verdict": "fails",
+      "reason": "A later clause moves undisputed invoices to 10 days after receipt.",
+      "quote": "Notwithstanding the payment terms above, undisputed invoices fall due 10 days after receipt.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-2.txt/C2",
+      "item": "agreement-2.txt",
+      "criterion": "C2",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "Either party may terminate this agreement for convenience on 60 days' written notice.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-2.txt/C3",
+      "item": "agreement-2.txt",
+      "criterion": "C3",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "The Supplier's liability is limited to twice the fees paid by the Customer in the preceding 12 months.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-2.txt/C4",
+      "item": "agreement-2.txt",
+      "criterion": "C4",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "This agreement is governed by the laws of the State of New York.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-2.txt/C5",
+      "item": "agreement-2.txt",
+      "criterion": "C5",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "The Supplier will process personal data only on documented written instructions from the Customer.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-3.txt/C1",
+      "item": "agreement-3.txt",
+      "criterion": "C1",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "Invoices fall due 60 days after the invoice date.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-3.txt/C2",
+      "item": "agreement-3.txt",
+      "criterion": "C2",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "Either party may terminate this agreement for convenience by giving at least 60 days' written notice.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-3.txt/C3",
+      "item": "agreement-3.txt",
+      "criterion": "C3",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "The Supplier's liability is not limited under this agreement.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-3.txt/C4",
+      "item": "agreement-3.txt",
+      "criterion": "C4",
+      "verdict": "unclear",
+      "reason": "The item has no clause on this criterion.",
+      "quote": "",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-3.txt/C5",
+      "item": "agreement-3.txt",
+      "criterion": "C5",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "The Supplier shall process personal data only as the Customer instructs in writing.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-4.txt/C1",
+      "item": "agreement-4.txt",
+      "criterion": "C1",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "Each invoice falls due 60 days after its date.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-4.txt/C2",
+      "item": "agreement-4.txt",
+      "criterion": "C2",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "Either party may end this agreement for convenience on 120 days' written notice.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-4.txt/C3",
+      "item": "agreement-4.txt",
+      "criterion": "C3",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "The Supplier's liability under this agreement is limited to the fees paid by the Customer in the 12 months before the claim.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-4.txt/C4",
+      "item": "agreement-4.txt",
+      "criterion": "C4",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "The law of Ontario, Canada governs this agreement.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-4.txt/C5",
+      "item": "agreement-4.txt",
+      "criterion": "C5",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "The Supplier processes personal data only on the Customer's written instructions.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-5.txt/C1",
+      "item": "agreement-5.txt",
+      "criterion": "C1",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "Invoices fall due 30 days after the invoice date.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-5.txt/C2",
+      "item": "agreement-5.txt",
+      "criterion": "C2",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "Either party may terminate this agreement for convenience on at least 90 days' written notice.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-5.txt/C3",
+      "item": "agreement-5.txt",
+      "criterion": "C3",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "The Supplier's liability is limited to the fees paid by the Customer in the 12 months before the claim.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-5.txt/C4",
+      "item": "agreement-5.txt",
+      "criterion": "C4",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "This agreement is governed by the laws of Ireland.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-5.txt/C5",
+      "item": "agreement-5.txt",
+      "criterion": "C5",
+      "verdict": "unclear",
+      "reason": "The item has no clause on this criterion.",
+      "quote": "",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-6.txt/C1",
+      "item": "agreement-6.txt",
+      "criterion": "C1",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "Invoices fall due 30 days after the invoice date.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-6.txt/C2",
+      "item": "agreement-6.txt",
+      "criterion": "C2",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "Either party may terminate this agreement for convenience by giving the other at least 60 days' written notice.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-6.txt/C3",
+      "item": "agreement-6.txt",
+      "criterion": "C3",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "The Supplier's liability under this agreement is limited to the fees paid by the Customer in the 24 months before the claim.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-6.txt/C4",
+      "item": "agreement-6.txt",
+      "criterion": "C4",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "This agreement is governed by the laws of Scotland.",
+      "corrected": null
+    },
+    {
+      "cell": "agreement-6.txt/C5",
+      "item": "agreement-6.txt",
+      "criterion": "C5",
+      "verdict": "meets",
+      "reason": "The clause says what the criterion asks for.",
+      "quote": "The Supplier processes personal data only on the written instructions of the Customer.",
+      "corrected": null
+    }
+  ]
+}

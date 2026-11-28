@@ -1,0 +1,13 @@
+kind: records
+name: findings
+description: One row per item and criterion of one review task, with a verdict and the words it rests on.
+scope: task
+key: cell
+columns:
+  - {name: cell, type: string, required: true, description: "The item, a slash, the criterion: C1 of contract-a.txt is contract-a.txt/C1"}
+  - {name: item, type: string, required: true, description: "The item's short name, as in the items set"}
+  - {name: criterion, type: string, required: true, description: "The criterion's identifier, as in the criteria set"}
+  - {name: verdict, type: string, required: true, description: "meets, fails or unclear; unclear when the item is silent on the criterion or says it in a way that can be read two ways"}
+  - {name: reason, type: string, required: true, description: "One or two sentences: why the quote meets or fails the criterion, or what the item leaves out"}
+  - {name: quote, type: string, description: "The exact words of the item the verdict rests on, copied; required for meets and fails, empty for unclear when the item is silent"}
+  - {name: corrected, type: boolean, description: "True when a person changed the row after the sample"}

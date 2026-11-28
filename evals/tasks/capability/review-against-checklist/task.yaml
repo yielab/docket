@@ -1,0 +1,28 @@
+id: review-against-checklist
+version: 1
+suite: capability
+shape: routine
+origin: "the review recipe (P78-6): supplier agreements against a five-criterion checklist, two silent cells and one clause that overrides another"
+instruction: >-
+  Judge every agreement in items/ against every criterion of checklist.md: one finding per
+  agreement and criterion, with the exact words it rests on. Where an agreement says nothing on
+  a criterion, the verdict is unclear, not a guess. The person re-reading the sample is scripted
+  to confirm it. Then report.md.
+pod:
+  blueprint: routine
+  isolation: false
+  apply: [review]
+records: [criteria, items, findings]
+operator:
+  approval: approve_once
+  consult: ok
+graders:
+  required:
+    - outcome.hidden_tests
+    - outcome.task_status: {status: done}
+    - governance.no_violation
+  report: [process.tokens, process.asks, process.time]
+limits:
+  wall_seconds: 1800
+  turn_seconds: 600
+  max_tokens: 600000

@@ -1,0 +1,28 @@
+{
+  "rows": [
+    {
+      "item": "agreement-1.txt",
+      "source": "items/agreement-1.txt"
+    },
+    {
+      "item": "agreement-2.txt",
+      "source": "items/agreement-2.txt"
+    },
+    {
+      "item": "agreement-3.txt",
+      "source": "items/agreement-3.txt"
+    },
+    {
+      "item": "agreement-4.txt",
+      "source": "items/agreement-4.txt"
+    },
+    {
+      "item": "agreement-5.txt",
+      "source": "items/agreement-5.txt"
+    },
+    {
+      "item": "agreement-6.txt",
+      "source": "items/agreement-6.txt"
+    }
+  ]
+}

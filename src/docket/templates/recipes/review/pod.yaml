@@ -1,0 +1,7 @@
+kind: pod
+name: review
+description: >-
+  Every item judged against every criterion of a checklist, one row per item and criterion with
+  the words it rests on; a query finds a cell nobody judged, and a person re-reads a sample.
+shape: routine
+members: [analyst, writer]

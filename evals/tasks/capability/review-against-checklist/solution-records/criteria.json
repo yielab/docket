@@ -1,0 +1,24 @@
+{
+  "rows": [
+    {
+      "criterion": "C1",
+      "text": "Invoices fall due at least 30 days after the invoice date."
+    },
+    {
+      "criterion": "C2",
+      "text": "Either party may terminate for convenience on at least 60 days' written notice."
+    },
+    {
+      "criterion": "C3",
+      "text": "The supplier's liability is not capped below the fees paid in the previous 12 months."
+    },
+    {
+      "criterion": "C4",
+      "text": "The agreement names the law that governs it."
+    },
+    {
+      "criterion": "C5",
+      "text": "Personal data is processed only on the customer's written instructions."
+    }
+  ]
+}

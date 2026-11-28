@@ -1,0 +1,84 @@
+kind: pipeline
+name: review
+description: >-
+  The Analyst loads the checklist and judges every item against every criterion, one row each. A
+  query with no model finds a cell nobody judged, a verdict outside the three, or a verdict with no
+  quote, and sends the task back once. A person re-reads a sample of the rows, the Lead writes the
+  person's corrections into the rows, and the Writer reports the findings.
+steps:
+  - judge: analyst
+    model: strong
+    instructions: |-
+      Judge every item of this task against every criterion of its checklist, and record each
+      verdict as a row. Read the skill judge-against-a-checklist first.
+      1. Open the checklist file the task names (checklist.md in the working directory when it
+         names none). Add one row to the criteria set per criterion with rec__criteria__add:
+         criterion is the checklist's own identifier (number them C1, C2 ... when it has none),
+         text is the criterion in its own words.
+      2. Open each item the task names, one at a time. Add one row to the items set with
+         rec__items__add: item is the file's name, source its path.
+      3. For every item and every criterion add one row to the findings set with
+         rec__findings__add: cell is the item, a slash and the criterion (contract-a.txt/C1),
+         then item, criterion, verdict (meets, fails or unclear), reason and quote. The quote is
+         copied from the item, word for word. Reply with the number of items and of criteria.
+      When a GATE FAILED section tells you what is missing, add only those rows. A row that
+      exists is changed with rec__findings__update, never added again.
+  - covered:
+      check: >-
+        WITH cur AS (SELECT _task AS t FROM (SELECT _task, _at FROM criteria UNION ALL
+        SELECT _task, _at FROM items UNION ALL SELECT _task, _at FROM findings)
+        ORDER BY _at DESC LIMIT 1)
+        SELECT 'no criterion was loaded' AS problem, '' AS item, '' AS criterion
+        WHERE NOT EXISTS (SELECT 1 FROM criteria WHERE _task = (SELECT t FROM cur))
+        UNION ALL SELECT 'no item was recorded', '', ''
+        WHERE NOT EXISTS (SELECT 1 FROM items WHERE _task = (SELECT t FROM cur))
+        UNION ALL SELECT 'no finding for this cell', i.item, c.criterion
+        FROM items i JOIN criteria c ON c._task = i._task
+        WHERE i._task = (SELECT t FROM cur)
+        AND NOT EXISTS (SELECT 1 FROM findings f
+        WHERE f._task = i._task AND f.item = i.item AND f.criterion = c.criterion)
+        UNION ALL SELECT 'verdict is not meets, fails or unclear', item, criterion
+        FROM findings
+        WHERE _task = (SELECT t FROM cur) AND coalesce(verdict, '') NOT IN ('meets', 'fails', 'unclear')
+        UNION ALL SELECT 'no quote for a ' || verdict, item, criterion
+        FROM findings
+        WHERE _task = (SELECT t FROM cur) AND verdict IN ('meets', 'fails')
+        AND trim(coalesce(quote, '')) = ''
+      message: >-
+        Not every item has a verdict on every criterion, or a verdict has no quote. Add the
+        missing rows, change a row that exists with rec__findings__update, and give every meets
+        and fails the exact words of the item.
+      on: {fail: {goto: judge, max: 1}}
+  - sample:
+      input:
+        from: covered
+        message: |-
+          Every item has a verdict on every criterion. Re-read a sample before the report is
+          written: every fails and unclear row, and one meets row in five. Print it with
+          docket pod records findings --sql "SELECT cell, verdict, reason, quote FROM findings WHERE _task = (SELECT _task FROM findings ORDER BY _id DESC LIMIT 1) AND (verdict IN ('fails', 'unclear') OR (verdict = 'meets' AND _id % 5 = 0)) ORDER BY cell"
+          and open each item to confirm the quote and the verdict. Check the criteria against the
+          checklist file too: docket pod records criteria.
+          Answer ok when every row is right. Otherwise answer one line per row to change:
+          <item>/<criterion>: <meets|fails|unclear> | <reason> | <the exact words, when you have them>
+      on:
+        answered: apply
+        declined: fail
+  - apply: lead
+    instructions: |-
+      The operator's answers below are a person's re-reading of a sample of the findings. If the
+      answer is ok, change nothing and reply "no change". Otherwise take each line of the form
+      <item>/<criterion>: <verdict> | <reason> | <quote> and change that row with
+      rec__findings__update, matching on cell (<item>/<criterion>) and setting verdict, reason,
+      the quote when the line gives one (leave it as it was when it does not) and corrected to
+      true. Copy the person's words; add no verdict of your own, add no row, and touch no row the
+      answer does not name. Reply with the cells you changed.
+  - report: writer
+    instructions: |-
+      Write the findings. Export the rows with rec__export, so they do not pass through you: the
+      SQL is SELECT item, criterion, verdict, reason, quote, corrected FROM findings WHERE _task = (SELECT _task FROM findings ORDER BY _id DESC LIMIT 1) ORDER BY item, criterion
+      to findings.md, format md. Then count the verdicts with rec__query
+      (SELECT verdict, count(*) FROM findings WHERE _task = (SELECT _task FROM findings ORDER BY _id DESC LIMIT 1) GROUP BY verdict)
+      and the rows with corrected = 1, and write report.md: the counts, the list of the fails
+      rows (item, criterion, reason), the number of rows a person corrected, and a line saying
+      that every verdict is a model's and a sample of them was read by a person. State only what
+      the queries returned.
