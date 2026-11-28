@@ -2,23 +2,45 @@
 
 ## What it is for
 
-Answer a question from the web and the repository, and hand over a written report. The Lead scopes
-the question, the Researcher gathers sources with the pod's search service and `fetch`, the Analyst
-draws conclusions, the Writer drafts the report and the Reviewer must approve it.
+Answer a question from the web and the repository, and hand over a written report. The Researcher
+searches with the pod's search service, reads pages with `fetch` and the repository with `grep` and
+`read`, and writes the report itself, citing only what it opened. The Reviewer must approve it.
 
 The check that judges the report is the Reviewer step, said plainly: it is a model's verdict
-(`APPROVE` or `REQUEST-CHANGES`), not a mechanical check. It reads the Writer's draft against what
-the Researcher reported. Nothing in docket opens a cited page to confirm it says what the report
-claims.
+(`APPROVE` or `REQUEST-CHANGES`), not a mechanical check, with one rework: a `REQUEST-CHANGES` sends
+the task back to the Researcher once. Nothing in docket opens a cited page to confirm it says what
+the report claims.
+
+## Why two steps
+
+The pipeline is the shortest one that none of the longer ones beat detectably, measured on three small
+research tasks of the eval suite `capability`, three trials each, with one hosted model:
+
+| Pipeline | Done and passing | Ended waiting for a person | Counted tokens per trial |
+| --- | --- | --- | --- |
+| Lead, Researcher, Analyst, Writer, Reviewer | 5 of 9 | 3 | 332,101 |
+| Lead, Researcher, Writer, Reviewer | 6 of 9 | 2 | 338,139 |
+| Researcher, Reviewer (this recipe) | 9 of 9 | 0 | 265,934 |
+
+Paired by task, no pipeline differs detectably from another (this one against the longest: +33.3
+points, 95% interval -32.0 to +98.7), so the shortest ships. In the longer pipelines the hops that
+stopped to ask a person were Writer hops: a Writer holds no `fetch` and cannot settle a doubt about
+a source itself. Limits: three small closed questions, one model, nine trials per pipeline; nothing
+here measures a broad question that needs many pages.
+
+## A broader question
+
+A question that needs a scoping step or a separate writing step is an operator's pipeline: write it
+in the pod's `.docket/` (see the pipeline section of `docs/AGENT-TEAMS.md`). The starter roles
+`analyst` and `writer` exist for it.
 
 ## What it adds
 
-- `pipeline.yaml`, bound as the pod's pipeline: `lead` (scopes the question) -> `researcher`
-  (searches with `svc__search__search`, reads the pages it picks with `fetch`, and the repository
-  with `grep` and `read`) -> `analyst` (draws conclusions) -> `writer` (drafts the report) ->
-  `reviewer`.
+- `pipeline.yaml`, bound as the pod's pipeline: `researcher` (searches with `svc__search__search`,
+  reads the pages it picks with `fetch` and the repository with `grep` and `read`, and writes the
+  report) -> `reviewer`.
   - The Reviewer's verdict is the last gate: `APPROVE` ends the task, `REQUEST-CHANGES` sends it
-    back to the Writer once.
+    back to the Researcher once.
   - A PDF among the pages is read by docket's own interpreter inside the jail.
 - `services/search.yaml`: the service `search`, one `GET /search` operation (`q`, `format=json`),
   access `read`, on a local SearXNG at `http://127.0.0.1:8888`. Applied into the pod.
@@ -26,13 +48,17 @@ claims.
   `docket setup search searxng` copies it under the home with a random `secret_key`.
 - `brave/services/search.yaml`: the same service for the Brave Search API (`q`, `count`; access
   `read`). Not applied: `docket setup search brave` copies it into the pod.
-- Four members, `researcher`, `analyst`, `writer` and `reviewer`, each added if the pod has none.
-  The first three are starter archetypes and `reviewer` is built in (`docket pod roles`), so the
-  recipe ships no role file.
+- Two members, `researcher` and `reviewer`, each added if the pod has none. `researcher` is a
+  starter archetype and `reviewer` is built in (`docket pod roles`), so the recipe ships no role
+  file.
 - `needs: [fetch-hosts, search-host, isolation]` in `pod.yaml`: `docket init --recipe` and
   `docket pod update` print which of these are still missing, each with the command that fixes it.
 
 ## How to use it
+
+The recipe is measured on a pod that works in a folder (a `routine` or `respond` pod). On a `build`
+pod the Lead and the Implementer stay in the roster and the pipeline does not use them: the task
+runs the Researcher and the Reviewer only.
 
 ```bash
 docket init --recipe research    # a new pod for the current repository
@@ -118,7 +144,7 @@ A report is prose. A plan of record accepts items, so the pod keeps them as rows
 1. The pod declares a record set: a `records/<set>.yaml` document (`kind: records`, a `key` column
    and the columns of one proposed item) in a directory applied with `docket pod update <dir>`.
    See the `records` recipe for a worked set.
-2. The last working step, the Writer, is told in its pipeline `instructions` to add one row per
+2. The last working step, the Researcher, is told in its pipeline `instructions` to add one row per
    proposed item with the set's `rec__<set>__add` tool. A repeated key returns the row that exists,
    so a resumed hop writes it once. The recipe's own pipeline does not do this: it declares no
    set, so the instruction is the operator's to add to a copy of the pipeline.
@@ -130,8 +156,6 @@ To undo (remove a member only if this recipe added it):
 ```bash
 docket pod unset pipeline
 docket pod remove <project>-researcher
-docket pod remove <project>-analyst
-docket pod remove <project>-writer
 docket pod remove <project>-reviewer
 docker rm -f docket-searxng           # the container, if you started it
 docket setup secret remove brave-search   # the Brave key, if you stored one

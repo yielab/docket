@@ -2198,8 +2198,7 @@ protected-path rules (defaults, `protects`, command-named files) are `security-g
    reads the shipped `hop/lead-workdir` prompt instead of `hop/lead`: the same offer of `handoff`,
    and "a concrete plan for the role that follows in the pipeline (you never do that work
    yourself)" where `hop/lead` says "the Implementer". A `codebase`-kind pod's Lead message is
-   unchanged, byte for byte. The `research` recipe's Lead step declares its own `instructions`,
-   so a pod that applies it is never told to plan for the Implementer. The Lead's hop
+   unchanged, byte for byte. The Lead's hop
    message **MUST** still be composed without the token budgeting of requirements 1-2 (it carries no
    prior-hop carryover): its instruction, then the task description, then the working-directory
    block, then any operator answers ("Operator input steps and answers" requirement 7).

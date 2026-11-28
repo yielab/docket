@@ -20,7 +20,6 @@ import pytest
 import yaml
 from tests.support.cli import invoke_pod
 from tests.support.cli import pod_cli as _pod_cli
-from tests.support.clock import TODAY, on_day
 from tests.support.fakes import FakeDriver
 from tests.support.pods import seed_fixture_pod as _seed_fixture_pod
 from tests.support.roles import ROLE_NAMES
@@ -35,15 +34,14 @@ from docket.governance import approval_pregrant as _pregrant
 from docket.governance import audit as _audit
 from docket.governance import gate as _gate
 from docket.governance import policy as _policy
-from docket.hops.application import compose as _compose
 from docket.hops.application import sweep as _sweep
 from docket.kernel.clock import use_clock
 from docket.kernel.home import Home, current_home, use_home
 from docket.kernel.operator_contract import canonical_args_digest
 from docket.pipeline.domain import plan as _orch
 from docket.pipeline.domain import spec as _pipeline
+from docket.pipeline.domain.gates import VerdictGate
 from docket.tasks.application import queue as _queue
-from docket.tasks.domain.task import TaskRecord
 from docket.teams import pod
 from docket.teams import roles as _arch
 from docket.teams.apply import model as _model
@@ -170,25 +168,27 @@ def test_recipe_applies_cleanly_to_a_fixture_pod(recipe_dir: Path, tmp_path: Pat
         assert skipped == [], f"recipe {recipe_dir.name!r} leaves steps unresolvable: {skipped}"
 
 
-def test_research_validates_and_its_lead_is_not_told_to_plan_for_the_implementer() -> None:
-    """The recipe's Lead step declares its own instructions, so its request names no Implementer."""
+def test_research_is_a_researcher_and_a_reviewer_with_one_rework() -> None:
+    """The measured shortest shape: the Researcher writes the report, the Reviewer judges it once."""
     recipe_dir = RECIPES_DIR / "research"
     validated = invoke_pod(["validate", str(recipe_dir)])
     assert validated.exit_code == 0, validated.output
 
     spec = _loaded(recipe_dir / "pipeline.yaml").spec
     assert spec is not None
-    lead = next(step for step in spec.steps if step.role == "lead")
-    assert lead.instructions
-    with on_day():
-        message, _ = _compose._hop_message(
-            TaskRecord(description="what is new in X"),
-            "lead",
-            [],
-            step_instructions=lead.instructions,
-        )
-    assert "Implementer" not in message
-    assert message.endswith(f"\n\nwhat is new in X\n\n{TODAY}")
+    assert [(step.id, step.role) for step in spec.steps] == [
+        ("researcher", "researcher"),
+        ("reviewer", "reviewer"),
+    ]
+    researcher, reviewer = spec.steps
+    assert researcher.instructions
+    assert "svc__search__search" in researcher.instructions
+    assert isinstance(reviewer.gate, VerdictGate)
+    assert [v.upper() for v in reviewer.gate.pass_values] == ["APPROVE"]
+    assert "REQUEST-CHANGES" in reviewer.gate.pattern
+    assert reviewer.gate.rework is not None
+    assert (reviewer.gate.rework.to, reviewer.gate.rework.max_cycles) == ("researcher", 1)
+    assert _pod_manifest_members(recipe_dir) == ["researcher", "reviewer"]
 
 
 def test_pod_apply_resolves_a_shipped_recipe_by_name(tmp_path: Path) -> None:

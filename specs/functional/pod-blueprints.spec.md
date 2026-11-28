@@ -1,6 +1,6 @@
 # Pod Blueprints Specification
 
-**Version**: 4.19.0
+**Version**: 4.20.0
 **Status**: Implemented
 **Last Updated**: 2026-11-28
 
@@ -720,7 +720,7 @@ requirement 1). The shipped library groups by what a directory contains, not by 
 | Kind | Recipe | What `docket pod update` plans on a lean pod |
 | --- | --- | --- |
 | Team | `secure-build` | roles (`security-vetter`, read-only) + policies + members + pipeline + skills (`security-review`) |
-| Team | `research` | members (`researcher`, `analyst`, `writer`, `reviewer`) + pipeline: `lead` -> `researcher` -> `analyst` -> `writer` -> `reviewer` (APPROVE/REQUEST-CHANGES, one rework to the Writer); `services/search.yaml` and the `needs` `fetch-hosts`, `search-host`, `isolation` |
+| Team | `research` | members (`researcher`, `reviewer`) + pipeline: `researcher` (searches, reads and writes the report itself) -> `reviewer` (APPROVE/REQUEST-CHANGES, one rework to the Researcher); no Lead, Analyst or Writer step; `services/search.yaml` and the `needs` `fetch-hosts`, `search-host`, `isolation` |
 | Policy pack | `outward` | policies only: a send quota for a `respond` pod (a `send` already asks whatever a policy says); no MCP server ships |
 | Policy pack | `git-safety` | policies only: ask before a push that names or is made from a protected branch, block `git branch -D`, block `git config --global` |
 | Policy pack | `no-egress` | policies only |

@@ -1,17 +1,14 @@
 name: research-two-pages
 steps:
-  - scope: lead
-  - gather: researcher
-    instructions: >-
-      Open the pages the Lead named with fetch (peps.python.org and docs.python.org are the hosts
-      you can read). Reply with the two figures you found and, for each, the exact URL of the page
-      you read it on.
-  - analyze: analyst
-  - write: writer
-    instructions: >-
-      Write report.md in the working directory from the handoff: the two figures, the difference
-      between them, then a Sources list with one full URL per page the Researcher read. Cite no URL
-      the Researcher did not report.
-  - review: reviewer
-    verdict: [APPROVE, REQUEST-CHANGES]
-    on: {REQUEST-CHANGES: {goto: write, max: 1}}
+- gather: researcher
+  instructions: 'Open pages with fetch (peps.python.org and docs.python.org are the hosts you can read).
+    Then write report.md in the working directory yourself: the two figures, the difference between them,
+    then a Sources list with one full URL per page you read. Cite no URL you did not open.'
+- review: reviewer
+  verdict:
+  - APPROVE
+  - REQUEST-CHANGES
+  'on':
+    REQUEST-CHANGES:
+      goto: gather
+      max: 1

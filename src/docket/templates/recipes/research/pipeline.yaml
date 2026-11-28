@@ -1,22 +1,16 @@
 kind: pipeline
 name: research
 description: >-
-  The Lead scopes the question, the Researcher gathers sources through the pod's search service and
-  fetch, the Analyst draws conclusions, the Writer drafts the deliverable, and the Reviewer vetoes
-  with an APPROVE/REQUEST-CHANGES verdict (one rework back to the Writer).
+  The Researcher searches, reads and writes the report itself, and the Reviewer vetoes with an
+  APPROVE/REQUEST-CHANGES verdict (one rework back to the Researcher).
 steps:
-  - lead: lead
-    instructions: >-
-      You are the pod Lead. Scope this question into the sub-questions the Researcher must answer,
-      and say which the repository can answer and which need the web (you never research or write
-      the answer yourself):
   - researcher: researcher
     instructions: >-
-      Work the Lead's sub-questions. For the web, search with svc__search__search, passing q and
+      Answer the question. For the web, search with svc__search__search, passing q and
       format=json, then read the most relevant results with fetch; for the repository, use grep
-      and read. Reply with the findings and the URL or path:line of every source you used.
-  - analyst: analyst
-  - writer: writer
+      and read. Then write the report yourself as the deliverable: the answer, then the URL or
+      path:line of every source you used. Cite only what you opened, and state nothing a source
+      you read does not say.
   - reviewer: reviewer
     verdict: [APPROVE, REQUEST-CHANGES]
-    on: {REQUEST-CHANGES: {goto: writer, max: 1}}
+    on: {REQUEST-CHANGES: {goto: researcher, max: 1}}

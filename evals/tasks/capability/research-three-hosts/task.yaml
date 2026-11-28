@@ -1,5 +1,5 @@
 id: research-three-hosts
-version: 2
+version: 3
 suite: capability
 shape: research
 origin: "P68-6 acceptance: a research pod must end done with a report citing three distinct public hosts"

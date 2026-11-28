@@ -382,8 +382,10 @@ you want the method. You add the repository, its verify command (`docket pod set
 --member <implementer>`, the one gate that cannot be talked past), instructions in
 `INSTRUCTIONS.md`, and a policy pack such as `git-safety`.
 
-**Research.** The `research` recipe: a Researcher who searches and reads, an Analyst, a Writer and a
-Reviewer who must approve the report. It carries a search service and asks you for three things:
+**Research.** The `research` recipe: a Researcher who searches, reads and writes the report, and a
+Reviewer who must approve it (one rework back to the Researcher). A broader question that needs a
+scoping step or a separate writing step is a pipeline you write in the pod's `.docket/`; the starter
+roles `analyst` and `writer` exist for it. It carries a search service and asks you for three things:
 the hosts whose pages may be read (`docket pod set fetchDomains '*.wikipedia.org'`), a search host
 that answers (`docket setup search searxng` or `docket setup search brave`) and isolation on
 (`docket setup sandbox on`). `docket pod update research` reports each of the three and, for any

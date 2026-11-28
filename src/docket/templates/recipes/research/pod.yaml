@@ -1,5 +1,5 @@
 kind: pod
 name: research
-description: Lead, Researcher, Analyst, Writer and Reviewer as a pipeline over the web (a search service and fetch) and the repository, gated on the Reviewer's APPROVE/REQUEST-CHANGES with one rework cycle back to the Writer.
-members: [researcher, analyst, writer, reviewer]
+description: A Researcher who searches the web (a search service and fetch) and the repository and writes the report, and a Reviewer whose APPROVE/REQUEST-CHANGES verdict gates it, with one rework cycle back to the Researcher.
+members: [researcher, reviewer]
 needs: [fetch-hosts, search-host, isolation]

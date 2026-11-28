@@ -385,9 +385,7 @@
       {
         "name": "research",
         "source": "recipe:research",
-        "missingRoles": [
-          "analyst"
-        ],
+        "missingRoles": [],
         "default": false
       },
       {
