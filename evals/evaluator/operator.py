@@ -137,8 +137,9 @@ def _recommended(pending: Mapping[str, Any], options: list[dict[str, Any]]) -> s
 
 def _answer(world: TrialWorld, task_id: str, kind: str, wanted: str) -> Ask | None:
     """Answer the task's pause: an approval by its option, a question by the option it names or by
-    text. When *wanted* names no option, the recommended one is taken with *wanted* as its note, as
-    a person accepting the recommendation and typing the value would; `None` when there is none."""
+    text. When *wanted* names no option, an `input` step takes it as text, and a question takes the
+    recommended option with *wanted* as its note, as a person accepting the recommendation and
+    typing the value would; `None` when there is none."""
     pending = _pending(world, task_id)
     prompt = str(pending.get("prompt", ""))
     base = ["task", "answer", task_id, "--pod", world.pod]
@@ -150,6 +151,8 @@ def _answer(world: TrialWorld, task_id: str, kind: str, wanted: str) -> Ask | No
         chosen = _option_id(options, wanted)
         if chosen is not None:
             world.docket(*base, "--option", chosen)
+        elif pending.get("kind") == "input":
+            world.docket(*base, wanted)  # an input step takes text; its one option is to decline
         elif (recommended := _recommended(pending, options)) is not None:
             world.docket(*base, "--option", recommended, wanted)  # a person types it as the note
         else:

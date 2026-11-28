@@ -10,6 +10,7 @@ import json
 import subprocess
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -316,3 +317,27 @@ def test_an_answer_naming_no_option_takes_the_recommendation_with_the_text_as_a_
     ]
     resumed = json.dumps(model.by_role("implementer")[1].messages)
     assert "option 42" in resumed and "LEDGER-7" in resumed
+
+
+INPUT_PIPELINE = """name: build-then-accept
+steps:
+  - build: implementer
+  - accept:
+      input:
+        from: build
+        message: Is answer.txt right?
+"""
+
+
+def test_an_input_step_is_answered_with_the_scripts_text(tmp_path: Path) -> None:
+    # Seen in the first hosted run of two job tasks: an `input` step offers one option, to
+    # decline, the script's text named no option, and six trials ended as harness.
+    with _model([write_file("answer.txt", "42\n"), say("done.")]) as model:
+        spec = replace(
+            _spec(tmp_path, model, {"approval": "approve_once", "consult": "ok"}),
+            pipeline=INPUT_PIPELINE,
+        )
+        record = run_trial(spec, tmp_path / "out")
+
+    assert record.status == "done" and record.failure_class is None
+    assert [(a["kind"], a["answer"]) for a in record.asks] == [("consult", "ok")]
