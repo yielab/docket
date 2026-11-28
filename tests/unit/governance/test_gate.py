@@ -46,6 +46,7 @@ class _Ctx:
     pregrants: tuple[_Grant, ...] = field(default_factory=tuple)
     approval_expires_at: str | None = None
     approval_timeout: int | None = None
+    deadline: float | None = None
     cancellation_check: Any = None
     rationale: str = ""
     task_id: str = ""

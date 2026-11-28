@@ -27,6 +27,7 @@ from docket.governance.audit import audit_log
 from docket.governance.gate_rules import AskRoute
 from docket.governance.secrets import redact as _redact
 from docket.governance.security import classify_command, high_risk_reason, match_high_risk
+from docket.kernel import clock as _clock
 from docket.kernel.gate import (
     Decision,
     GateCall,
@@ -35,6 +36,7 @@ from docket.kernel.gate import (
     GatedTool,
     Screened,
 )
+from docket.kernel.home import current_home
 from docket.kernel.operator_contract import canonical_args_digest
 from docket.kernel.ports import git as _git
 
@@ -315,6 +317,7 @@ def _settle_ask(call: GateCall, ctx: GateContext, verdict: ToolVerdict) -> GateD
         ctx.role or "tool",
         summary,
         context={"tool": tool.name, "callId": call.call_id, "argsDigest": digest},
+        expires_at=_approval.expiry_after(in_turn_wait(ctx)),
         rationale=rationale,
         rationale_blocked=blocked,
         call=whole,
@@ -377,13 +380,29 @@ def consume_matching_pregrant(ctx: GateContext, tool_name: str, digest: str) -> 
     return None
 
 
+def in_turn_wait(ctx: GateContext) -> float:
+    """Seconds an in-turn approval or consult may wait for a person: the hop's own bound, else the
+    home's, cut to what the turn has left, so the wait never outlives the turn."""
+    seconds = float(
+        ctx.approval_timeout
+        if ctx.approval_timeout is not None
+        else current_home().tool_approval_timeout
+    )
+    if ctx.deadline is not None:
+        seconds = min(seconds, ctx.deadline - _clock.monotonic())
+    return max(0.0, seconds)
+
+
 def _wait(
     token: str, ctx: GateContext, tool_name: str, digest: str, verdict: ToolVerdict
 ) -> GateDecision:
     """Block on *token* (the ``wait`` posture, the in-turn gate) and report how it ended."""
     kwargs: dict[str, Any] = {}
-    if ctx.approval_timeout is not None:
-        kwargs["timeout"] = ctx.approval_timeout
+    seconds = in_turn_wait(ctx)
+    # The waiter's own default is the home's timeout; naming it only when it differs keeps the
+    # embeddable runtime's one-argument waiter stub working for a run with no bound.
+    if seconds != current_home().tool_approval_timeout:
+        kwargs["timeout"] = seconds
     if ctx.cancellation_check is not None:
         kwargs["cancellation_check"] = ctx.cancellation_check
     # A run without cancellation or a bound keeps the embeddable runtime's one-argument stub.

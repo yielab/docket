@@ -186,6 +186,7 @@ def _open_waiting(question: QuestionV11, ctx: ToolContext) -> Escalation:
             "task": ctx.task_id,
             "options": [{"id": o.id, "label": _redact(o.label)} for o in question.options],
         },
+        expires_at=_approval.expiry_after(_gate.in_turn_wait(ctx)),
     )
     return _escalations.open_for_question(
         question, kind="consult", role=ctx.role, caused_by=question.step, token=token

@@ -1,6 +1,6 @@
 # Security Gates Specification
 
-**Version**: 3.26.2
+**Version**: 3.27.0
 **Status**: Implemented. Every tool call a docket turn makes passes one gate (the command
 classifier plus `pre_tool_call` policies); approvals live in one store, each backed by an escalation answered over CLI, HTTP,
 MCP and Telegram. `docket init` turns the exec jail on where a backend is detected; it fails
@@ -758,6 +758,14 @@ rewrite its own gate for the next turn.
      while an in-turn wait blocks a live call, the model's turn and, under `docket start`, a worker
      slot. So it stays well under a hop's default timeout (300 s), leaving room for the tool to run
      after a grant.
+   - The wait **MUST** end no later than the turn does: it lasts the shorter of that timeout and the
+     time the turn has left (`ToolContext.deadline`), and a turn with none left denies at once.
+   - The record **MUST** carry the moment the waiter denies it as its `expiresAt` (the wait's
+     length after the record is created), so every reader of it (the `run` progress line, the
+     inbox, the escalation routes) is told the deadline that holds. This applies to a gated call
+     and to a consult that waits in the turn. A `park` record keeps its own expiry
+     (`approvalExpiryHours`, or the hop's `DOCKET_APPROVAL_EXPIRES_AT`), and `APPROVAL_TIMEOUT`
+     is the expiry only of a record no waiter owns.
    - The wait **MUST** poll, not busy-spin (`TOOL_APPROVAL_POLL_INTERVAL_S`, default 2 s).
    - A timeout **MUST** resolve the record to **denied** through the same fail-closed resolution
      `sweep_escalations` uses, never leaving it `pending`.

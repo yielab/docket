@@ -6,6 +6,8 @@ an approval record by its token reaches the escalation behind it through these t
 
 from __future__ import annotations
 
+import datetime as _dt
+
 from docket.governance import approval as _approval
 from docket.kernel.operator_contract import Escalation, new_escalation_id
 from docket.platform import list_escalations
@@ -88,3 +90,19 @@ def answer_question(
     body = dict(content or {})
     option = body.pop("optionId", None)
     _escalations.resolve(pending.id, option, body or None, by=actor, channel=channel)
+
+
+class SteppingClock:
+    """A clock that moves only when `advance` says so; a patched `pause` advances it by its wait."""
+
+    def __init__(self) -> None:
+        self._now = _dt.datetime(2031, 1, 1, tzinfo=_dt.UTC)
+
+    def now(self) -> _dt.datetime:
+        return self._now
+
+    def monotonic(self) -> float:
+        return self._now.timestamp()
+
+    def advance(self, seconds: float) -> None:
+        self._now += _dt.timedelta(seconds=seconds)

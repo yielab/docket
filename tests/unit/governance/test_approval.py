@@ -11,10 +11,12 @@ from pathlib import Path
 import pytest
 from tests.support import home as _support_home
 from tests.support import http as _support_http
+from tests.support.approvals import SteppingClock
 
 from docket.governance import approval as _approval
 from docket.governance import audit as _audit
 from docket.governance.approval import _approval_path
+from docket.kernel.clock import use_clock
 from docket.kernel.home import current_home
 from docket.kernel.threads import new_thread
 
@@ -113,6 +115,30 @@ class TestEveryApprovalRecordsItsDeadline:
             "projX", "implementer", "x", expires_at="2031-01-01T00:00:00Z"
         )
         assert _approval.approval_get(token)["expiresAt"] == "2031-01-01T00:00:00Z"
+
+
+class TestAWaiterDeniesWhenTheRecordSaysItExpires:
+    def test_expiry_after_is_that_many_seconds_from_now(self) -> None:
+        clock = SteppingClock()
+        with use_clock(clock):
+            assert _approval.expiry_after(30) == "2031-01-01T00:00:30Z"
+
+    def test_the_last_sleep_stops_at_the_deadline(self, approvals_dir: Path) -> None:
+        clock = SteppingClock()
+        slept: list[float] = []
+
+        def sleep(seconds: float) -> None:
+            slept.append(seconds)
+            clock.advance(seconds)
+
+        with use_clock(clock):
+            token = _approval.approval_create("projX", "implementer", "x")
+            result = _approval.wait_for_approval(
+                token, timeout=5, poll_interval=2, sleep=sleep, clock=clock.monotonic
+            )
+
+        assert result.timed_out
+        assert slept == [2, 2, 1]
 
 
 class TestPruneResolved:

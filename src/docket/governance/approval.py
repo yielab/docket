@@ -508,6 +508,11 @@ def _iso_after(stamp: str, seconds: float) -> str:
     return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def expiry_after(seconds: float) -> str:
+    """The ``expiresAt`` stamp of a record whose waiter denies it *seconds* from now."""
+    return _iso_after(_clock.stamp(), seconds)
+
+
 def _expiry_deadline(data: dict[str, Any]) -> float | None:
     """A pending record's own ``expiresAt`` epoch seconds, or ``None`` when absent."""
     expires_at = data.get("expiresAt")
@@ -660,7 +665,8 @@ def wait_for_approval(
                 if final_state not in ("denied", "expired"):
                     raise
             return ApprovalWaitResult("denied", token, cancelled=True)
-        if do_clock() >= deadline:
+        moment = do_clock()
+        if moment >= deadline:
             if expire_approval(token):
                 return ApprovalWaitResult("denied", token, timed_out=True)
             # A concurrent decision won after this polling read. Observe the
@@ -669,4 +675,5 @@ def wait_for_approval(
             if final_state == "granted":
                 return ApprovalWaitResult("granted", token)
             return ApprovalWaitResult("denied", token)
-        do_sleep(effective_poll)
+        # The last sleep stops at the deadline, so the denial lands when `expiresAt` says it will.
+        do_sleep(min(effective_poll, deadline - moment))
