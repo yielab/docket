@@ -206,6 +206,25 @@ A gate is checked after a step and decides whether the pipeline advances. There 
 - **External.** A command you name (`gate: {external: "<command>"}`) judges the work; docket reads
   only its exit status. See [Running unattended](SECURITY-SIMPLE.md#running-unattended-the-lights-out-profile-and-the-external-gate).
 
+A pod that works in a folder has no test suite to run, so its mechanical check is a step of its
+own: a `check` step runs one `SELECT` over the pod's own records, with no model and no tokens, and
+passes only when the query returns no row.
+
+```yaml
+steps:
+  - capture: analyst
+  - complete:
+      check: "SELECT ref FROM entries WHERE amount IS NULL"
+      message: "entries with no amount"
+      on: {fail: {goto: capture, max: 1}}
+  - report: writer
+```
+
+A returned row fails the step, and the message with the first five rows reaches the step it routes
+back to. `docket pod update` refuses a `check` that is not a single `SELECT`, and a `check` step on
+a pod that declares no record set. A query the store cannot run (an unknown table or column) fails
+the task when the step runs; it is not checked at `pod update`.
+
 ---
 
 ## What happens during a run

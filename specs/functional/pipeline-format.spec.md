@@ -1,6 +1,6 @@
 # Pipeline Format Specification
 
-**Version**: 5.0.0
+**Version**: 4.10.0
 **Status**: Implemented. The document format, its validation, variable resolution, `${var}`
 interpolation of step instructions, the short form, outcome routing, command, conditional and
 operator-input, wait and records-check steps and the external gate are all live. Running a pipeline is `pod-dispatch.spec.md`.

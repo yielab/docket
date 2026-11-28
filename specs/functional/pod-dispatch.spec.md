@@ -1,6 +1,6 @@
 # Pod Dispatch Pipeline Specification
 
-**Version**: 13.3.0
+**Version**: 13.4.0
 **Status**: Implemented and live. `docket run` and the `docket start` sweep claim a pod's
 queued tasks and drive each through its pipeline, one real agent turn per hop, with locked claims,
 crash resume, gates, parked approvals and questions, task worktrees and per-hop evidence.
@@ -1544,6 +1544,10 @@ parsing for any verdict-gated step (`parse_verdict`).
 5. **Known limitation:** this section covers only a **top-level** step. A `parallel` group's
    children run as ordinary units (see "Parallel step groups"), which do not evaluate `when` or
    execute a `run` command -- a child declaring either is not a supported combination.
+6. A `check` step (`pipeline-format.spec.md`, "Records-check steps") runs no agent turn: dispatch
+   reads the pod's own records read-only, persists a hop with no member, no model and no tokens
+   whose `verify` carries the report, labels it `pass` or `fail` for `on`, and fails the task
+   without routing when the store refuses the query.
 
 ### Parallel step groups
 
