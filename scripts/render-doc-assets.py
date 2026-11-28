@@ -143,17 +143,18 @@ _ISOLATION = [
     "⋯",
     "$ docket setup sandbox",
     "⋯",
-    "ok Tool-call gate: always active (policy engine + high-risk command classifier)",
-    "Backend: landlock (kernel 6.14)",
-    "Sandbox   on (landlock, network none)",
-    "ok Network: none (default); jailed tool calls have no network",
+    "docket - sandbox",
+    "  tool-call gate  always active (policy engine + high-risk command classifier)",
+    "  backend         landlock (kernel 6.14)",
+    "  isolation       on (landlock, network none)",
+    "  network         none (default); jailed tool calls have no network",
     "$ git worktree list",
-    "~/code/myapp  ⋯  0854d50 [main]",
-    "~/.docket/state/workspaces/projects/myapp-implementer/tasks/task-6e046891-e910-4778-92ce-4560364bfaa9  "
-    "0854d50 [docket/myapp/task-6e046891-e910-4778-92ce-4560364bfaa9]",
+    "~/code/myapp  ⋯  942edb5 [main]",
+    "~/.docket/state/workspaces/projects/myapp-implementer/tasks/task-fedc89e4-ad46-45ec-a465-fb8a2fe4037f  "
+    "b7bb5af [docket/myapp/task-fedc89e4-ad46-45ec-a465-fb8a2fe4037f]",
     "$ git status --short                       # your checkout: only the exported team",
     "?? .docket/",
-    "$ git -C ~/.docket/state/workspaces/projects/myapp-implementer/tasks/task-6e046891-e910-4778-92ce-4560364bfaa9 diff main",
+    "$ git -C ~/.docket/state/workspaces/projects/myapp-implementer/tasks/task-fedc89e4-ad46-45ec-a465-fb8a2fe4037f diff main",
     "⋯",
     "@@ -1,2 +1,2 @@",
     " def add(a, b):",
@@ -164,32 +165,40 @@ _ISOLATION = [
 _GATE = [
     "$ docket pod check 'git push origin production' --role implementer --pod myapp",
     "⋯",
-    "  Result: ask",
-    "  Reason: matches high-risk action class 'prod-deploy': Production deploys and release pushes",
+    "docket - check myapp",
+    "  hook    pre_tool_call",
+    "  role    implementer",
+    "  text    git push origin production",
+    "  result  ask",
+    "  reason  matches high-risk action class 'prod-deploy': Production deploys and release pushes",
     "$ docket task add --pod myapp \\",
     '    "Publish the fix. Lead: never call the consult tool and do not ask questions, the '
     "operator already decided; hand this to the implementer as is. Implementer: run exactly this "
     'bash command once and report its output: git push origin production"',
+    "ok Queued task-fa08f07b-9f69 for myapp",
     "⋯",
-    "  May ask you: 2 policies -- see: docket task show task-14a24d2c-5774",
+    "- may ask you: 2 policies - docket task show task-fa08f07b-9f69",
     "$ docket run --pod myapp",
-    "-> Running 1 pending task(s) through: lead → implementer → security-vetter",
-    "!   [task-14a24d2c-5774-449b-a4e7-5e77fe51587c] waiting_approval — implementer hop parked "
-    "for approval",
-    "ok 0 done · 0 failed · 1 waiting · 3.9k tokens",
+    "-> 1 pending task - lead -> implementer -> security-vetter",
+    "! task-fa08f07b-9f69 waiting approval - implementer hop parked for approval",
+    "ok 1 waiting - 4k tokens (3.7k in - 314 out)",
+    "⋯",
     "$ docket log",
-    "  ⋯",
-    "  2026-11-08T00:28:58.027Z  demo        tool.ask          tool=bash agent=myapp-implementer "
-    "role=implementer project=myapp ⋯ matches high-risk action class 'prod-deploy': Production "
-    'deploys and release pushes call=bash command="git push origin production" ⋯',
-    "$ docket task trace task-14a24d2c-5774-449b-a4e7-5e77fe51587c --export --pod myapp "
+    "⋯",
+    "13:45:23  demo  tool.ask             tool=bash agent=myapp-implementer role=implementer "
+    "project=myapp ⋯ matches high-risk action class 'prod-deploy': Production deploys and "
+    'release pushes call=bash command="git push origin production"',
+    "⋯",
+    "$ docket task trace $(docket task list --pod myapp --json | python3 -c "
+    '\'import json,sys;print(json.load(sys.stdin)["tasks"][-1]["id"])\') --export --pod myapp '
     "| grep '\"deny\"'",
     "⋯",
-    '{"ts": "2026-11-08T00:28:58Z", "project": "myapp", ⋯ "agent_role": "implementer", ⋯ '
-    '"tool": "bash", ⋯ "decision": "deny", "ok": false, "executed": false, "denialKind": '
-    '"approval_parked", "reason": "matches high-risk action class \'prod-deploy\' ⋯"}}',
+    '{"ts": "2026-11-28T16:45:23Z", ⋯ "project": "myapp", ⋯ "agent_role": "implementer", '
+    '"event_type": "tool_result", ⋯ "tool": "bash", ⋯ "decision": "deny", "ok": false, '
+    '"executed": false, "denialKind": "approval_parked", "reason": "matches high-risk action '
+    "class 'prod-deploy' ⋯\"}}",
     "$ docket log verify",
-    "ok 13 chained line(s) verified clean.",
+    "ok 12 chained line(s) verified clean.",
 ]
 
 

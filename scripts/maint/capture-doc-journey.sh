@@ -4,8 +4,8 @@
 # transcribes these transcripts; refresh both together.
 #
 # Usage: scripts/maint/capture-doc-journey.sh [endpoint]   (default http://127.0.0.1:8081/v1)
-# Needs `docket` on PATH and a model with function-tool support. Takes about five minutes: the
-# gate scene deliberately waits out the 120-second approval timeout.
+# Needs `docket` on PATH and a model with function-tool support. Takes about two minutes: the
+# gate scene's run parks the approval and returns.
 set -uo pipefail
 
 ENDPOINT="${1:-http://127.0.0.1:8081/v1}"

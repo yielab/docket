@@ -19,14 +19,13 @@ asset for the renderer, not another public screenshot.
 [`scripts/maint/capture-doc-journey.sh`](../../scripts/maint/capture-doc-journey.sh) drives the
 real CLI through every scene against a live OpenAI-compatible endpoint (default
 `http://127.0.0.1:8081/v1`), under a throwaway `HOME`, and writes one transcript per scene with the
-capture root rendered as `~`. It takes about five minutes because the gate scene waits out the
-120-second approval timeout. A local model's output varies run to run, so copy what the new run
+capture root rendered as `~`. It takes about two minutes: the gate scene's run parks the approval
+and returns. A local model's output varies run to run, so copy what the new run
 actually printed into the scene lists in the renderer: elide with `⋯`, never reword or invent a
 line.
 
-The current scenes were captured against a local 16k-context model: the journey on 2026-10-09, the
-gate scene again on 2026-11-07, and the `setup sandbox` lines of `isolation.png` transcribed on
-2026-10-13 from the real command (Landlock, network `none`). The CLI prints its plain voice (`ok`,
+The current scenes were captured against a local 16k-context model on 2026-11-28, with the sandbox
+on (Landlock, network `none`). The CLI prints its plain voice (`ok`,
 `->`, `!`) when piped, which is what a transcript is, so the scenes show those prefixes. When the
 local model parks a consultation before delegating, continue the capture in the same throwaway home
 by answering it (`docket inbox`, `docket task answer <id> --option <id>`, `docket run`); the scene
