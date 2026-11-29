@@ -432,7 +432,7 @@ def test_nightly_refuses_a_base_of_another_variant_before_running(
 
 def _frozen_trace(run: Path, label: str, calls: list[tuple[float, int]]) -> None:
     """A frozen trace with one `request_fit` -> `llm_call` pair per (seconds, output tokens)."""
-    events = []
+    events: list[dict[str, Any]] = []
     for seconds, tokens in calls:
         events.append({"event_type": "request_fit", "ts_us": "2026-11-29T10:00:00.000000Z"})
         stamp = f"2026-11-29T10:00:{seconds:09.6f}Z"
@@ -466,7 +466,8 @@ def test_a_void_nightly_raises_no_alarm_and_exits_one(
     base = write_run(tmp_path / "base", tasks({"fix-add@1": 3}))
     _frozen_trace(base, "fix-add-v1-e0", [(0.000001, 10**9)])
     out = tmp_path / "out"
-    script = {**_lazy_script(), "lead": [say("Plan: leave it. " + "word " * 100)]}
+    script = dict(_lazy_script())
+    script["lead"] = [say("Plan: leave it. " + "word " * 100)]
     with FakeModel(script=script, repeat_last=True) as model:
         done = runner.invoke(
             app,
