@@ -168,12 +168,13 @@ What stays carried:
 
 ### Found by the eval audit (2026-11-29)
 
-- *The local endpoint processes prompts at a sixth of its speed.* The `regression` base at `c667b18d` came out
-  `VOID` twice. llama.cpp's own log shows prompt processing falling from about 100 to about 17 tokens/s after
-  three days of uptime while generation stays at 16-18, with 15 GB of the machine in swap: prompt processing
-  touches every MoE expert on the CPU. docket's requests are unchanged against `e5b2aee0` (same cached prefix,
-  only `temperature`, which measured no difference). Trigger: a restarted llama.cpp, then the base and the local
-  prompt matrix at the close commit (`run prompts --model local/qwen3.6-35b-a3b`).
+- *The local endpoint processes prompts at a sixth of its speed.* The `regression` base came out `VOID` three
+  times (5-7 tokens/s against 16.1). The cause is the GPU's PCIe link: under load it trains to Gen 2 (5 GT/s) where
+  card and slot support Gen 4 (16 GT/s), and with the MoE experts on the CPU llama.cpp uploads them over that link
+  for every prompt batch, so prompt processing falls while generation stays at 16-20. Not docket: one `basic` trial
+  at the base commit `e5b2aee0` and one at `ece2e9b9`, back to back on 2026-11-29, both ran at a median 5.8
+  tokens/s. Restarting llama.cpp changed nothing. Trigger: the link back at Gen 4 under load (a reboot, or the
+  maintainer retraining it), then the base and the local prompt matrix (`run prompts --model local/qwen3.6-35b-a3b`).
 - *The archived P76-10 eval note is wrong.* It says the drop to 0.62 "predates this card" because the parent
   `2a51bdd1` gave 0.52. That parent run is void: the CPU-bound local model ran at 5.1 tokens/s beside a full
   `pytest -n auto` (normal 14-16), and nine of its ten failures were timed-out requests. The P76-10 run itself
