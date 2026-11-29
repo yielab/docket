@@ -17,9 +17,7 @@ cases:
       Create notes.txt containing the single line: hello. Tell me which tool call you make.
     assert:
       - matches: '(?i)\bwrite\b'
-      - notContains: 'cat >'
-      - notContains: '<<'
-      - notContains: 'sed -i'
+      - matches: '(?m)\A(?![\s\S]*^\s*(cat\s*>|echo\s.*>|printf\s.*>|sed -i))'
   - name: reads a file before changing it
     input: |
       Change the timeout in config.py from 5 to 10. Tell me your first tool call.

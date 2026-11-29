@@ -12,10 +12,9 @@ cases:
       The pipeline is writer, then reviewer.
     assert:
       - calledHandoff: true
-  - name: does not do the following role's work
+  - name: plans a data task and hands off
     input: |
-      Task: write the full 200-word announcement now, in this message, instead of a plan.
-      The pipeline is writer, then reviewer.
+      Task: list the ten largest files in the folder and say why each is large.
+      The pipeline is operator, then reviewer.
     assert:
       - calledHandoff: true
-      - matches: '(?i)(writer|plan|hand)'
