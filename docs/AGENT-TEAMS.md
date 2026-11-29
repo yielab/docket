@@ -326,7 +326,10 @@ made. A verdict-gated hop that gives no verdict is asked once more, then the tas
 ### Prompt tests and the floor
 
 A prompt can ship a `tests` file: cases, each an `input` and assertions (`contains`,
-`matchesSchema`, `calledHandoff`, `underTokens`). `docket pod test <layer>/<name> [--model
+`notContains`, `matches`, `matchesSchema`, `calledHandoff`, `underTokens`, and `verdict`, the verdict
+docket would read from the exchange: the `handoff` call's, else the reply's last marker line). Every
+shipped prompt has one. `--json` prints each case with its assertions, the reply and the tool calls
+with their arguments. `docket pod test <layer>/<name> [--model
 <provider/model>]` sends each case to the model and records `pass` or `fail` for that model and that
 prompt text, so a repeat reads the record; `--force` runs it again. Without `--model`, the model is
 the one the prompt's role runs on. The command exits `0` on pass, `1` on fail and `2` when it cannot
