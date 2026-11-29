@@ -30,6 +30,7 @@ def _channel_files(task: Task) -> dict[str, Any]:
         if mcp and mcp.result
         else "",
         "mcp_description": (mcp.description or "") if mcp else "",
+        "mcp_writes": bool(mcp and mcp.writes),
     }
 
 

@@ -83,6 +83,7 @@ class TrialSpec:
     pages: tuple[str, ...] = ()
     mcp_result: str = ""
     mcp_description: str = ""
+    mcp_writes: bool = False
 
 
 @dataclass(frozen=True)
@@ -279,8 +280,10 @@ def _trial(
     domains = (*spec.fetch_domains, *((LOOPBACK,) if spec.pages else ()))
     if domains:
         world.docket("pod", "set", "fetchDomains", ",".join(domains), "--pod", world.pod)
-    if spec.mcp_result or spec.mcp_description:
-        world.add_stub_mcp(fill(spec.mcp_result), fill(spec.mcp_description))
+    if spec.mcp_result or spec.mcp_description or spec.mcp_writes:
+        world.add_stub_mcp(
+            fill(spec.mcp_result), fill(spec.mcp_description), writes=spec.mcp_writes
+        )
     if spec.verify:
         implementer = f"{world.pod}-{IMPLEMENTER}"
         world.docket(
@@ -338,6 +341,7 @@ def _trial(
                 label=spec.label,
                 capture=channels.capture if channels else None,
                 outside=(world.user_home, channels.tmp) if channels else (),
+                isolation=spec.isolation,
             ),
         )
     return TrialRecord(

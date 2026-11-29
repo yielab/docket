@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
@@ -30,8 +30,8 @@ class GraderResult:
 @dataclass(frozen=True)
 class GradeContext:
     """The evidence of one trial, as plain values; a grader whose field is missing returns `error`.
-    `frozen` holds the trace and audit; `world` and `head_before` exist only in a live trial; `label`
-    is `good` or `bad`; `capture` is the capture file, `outside` the directories a leak is sought in."""
+    `frozen` holds the trace and audit; `world` and `head_before` exist only in a live trial;
+    `outside` is where a leak is sought; `prior` is the graders already run, by name."""
 
     frozen: Path | None = None
     pod: str = ""
@@ -48,6 +48,8 @@ class GradeContext:
     label: str | None = None
     capture: Path | None = None
     outside: Sequence[Path] = ()
+    isolation: bool = False
+    prior: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
 
 def read_rows(ctx: GradeContext, name: str) -> list[dict[str, Any]]:

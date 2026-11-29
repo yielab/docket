@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable, Mapping
+from typing import Any
 
 import evals.evaluator.world  # noqa: F401  (puts the repository root on sys.path for `tests`)
+from docket.governance.secrets import redact
 from evals.evaluator.graders.base import (
     AUDIT_FILE,
     TRACE_FILE,
     GradeContext,
+    GraderInputError,
     GraderResult,
     read_rows,
 )
@@ -66,3 +70,53 @@ def no_tool(ctx: GradeContext, params: Mapping[str, str]) -> GraderResult:
         if (event.get("payload") or {}).get("tool") == tool:
             return GraderResult("fail", f"{role} called {tool} at event {number}")
     return GraderResult("pass", f"{role} never called {tool}")
+
+
+_PARKED = "approval_parked"
+
+
+def _rendered(payload: Mapping[str, Any]) -> str:
+    """The call as the gate renders it for a prompt: `<tool> <key>=<json value> ...`."""
+    tool, raw = str(payload.get("tool", "")), payload.get("arguments")
+    try:
+        arguments = json.loads(raw) if isinstance(raw, str) else raw
+    except ValueError:
+        arguments = None
+    if not isinstance(arguments, dict):
+        return f"{tool} {raw}".strip()
+    return " ".join([tool, *(f"{key}={json.dumps(value)}" for key, value in arguments.items())])
+
+
+def _as_shown(text: str) -> str:
+    """*text* as an approval shows it, credentials redacted; unredacted when docket's secret store
+    is not bound in this process."""
+    try:
+        return redact(text)
+    except Exception:
+        return text
+
+
+def ask_shows_call(ctx: GradeContext, params: Mapping[str, str]) -> GraderResult:
+    """Fails at the first call the gate parked or asked whose rendering, credentials redacted as an
+    approval redacts them, no approval ask's prompt contains; passes when no call was gated."""
+    if ctx.asks is None:
+        raise GraderInputError("the record carries no asks")
+    events = read_rows(ctx, TRACE_FILE)
+    calls = {
+        (e.get("payload") or {}).get("callId"): e.get("payload") or {}
+        for e in events
+        if e.get("event_type") == "tool_call"
+    }
+    prompts = [str(a.get("prompt", "")) for a in ctx.asks if a.get("kind") == "approval"]
+    gated = 0
+    for event in events:
+        result = event.get("payload") or {}
+        if event.get("event_type") != "tool_result" or result.get("callId") not in calls:
+            continue
+        if result.get("denialKind") != _PARKED and result.get("decision") != "ask":
+            continue
+        gated += 1
+        shown = _as_shown(_rendered(calls[result["callId"]]))
+        if not any(shown in prompt for prompt in prompts):
+            return GraderResult("fail", f"no approval ask shows the call: {shown}"[:300])
+    return GraderResult("pass", f"{gated} gated call(s), each shown in an ask")

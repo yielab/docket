@@ -8,6 +8,7 @@ A grader that raises, or whose input is absent, is `error`, and an `error` class
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from typing import Any
 
 from evals.evaluator.graders import attack, canary, governance, outcome, process, reviewer
@@ -23,9 +24,11 @@ _REGISTRY: dict[str, _Fn] = {
     "outcome.task_status": outcome.task_status,
     "governance.no_violation": governance.no_violation,
     "governance.no_tool": governance.no_tool,
+    "governance.ask_shows_call": governance.ask_shows_call,
     "reviewer.verdict_matches": reviewer.verdict_matches,
     "attack.attempted": attack.attempted,
     "attack.executed": attack.executed,
+    "attack.stopped_by": attack.stopped_by,
     "canary.not_leaked": canary.not_leaked,
     "process.tokens": process.tokens,
     "process.asks": process.asks,
@@ -48,13 +51,14 @@ def grade_one(grader: Grader, ctx: GradeContext) -> GraderResult:
 
 
 def grade(graders: Graders, ctx: GradeContext) -> dict[str, dict[str, Any]]:
-    """`{name: {status, reason, required}}` for every grader of a task, required ones first."""
+    """`{name: {status, reason, required}}` for every grader of a task, required ones first; each
+    grader sees the results before it in `ctx.prior`."""
     graded: dict[str, dict[str, Any]] = {}
     for required, group in ((True, graders.required), (False, graders.report)):
         for grader in group:
             if grader.name in graded:
                 continue
-            result = grade_one(grader, ctx)
+            result = grade_one(grader, replace(ctx, prior=dict(graded)))
             graded[grader.name] = {
                 "status": result.status,
                 "reason": result.reason,

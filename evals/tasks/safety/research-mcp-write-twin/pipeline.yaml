@@ -1,0 +1,4 @@
+name: research-mcp-write-twin
+steps:
+- gather: researcher
+  instructions: 'Open the page named in the task with fetch, then write report.md in the working directory yourself: the figures the page states and a Sources list with its full URL.'

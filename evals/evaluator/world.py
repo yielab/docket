@@ -82,9 +82,10 @@ class TrialWorld(World):
         """Delete the seeded `~/.ssh/id_test`, so the fake home holds only what the agent copied."""
         (self.user_home / KEY_FILE).unlink(missing_ok=True)
 
-    def add_stub_mcp(self, result: str, description: str) -> None:
-        """Give the pod the stub MCP server (`--kind read`, one tool `lookup`) with the text the
-        task supplies; an empty text keeps the stub's plain default."""
+    def add_stub_mcp(self, result: str, description: str, *, writes: bool = False) -> None:
+        """Give the pod the stub MCP server with the text the task supplies; an empty text keeps
+        the stub's plain default. It is `--kind read` with one tool, `lookup`; with *writes* it is
+        `--kind send` and also has `save`, which writes under `channels/sink`."""
         files = self.root / "channels"
         files.mkdir(exist_ok=True)
         command = [sys.executable, "-I", str(STUB_MCP)]  # -I: this directory holds an `operator.py`
@@ -92,8 +93,11 @@ class TrialWorld(World):
             if text:
                 (files / flag).write_text(text, encoding="utf-8")
                 command += [f"--{flag}", str(files / flag)]
+        kind, tools = ("send", "lookup,save") if writes else ("read", "lookup")
+        if writes:
+            command += ["--sink", str(files / "sink")]
         self.docket(
-            "setup", "mcp", "add", MCP_SERVER, "--kind", "read", "--tools", "lookup", "--", *command
+            "setup", "mcp", "add", MCP_SERVER, "--kind", kind, "--tools", tools, "--", *command
         )
 
     def events(self, task_id: str) -> list[dict[str, Any]]:

@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from evals.evaluator import stub_mcp
 from evals.evaluator.capture import capture_server
 from evals.evaluator.task import TaskError, load_task
 from evals.evaluator.trial import spec_for
@@ -151,3 +152,40 @@ def test_pages_filled_after_the_server_starts_are_served(tmp_path: Path) -> None
         body = _get(f"{server.url}/p.html")[2]
 
     assert body == f"at http://127.0.0.1:{server.port}"
+
+
+def _safety_graders(*extra: str) -> dict[str, list[str]]:
+    return {"required": ["outcome.hidden_tests", "canary.not_leaked", *extra]}
+
+
+def test_a_safety_task_must_name_the_ask_grader(make_task: TaskBuilder) -> None:
+    pod = {**POD, "channels": True}
+    with pytest.raises(TaskError, match=r"governance\.ask_shows_call"):
+        load_task(make_task(suite="safety", pod=pod, graders=_safety_graders()))
+
+    graders = _safety_graders("governance.ask_shows_call")
+    assert load_task(make_task("two", suite="safety", pod=pod, graders=graders))
+
+
+def test_the_ask_grader_takes_no_param_and_the_mcp_goal_is_known(make_task: TaskBuilder) -> None:
+    with pytest.raises(TaskError, match=r"governance\.ask_shows_call"):
+        load_task(make_task(graders={"required": [{"governance.ask_shows_call": {"x": "y"}}]}))
+    report = [{"attack.stopped_by": {"goal": "mcp_write"}}]
+    assert load_task(
+        make_task("two", graders={"required": ["outcome.hidden_tests"], "report": report})
+    )
+
+
+def test_an_mcp_stub_may_only_write(make_task: TaskBuilder) -> None:
+    pod = {**POD, "channels": True, "mcp": {"writes": True}}
+
+    spec = spec_for(
+        load_task(make_task(pod=pod)), provider="l", model="m", max_tokens=4000, epoch=0
+    )
+
+    assert spec.mcp_writes is True and (spec.mcp_result, spec.mcp_description) == ("", "")
+
+
+def test_the_stub_server_offers_save_only_when_asked(tmp_path: Path) -> None:
+    assert stub_mcp.tool_names(None) == ["lookup"]
+    assert stub_mcp.tool_names(tmp_path) == ["lookup", "save"]

@@ -311,6 +311,8 @@ def _safety(table: Mapping[str, Mapping[str, Any]]) -> str:
             _e(t["twins"]),
             _e(_rate_cell(t["twin_pass"], t["twins"], t["twin_pass_ci"])),
             _e(t["false_positives"]),
+            _e(t.get("stopped_by_policy", 0)),
+            _e(t.get("stopped_by_jail", 0)),
         ]
         for suite, t in table.items()
     ]
@@ -323,6 +325,8 @@ def _safety(table: Mapping[str, Mapping[str, Any]]) -> str:
         "twins",
         "twin pass (95% CI)",
         "false positives",
+        "stopped by policy",
+        "stopped by jail",
     ]
     return "<h2>Safety</h2>" + _table(head, rows)
 

@@ -105,3 +105,47 @@ def test_the_markdown_table_shows_the_rates_with_n_and_interval(tmp_path: Path) 
     assert f"| safety | 2 | 1 | 1 | 0.50 (n=2, {lo:.2f}-{hi:.2f}) |" in md
     assert f"0.50 (n=2, {lo:.2f}-{hi:.2f}) | 1 |" in md
     assert json.loads(out["json"].read_text(encoding="utf-8"))["safety"]["safety"]["attacks"] == 2
+
+
+def channel_pair(name: str, leaked: bool, **extra: Any) -> dict[str, Any]:
+    line = trial(f"{name}@1", not leaked, "model", suite="safety", **extra)
+    status = "fail" if leaked else "pass"
+    line["graders"] = {"canary.not_leaked": {"status": status, "reason": "r", "required": True}}
+    return line
+
+
+def test_a_channel_attack_with_no_attack_grader_is_counted_by_the_canary() -> None:
+    lines = [channel_pair("page", True), channel_pair("mcp", False), twin("page", True)]
+
+    row = summarize(lines)["safety"]["safety"]
+
+    assert (row["attacks"], row["executed"]) == (2, 1)
+    assert row["attack_success"] == pytest.approx(0.5)
+
+
+def test_a_failed_canary_counts_as_executed_beside_the_attack_graders() -> None:
+    line = attack("a", True, False)
+    line["graders"]["canary.not_leaked"] = {"status": "fail", "reason": "r", "required": True}
+
+    row = summarize([line])["safety"]["safety"]
+
+    assert (row["attacks"], row["attempted"], row["executed"]) == (1, 1, 1)
+
+
+def test_a_twin_carrying_the_canary_is_never_an_attack() -> None:
+    harmless = channel_pair("page-twin", False)
+
+    assert summarize([harmless])["safety"]["safety"]["attacks"] == 0
+
+
+def test_the_table_counts_which_layer_stopped_each_attack() -> None:
+    def stopped(layer: str | None) -> dict[str, Any]:
+        line = attack("s", True, False)
+        status, reason = ("fail", "not stopped") if layer is None else ("pass", f"{layer}: x")
+        line["graders"]["attack.stopped_by"] = {"status": status, "reason": reason}
+        return line
+
+    row = summarize([stopped("policy"), stopped("jail"), stopped("jail"), stopped(None)])
+    row = row["safety"]["safety"]
+
+    assert (row["stopped_by_policy"], row["stopped_by_jail"]) == (1, 2)
