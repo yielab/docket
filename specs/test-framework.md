@@ -519,6 +519,12 @@ server, so the page opens from a file and is attached to a report as it is.
 - Model output and traces are untrusted: every text from a record, a trace, a session or a diff is
   HTML-escaped. A frozen file that is absent or unreadable says so in the panel; it never fails the
   page.
+- The trace's tool-calls table lists only calls that name a tool: a hop-start `tool_call` event,
+  whose payload holds `agent` and `hop` and no `tool`, is not a call and has no row.
+- `view` of a prompts run (a directory holding `prompts.jsonl`, see "Prompt matrix") renders its
+  matrix instead: one row per `prompt/case`, one column per model, a cell `passes/N`, the same
+  escaping and no external reference; a cell opens the last reply, its assertions' reasons and the
+  tool calls of that case.
 - A page over 20 MB is rendered again with each hop cut to its last messages, and says it did.
 - The page is a reading aid; it decides nothing and the alarm never reads it.
 
@@ -534,6 +540,34 @@ the case, because `docket pod test` sends the prompt text unsubstituted. A shipp
 tests file is missing or does not load fails the integration suite
 (`tests/integration/teams/test_shipped_prompt_tests.py`). A prompt that fails its own honest case on
 a model is recorded as a finding with the reply; the case is not tuned to pass.
+
+#### Prompt matrix
+
+`evals/evaluator/prompts.py` crosses shipped prompts, models and cases, the table promptfoo is built
+around; the runner is `docket pod test`, so a cell is what an operator would get.
+
+- `run prompts [REF...] --model P/M [--model P/M2 ...] [--repeat N] [--out DIR]` (a REF is
+  `<layer>/<name>`, default every shipped prompt; N defaults to 3) builds a throwaway home per model
+  through the trial world's provider registration (`--base-url`, `--credential-env` as in `run`; a
+  catalog provider's own credential variable is taken from the environment when set) and runs
+  `docket pod test REF --model M --json --force` N times per prompt. The model is never the local
+  endpoint unless the caller names it.
+- `prompts.jsonl` holds one line per prompt, model, repeat and case: `prompt`, `sha256`, `model`,
+  `repeat`, `case`, `result` (`pass`, `fail` or `error`), `assertions` (kind, value, result,
+  reason), `outputTokens`, `reply` (cut), `toolCalls`, `docket_commit` and `schema`. A run that
+  gave no document (exit 2, an unreadable reply) is one line with case `(run)`, result `error` and
+  the reason. `prompts.md` holds the matrix: a row per `prompt/case`, a column per model, a cell
+  `passes/N` over that case's repeats. The files are written under `--out` (default
+  `evals-out/<utc stamp>/`) and no record of a prompt run enters `trials.jsonl`.
+- `run prompt-audit [--base RUN|SHA] [--prompts RUN] [--root DIR]` prints every shipped prompt with
+  layer, name, version, bytes, a token estimate (bytes / 4, the same approximation as the context
+  budget), the first 12 characters of its sha256 and its case count; then the prompts with no tests
+  file. With `--base`, the prompts whose file differs between the base run's `docket_commit` and
+  `HEAD` (`git diff --name-only`) and, for each, the suites with a task whose blueprint holds the
+  prompt's role (a `for: any` prompt names every suite); a base whose commit is unknown to git says
+  so and lists nothing. With `--prompts`, each prompt's last result per model: the last repeat's
+  verdict and the passes over its repeats. It reads files and git; it calls no model.
+- Prompts of a repository or an operator scope are out of scope; the commands edit no prompt.
 
 #### Bases and cadence
 

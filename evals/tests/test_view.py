@@ -146,6 +146,19 @@ def test_the_page_holds_a_row_per_task_and_a_cell_per_trial(tmp_path: Path) -> N
     assert len(failed) == 1 and "model" in failed[0]["text"]
 
 
+def test_a_hop_start_event_with_no_tool_is_not_a_row_of_the_tool_calls(tmp_path: Path) -> None:
+    run = _fixture(tmp_path)
+    trace = next(run.glob("frozen/beta-v1-e1-1/trace.jsonl"))
+    start = _event("tool_call", {"agent": "t", "hop": "implement"}, "2026-11-28T10:00:00+00:00")
+    trace.write_text(json.dumps(start) + "\n" + trace.read_text())
+    page = _page(run)
+    cell = next(c for c in _cells(page).cells if "fail" in c["text"])
+    panel = _panel(page, cell)
+    section = panel.split("<h3>tool calls</h3>")[1].split("<h3>hops</h3>")[0]
+    assert section.count("<tr") == 2  # the header and the one bash call
+    assert "no result" not in section
+
+
 def test_the_failed_panel_holds_the_grader_reason_and_the_denied_call(tmp_path: Path) -> None:
     page = _page(_fixture(tmp_path))
     cell = next(c for c in _cells(page).cells if "fail" in c["text"])

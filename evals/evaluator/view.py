@@ -13,6 +13,7 @@ from typing import Any
 
 from evals.evaluator.metrics import Record, scores_by_task
 from evals.evaluator.nightly import generation_rate
+from evals.evaluator.prompts import PROMPTS_FILE, Cell, matrix, read_lines
 from evals.evaluator.report import TRIALS_FILE, read_trials, summarize, verdict_line
 from evals.evaluator.variant import variant_of
 
@@ -153,6 +154,8 @@ def _tool_calls(events: list[dict[str, Any]]) -> str:
         if event.get("event_type") != "tool_call":
             continue
         call = event.get("payload", {})
+        if not call.get("tool"):
+            continue  # a hop-start event, not a call
         result = results.get(str(call.get("callId")), {})
         decision = str(result.get("decision", "no result"))
         args = str(call.get("arguments", ""))
@@ -407,8 +410,85 @@ def _page(run: Path, base: Path | None, keep: int | None) -> str:
     )
 
 
+def _prompt_panel(index: int, key: tuple[str, str], model: str, cell: Cell) -> str:
+    last = max(cell.lines, key=lambda x: int(x["repeat"]))
+    reasons = [
+        [
+            _e(a.get("kind", "")),
+            _e(a.get("value", "")),
+            _e(a.get("result", "")),
+            _e(a.get("reason") or ""),
+        ]
+        for a in last.get("assertions") or []
+    ]
+    calls = [
+        [_e(c.get("name", "")), _e(json.dumps(c.get("arguments", {}), sort_keys=True))]
+        for c in last.get("toolCalls") or []
+    ]
+    return "".join(
+        [
+            f'<div class="panel" id="p-{index}"><a href="#matrix">close</a>',
+            f"<h2>{_e(key[0])} / {_e(key[1])} on {_e(model)}: {cell}</h2>",
+            f"<p>repeat {_e(last['repeat'])} of {cell.total}: {_e(last['result'])}; "
+            f"{_e(last.get('outputTokens', 0))} output tokens; {_e(last.get('reason') or 'no error')}</p>",
+            "<h3>assertions</h3>"
+            + (
+                _table(["kind", "value", "result", "reason"], reasons) if reasons else "<p>none</p>"
+            ),
+            "<h3>tool calls</h3>"
+            + (_table(["tool", "arguments"], calls) if calls else "<p>no tool calls</p>"),
+            f"<h3>reply</h3><pre>{_e(last.get('reply', ''))}</pre>",
+            "</div><!--end-panel-->",
+        ]
+    )
+
+
+def _prompts_page(run: Path) -> str:
+    """The matrix of a prompts run: a row per `prompt / case`, a column per model, a cell `passes/N`."""
+    lines = read_lines(run)
+    models, rows = matrix(lines)
+    body, panels, index = [], [], 0
+    for key, cells in rows.items():
+        tds = []
+        for model in models:
+            cell = cells.get(model)
+            if cell is None:
+                tds.append("<td>-</td>")
+                continue
+            ok = cell.passes == cell.total
+            tds.append(
+                f'<td><a class="cell {"pass" if ok else "fail"}" href="#p-{index}"'
+                f' data-pass="{"pass" if ok else "fail"}">{_e(cell)}</a></td>'
+            )
+            panels.append(_prompt_panel(index, key, model, cell))
+            index += 1
+        label = f"{key[0]} / {key[1]}"
+        body.append(
+            f'<tr data-task="{_e(label)}"><td class="task">{_e(label)}</td>{"".join(tds)}</tr>'
+        )
+    top = "".join(f"<th>{_e(c)}</th>" for c in ["prompt / case", *models])
+    commits = sorted({str(x.get("docket_commit", "")) for x in lines} - {""})
+    total = sum(1 for x in lines if x["result"] == "pass")
+    chips = "".join(
+        f"<span>{_e(k)} {_e(v)}</span>" for k, v in [("commit", ", ".join(commits))] if v
+    )
+    head = (
+        f"<header><h1>prompts: {total}/{len(lines)} case runs pass on {len(models)} model(s)</h1>"
+        f'<div class="chips">{chips}</div><div class="filters">{_select("pass", "result", ["pass", "fail"])}</div></header>'
+    )
+    return (
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        f"<title>docket prompt matrix</title><style>{CSS}</style></head><body>{head}<main>"
+        f'<table id="matrix"><tr>{top}</tr>{"".join(body)}</table>{"".join(panels)}</main>'
+        f"<script>{SCRIPT}</script></body></html>"
+    )
+
+
 def render_view(run: Path, base: Path | None = None, *, max_bytes: int = MAX_BYTES) -> str:
     """The run's page, paired with *base* when given; over *max_bytes* each hop keeps its last messages."""
+    if (run / PROMPTS_FILE).is_file():
+        return _prompts_page(run)
     page = _page(run, base, None)
     if len(page.encode("utf-8")) > max_bytes:
         page = _page(run, base, KEEP_MESSAGES)

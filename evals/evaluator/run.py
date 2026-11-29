@@ -7,6 +7,8 @@ uv run python -m evals.evaluator.run nightly [--base DIR|SHA] [--out DIR] [--var
 uv run python -m evals.evaluator.run compare --base DIR|SHA --head DIR [--across-variants]
 uv run python -m evals.evaluator.run online-report --home HOME [--trend]
 uv run python -m evals.evaluator.run promote TASK_ID --pod POD --home HOME [--out DIR]
+uv run python -m evals.evaluator.run prompts [REF...] --model P/M [--model P/M2] [--repeat N] [--out DIR]
+uv run python -m evals.evaluator.run prompt-audit [--base RUN|SHA] [--prompts RUN]
 """
 
 from __future__ import annotations
@@ -48,6 +50,14 @@ from evals.evaluator.nightly import (
 )
 from evals.evaluator.online import HomeError, online_report
 from evals.evaluator.promote import DEFAULT_OUT, PromoteError, promote
+from evals.evaluator.prompts import (
+    DEFAULT_REPEAT,
+    PROMPTS_FILE,
+    SHIPPED_ROOT,
+    audit,
+    render_audit,
+    run_prompts,
+)
 from evals.evaluator.report import read_trials
 from evals.evaluator.task import REFERENCE_RECORDS, Grader, Task, TaskError, discover
 from evals.evaluator.trial import DEFAULT_VERIFY_S
@@ -400,15 +410,23 @@ def nightly(
     typer.echo("no task regressed against the base")
 
 
+def _resolve_any(spec: str) -> Path:
+    """A prompts run directory by path, else a trials run (`resolve_run`)."""
+    return Path(spec) if (Path(spec) / PROMPTS_FILE).is_file() else resolve_run(spec)
+
+
 @app.command("view")
 def view(
     run: Annotated[str, typer.Argument(help="a run directory or a base sha")],
     base: Annotated[str | None, typer.Option(help="a run directory or a base sha")] = None,
     out: Annotated[Path | None, typer.Option(help="default <run>/view.html")] = None,
 ) -> None:
-    """Write one self-contained HTML page of a run, with a base column when --base is given."""
+    """Write one self-contained HTML page of a run (a prompts run as its matrix), with a base
+    column when --base is given."""
     try:
-        head = resolve_run(run)
+        head = _resolve_any(run)
+        if (head / PROMPTS_FILE).is_file() and base is not None:
+            raise ComparisonError("--base does not apply to a prompts run")
         page = render_view(head, resolve_run(base) if base is not None else None)
     except (ComparisonError, OSError) as error:
         typer.echo(f"FAIL {error}")
@@ -416,6 +434,65 @@ def view(
     target = out or head / "view.html"
     target.write_text(page, encoding="utf-8")
     typer.echo(str(target))
+
+
+@app.command("prompts")
+def prompts_command(
+    refs: Annotated[
+        list[str] | None, typer.Argument(help="<layer>/<name>; default every prompt with tests")
+    ] = None,
+    model: Annotated[
+        list[str] | None, typer.Option("--model", help="provider/model; repeat for a column each")
+    ] = None,
+    repeat: Annotated[int, typer.Option(min=1, help="runs per prompt and model")] = DEFAULT_REPEAT,
+    out: Annotated[Path | None, typer.Option(help="default evals-out/<utc stamp>/")] = None,
+    base_url: Annotated[str, typer.Option(help="an OpenAI-compatible endpoint")] = "",
+    credential_env: Annotated[
+        str | None, typer.Option(help="the NAME of the variable that holds the key")
+    ] = None,
+    max_tokens: Annotated[int, typer.Option(min=4000, help="the reply bound")] = DEFAULT_MAX_TOKENS,
+    root: Annotated[Path, typer.Option(help="a prompts tree, `<layer>/<name>.md`")] = SHIPPED_ROOT,
+) -> None:
+    """Run `docket pod test` per prompt, model and repeat; write prompts.jsonl and prompts.md."""
+    if not model:
+        typer.echo("FAIL name at least one --model provider/model")
+        raise typer.Exit(1)
+    target = out or stamped_out()
+    try:
+        run_prompts(
+            refs or [],
+            model,
+            target,
+            repeat=repeat,
+            root=root,
+            base_url=base_url,
+            credential_env=credential_env,
+            max_tokens=max_tokens,
+            progress=typer.echo,
+        )
+    except (ValueError, OSError, AssertionError) as error:
+        typer.echo(f"FAIL {error}")
+        raise typer.Exit(1) from error
+    typer.echo((target / "prompts.md").read_text(encoding="utf-8"), nl=False)
+
+
+@app.command("prompt-audit")
+def prompt_audit(
+    base: Annotated[str | None, typer.Option(help="a run directory or a base sha")] = None,
+    prompts: Annotated[str | None, typer.Option(help="a prompts run directory")] = None,
+    root: Annotated[Path, typer.Option(help="a prompts tree, `<layer>/<name>.md`")] = SHIPPED_ROOT,
+) -> None:
+    """List every prompt, those with no tests file, those changed since a base and the last result."""
+    try:
+        report = audit(
+            root,
+            base=_resolve_any(base) if base is not None else None,
+            prompts_run=Path(prompts) if prompts is not None else None,
+        )
+    except (ComparisonError, OSError, ValueError) as error:
+        typer.echo(f"FAIL {error}")
+        raise typer.Exit(1) from error
+    typer.echo(render_audit(report, root), nl=False)
 
 
 @app.command("online-report")
