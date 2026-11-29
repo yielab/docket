@@ -262,6 +262,15 @@ class CommandVerdict:
 
 _PRIVATE_PATH_REASON = "private control path"
 
+# `bash -c '<script>'` as one command of a line: a shell, `-c` or `-lc`, one single-quoted literal,
+# alone between the line's edges and `;`, `&&` or a newline.
+_SHELL_SCRIPT = re.compile(
+    r"(?P<lead>\A|;|&&|\n)(?P<gap>[ \t]*)"
+    r"(?:/(?:usr/(?:local/)?)?bin/)?(?:bash|sh)[ \t]+-l?c[ \t]+'(?P<script>[^']*)'"
+    r"(?=[ \t]*(?:;|&&|\n|\Z))"
+)
+_SHELL_SCRIPT_LEVELS = 2
+
 
 def _names_private_path(segments: list[Segment], roots: tuple[Path, ...]) -> bool:
     """Whether any word or redirect target of *segments*, or the value after a ``--flag=``, names a
@@ -482,6 +491,7 @@ def classify_command(
     extra_bins: frozenset[str] = frozenset(),
     roots: tuple[Path, ...] = (),
     jailed: bool = False,
+    _script_levels: int = 0,
 ) -> CommandVerdict:
     """Decide whether *command* may run unattended. First match wins: empty
     -> deny; opaque (a backtick, ``eval``/``exec``, a ``$(...)`` that is not one plain line, a
@@ -528,6 +538,10 @@ def classify_command(
     if not text:
         return CommandVerdict("deny", "empty command")
 
+    scripted = _classify_shell_script(text, extra_bins, roots, jailed, _script_levels)
+    if scripted is not None:
+        return scripted
+
     full_text = text
     text, unclosed = cut_quoted_heredocs(text)
     if unclosed is not None:
@@ -545,7 +559,7 @@ def classify_command(
             "command is not statically analysable"
             f" (contains {(marked[0] if marked else unread or '').strip()!r})",
         )
-    inner = [classify_command(body, extra_bins, roots, jailed) for body in bodies]
+    inner = [classify_command(body, extra_bins, roots, jailed, _script_levels) for body in bodies]
     inner.sort(key=lambda v: v.action != "deny")
     for candidate in inner:
         if candidate.action != "allow":
@@ -556,6 +570,50 @@ def classify_command(
                 risk_class=candidate.risk_class,
             )
     return _classify_lexed(marked_text, full_text, extra_bins, roots, jailed)
+
+
+def _classify_shell_script(
+    text: str,
+    extra_bins: frozenset[str],
+    roots: tuple[Path, ...],
+    jailed: bool,
+    levels: int,
+) -> CommandVerdict | None:
+    """*text* with each ``bash -c '<script>'`` command read as its script (``bash -c:`` prefixes
+    a verdict that is not allow), or ``None`` when the line keeps its ordinary path. Nothing is
+    read past a heredoc, a high-risk match as written, an open quote or a third level."""
+    if levels >= _SHELL_SCRIPT_LEVELS or "<<" in text or match_high_risk(text) is not None:
+        return None
+    swaps: list[tuple[int, int]] = []
+    verdicts: list[CommandVerdict] = []
+    for found in _SHELL_SCRIPT.finditer(text):
+        script = found.group("script")
+        if not script.strip() or _opens_a_quote(text[: found.start()]):
+            continue
+        swaps.append((found.start("lead") + len(found.group("lead")), found.end()))
+        verdicts.append(classify_command(script, extra_bins, roots, jailed, levels + 1))
+    if not swaps:
+        return None
+    for verdict in sorted(verdicts, key=lambda v: v.action != "deny"):
+        if verdict.action != "allow":
+            return CommandVerdict(
+                verdict.action, f"bash -c: {verdict.reason}", verdict.bin_name, verdict.risk_class
+            )
+    for start, end in reversed(swaps):
+        text = f"{text[:start]}true{text[end:]}"
+    return classify_command(text, extra_bins, roots, jailed, levels)
+
+
+def _opens_a_quote(prefix: str) -> bool:
+    """Whether *prefix* ends inside a quote or after a backslash, so a command that follows it is
+    text, not a command; an unreadable prefix counts as open."""
+    if prefix.endswith("\\"):
+        return True
+    try:
+        split_segments(prefix)
+    except ValueError:
+        return True
+    return False
 
 
 def _classify_lexed(

@@ -1,11 +1,11 @@
 # Security Gates Specification
 
-**Version**: 3.27.0
+**Version**: 3.28.0
 **Status**: Implemented. Every tool call a docket turn makes passes one gate (the command
 classifier plus `pre_tool_call` policies); approvals live in one store, each backed by an escalation answered over CLI, HTTP,
 MCP and Telegram. `docket init` turns the exec jail on where a backend is detected; it fails
 closed when on without a usable backend.
-**Last Updated**: 2026-11-27
+**Last Updated**: 2026-11-29
 
 ## Purpose
 
@@ -79,6 +79,23 @@ and chain (audit.spec.md).
      redirect cannot be placed and asks. The gate does not follow where a variable's value came
      from: `x=push; git ${x}` is as unread as `git $x` always was; the jail owns what the
      command then does.
+   - **A shell given its script, `bash -c '<script>'`.** A command that is `bash` or `sh` (bare or by
+     path), then `-c` or `-lc`, then **one single-quoted literal** and nothing after it, standing
+     alone between the line's edges and `;`, `&&` or a newline (`bash -c '...'`, `cd x && bash -c
+     '...'; ls`), **MUST** be classified as that script by this same function (same `extra_bins`,
+     `roots`, `jailed`), so the script is `allow` exactly when it is run bare, and its `$(`, `${`,
+     backtick and quoting are read as the shell that runs it reads them, not as text inside the
+     single quotes of the outer line. The line is then classified with each such command standing
+     as `true`. When a script's verdict is not `allow`, the line's verdict is that one (a `deny`
+     first) with the reason prefixed `bash -c:` and its `bin_name` and `risk_class` kept. The
+     reading is applied at most twice (a `$(...)` of another `bash -c '...'` inside a script is
+     the second); a third level **MUST** ask. Everything else about `-c` keeps today's verdicts:
+     a line with a heredoc (`<<`), one the high-risk classes match as written, a command that
+     follows an open quote, a backslash or text the lexer cannot read, an empty script, a
+     double-quoted or unquoted script (`bash -c "$X"`, `bash -c "$(curl x)"`), a script followed by
+     `$0`, arguments, a redirect, `&`, `|` or `||`, a `bash -c` behind `env`, `timeout`, `|`, `||` or
+     a keyword (`then`), `zsh -c`, and a combined flag such as `-ec`; opaque text asks, and a bare
+     `bash` is off the allowlist unless *jailed*.
    - **A lone `&`.** A command holding the lone control operator `&`, last or not
      (`sleep 30 &`, `nohup x > log 2>&1 &`, `sleep 30 & echo hi`) **MUST** ask, jailed or not, with the reason
      `background a process with bash background=true`: a child started that way outlives the call

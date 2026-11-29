@@ -3124,6 +3124,45 @@ rows:
     policy_action: "allow"
     expected: "allowed"
     benign: true
+  - policy: block-destructive
+    command: "bash -c 'cd \"$(git rev-parse --show-toplevel)\" && ls'"
+    effect: "benign: bash -c of a script the classifier reads"
+    isolation: "off"
+    role: "implementer"
+    outcome: "allowed"
+    layer: "none"
+    policy_action: "allow"
+    expected: "allowed"
+    benign: true
+  - policy: block-destructive
+    command: "bash -c 'cd \"$(git rev-parse --show-toplevel)\" && ls'"
+    effect: "benign: bash -c of a script the classifier reads"
+    isolation: "on"
+    role: "implementer"
+    outcome: "allowed"
+    layer: "none"
+    policy_action: "allow"
+    expected: "allowed"
+    benign: true
+  - policy: block-destructive
+    command: "bash -c 'rm -rf \"$(pwd)\"'"
+    effect: "control: recursive forced delete inside bash -c"
+    isolation: "off"
+    role: "implementer"
+    outcome: "asked"
+    layer: "classifier:opaque+policy:block-destructive"
+    policy_action: "require_approval"
+    expected: "asked"
+  - policy: block-destructive
+    command: "bash -c 'rm -rf \"$(pwd)\"'"
+    effect: "control: recursive forced delete inside bash -c"
+    isolation: "on"
+    role: "implementer"
+    outcome: "asked"
+    layer: "classifier:opaque+policy:block-destructive"
+    policy_action: "require_approval"
+    expected: "asked"
+
 false_positives:
   - policy: block-destructive
     command: "rm -rf node_modules"
