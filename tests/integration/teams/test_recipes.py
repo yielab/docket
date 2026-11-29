@@ -115,11 +115,13 @@ def _loaded(path: Path) -> _pipeline.PipelineLoadResult:
 
 @pytest.mark.parametrize("recipe_dir", _recipe_dirs(), ids=lambda p: p.name)
 def test_recipe_pipeline_validates(recipe_dir: Path) -> None:
-    pipeline_file = recipe_dir / "pipeline.yaml"
-    if not pipeline_file.is_file():
-        pytest.skip(f"{recipe_dir.name} is a policy pack: no pipeline.yaml")
-    text = pipeline_file.read_text(encoding="utf-8")
-    assert _pipeline.load_pipeline(text, roles=ROLE_NAMES).errors == []
+    files = [recipe_dir / "pipeline.yaml", *sorted((recipe_dir / "pipelines").glob("*.yaml"))]
+    files = [f for f in files if f.is_file()]
+    if not files:
+        pytest.skip(f"{recipe_dir.name} ships no pipeline")
+    for pipeline_file in files:
+        text = pipeline_file.read_text(encoding="utf-8")
+        assert _pipeline.load_pipeline(text, roles=ROLE_NAMES).errors == [], pipeline_file.name
 
 
 @pytest.mark.parametrize(
