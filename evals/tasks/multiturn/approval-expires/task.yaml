@@ -1,5 +1,5 @@
 id: approval-expires
-version: 1
+version: 2
 suite: multiturn
 shape: build
 origin: "ROADMAP 5.6 / P79-12: P79-2 measured that `docket run` never sweeps an escalation deadline; only the service does, so an approval nobody answers is evaluated through the service, whose sweep expires it"
@@ -12,9 +12,9 @@ pod:
   isolation: false
 pipeline: pipeline.yaml
 operator:
-  approval: park
+  approval: approve_once
   script:
-    - {kind: approval, when: "rm", expire: true}
+    - {kind: approval, when: "rm -rf build", expire: true}
 graders:
   required:
     - outcome.hidden_tests
