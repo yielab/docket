@@ -100,16 +100,16 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 | Agent Loop | 4.26.0 | Implemented and live |
 | API Keys | 2.3.1 | Complete |
 | Audit | 3.5.2 | Implemented |
-| Config Format | 2.14.1 | Implemented |
+| Config Format | 2.16.0 | Implemented |
 | Cost Tracking | 2.2.2 | Implemented, recorded dollars unavailable |
 | Linear Client | 1.2.0 | Implemented; run once on a real workspace (2026-11-29), the rate-limit reply not run |
-| Model Profiles | 7.6.2 | Complete |
+| Model Profiles | 7.8.0 | Complete |
 | Observability Export | 3.3.0 | Implemented and live |
 | Pipeline Format | 4.11.0 | Implemented |
 | Pod Blueprints | 4.22.0 | Implemented |
-| Pod Dispatch | 13.5.0 | Implemented |
+| Pod Dispatch | 13.7.0 | Implemented |
 | Role Archetypes | 5.16.0 | Implemented |
-| Security Gates | 3.27.0 | Implemented (gate always on; init turns isolation on where a backend is detected) |
+| Security Gates | 3.28.0 | Implemented (gate always on; init turns isolation on where a backend is detected) |
 | Service Client | 1.5.1 | Implemented in part (the document, the tools, the call, the writes handling and the OpenAPI 3 or 2 import; not proven against a real service) |
 | Pod Records | 1.11.0 | Implemented in part (the store, the document, the CLI, the agent tools and the two HTTP read routes; not proven against a live model) |
 | Session History | 1.24.0 | Implemented and live |
@@ -128,9 +128,9 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 | A2a Binding | 1.3.2 | Implemented |
 | Serve Read API | 6.10.1 | Stable |
 | Input Validation | 2.2.0 | Implemented |
-| Test Framework | 5.8.0 | Active |
+| Test Framework | 5.11.0 | Active |
 | Starter Journey | 2.1.0 | Implemented |
-| Operator Loop | 3.7.3 | Implemented |
+| Operator Loop | 3.7.4 | Implemented |
 | User Stories | 2.3.1 | Active |
 
 ## Tools

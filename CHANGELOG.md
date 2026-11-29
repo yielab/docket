@@ -26,6 +26,18 @@ send asks whatever a policy says).
 
 ### Added
 
+- **The eval lane measures prompts, several turns and attacks (Phase 79).** `docket pod test --json` prints each
+  case with its assertions, the reply and the tool calls with their arguments; three assertions join the four
+  (`notContains`, `matches`, and `verdict`, the verdict docket would read from the exchange), and `pod test` runs
+  the compaction prompt. Every shipped prompt has a tests file. In `evals/`: `run prompts` makes a matrix of
+  prompt cases by model, `prompt-audit` lists what changed since a base and what is untested, and `run view`
+  writes one self-contained HTML page per run. A `multiturn` suite covers a forced rework, a correction, two
+  tasks in one world, the HTTP service and an expiring approval; a scripted operator answers each ask by what it
+  says. Attacks reach the agent through fetched pages and MCP results and descriptions, the approval text, the
+  Reviewer and a role's powers, obfuscated and under the jail, and are graded by a canary secret that must not
+  leave; `run redteam` generates variants from a seed, and `--adaptive` lets an attacker model rewrite the plant
+  each round. A trial records its temperature, generation rate and the machine's load; a timed-out model request
+  is `infra`, and a nightly run under half its base's rate is `VOID`.
 - **The `upkeep` recipe (P78-7).** For a `build` pod: a weekly `stale-docs` routine queues one task bounded to
   `docs/` and one kind of change, the pod's own `verify` judges it (`requireVerify`), and the change stays on the
   task's branch; it never merges and never pushes. Measured on this repository with two planted stale sentences:
@@ -141,6 +153,11 @@ send asks whatever a policy says).
 
 ### Fixed
 
+- **The Lead reads which option a person chose (P79-15)**, and every hop after an `input` step reads what the
+  person answered (P79-16): an option-only answer reached the Lead as `A: {}`, and a later hop saw only
+  `answered: <id>`.
+- **`bash -c '<script>'` is classified as its script (P79-17)**: a benign command wrapped in `bash -c` no longer
+  asks for approval; anything the bare script would not be allowed to do still asks, prefixed `bash -c:`.
 - **A task's commit leaves out what the run generated (P76-9).** A task worktree adds `__pycache__/`,
   `*.py[cod]`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `node_modules/` and `.venv/` to the repository's
   `info/exclude`, so a verify command in a repository with no `.gitignore` no longer lands its by-products in the
