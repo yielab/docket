@@ -9,6 +9,19 @@ from docket.kernel.ports import jail as _jail
 # Per-task git worktrees live under this directory of the Implementer's workspace.
 TASK_WORKTREES_DIRNAME = "tasks"
 
+# What a verify command or the agent's own interpreter leaves behind, hidden from the repository's
+# ``info/exclude`` so a hop commit holds the work. Only names that are never source in any
+# ecosystem: ``target/``, ``build/`` and ``dist/`` can be real work, so they stay out.
+GENERATED_PATHS = (
+    "__pycache__/",
+    "*.py[cod]",
+    ".pytest_cache/",
+    ".mypy_cache/",
+    ".ruff_cache/",
+    "node_modules/",
+    ".venv/",
+)
+
 
 def worktree_branch(project: str, task_id: str) -> str:
     """Branch name for a task's git worktree: ``docket/<project>/<task-id>``."""
@@ -43,6 +56,7 @@ def provision_task_worktree(
     dirs = _jail.worktree_git_dirs(wt_path)
     if dirs is not None:
         record["gitDir"], record["commonDir"] = dirs
+        _git.git_info_exclude(dirs[1], GENERATED_PATHS)
     return record, ""
 
 

@@ -1,10 +1,10 @@
 # Pod Dispatch Pipeline Specification
 
-**Version**: 13.4.0
+**Version**: 13.5.0
 **Status**: Implemented and live. `docket run` and the `docket start` sweep claim a pod's
 queued tasks and drive each through its pipeline, one real agent turn per hop, with locked claims,
 crash resume, gates, parked approvals and questions, task worktrees and per-hop evidence.
-**Last Updated**: 2026-11-28
+**Last Updated**: 2026-11-29
 
 ## Purpose
 
@@ -1941,6 +1941,22 @@ counts to attribute usage to.
    as git reported them at creation. Resolving the task's worktree registers them
    (`trust_worktree`), so host-side git in it names them explicitly and never reads the
    agent-writable `.git` file (`security-gates.spec.md`).
+   - 2a. Creating the worktree **MUST** also append to the repository's `info/exclude` (under the
+     common git dir, the one exclude file git reads for every worktree of the repository) each of
+     these patterns not already there, one line each and never twice: `__pycache__/`, `*.py[cod]`,
+     `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `node_modules/`, `.venv/`. They are what a
+     verify command or the agent's own interpreter leaves in a repository that has no `.gitignore`,
+     and with them in `info/exclude` neither the hop commit (requirement 8) nor the agent's own
+     `git status` sees those paths, so `docket task diff` shows the work and not its by-products.
+     The list holds only names that are never source in any ecosystem; `target/`, `build/` and
+     `dist/` are left out on purpose, because an untracked directory with such a name can be the
+     agent's real work and hiding it would drop that work from the commit without a trace. A
+     repository that wants them hidden says so in its own `.gitignore`. Two facts: `info/exclude`
+     only hides *untracked* paths, so a tracked file under a listed name is committed as before; and
+     the file is shared by the user's own checkout of the repository, so the patterns hide the
+     same untracked paths there too, which is what `prepare` already does for the names it links
+     (the "Task preparation" cache requirement). The lines are never removed. A common dir that
+     cannot be written is ignored: the worktree is still created.
 3. Every hop, verify gate and `when`/command directory of that task **MUST** resolve to that
    directory. A task that already records a worktree (parked `waiting_input`/`waiting_approval`,
    resumed, or retried) **MUST** reuse it; claim never creates a second one.
@@ -1979,8 +1995,8 @@ counts to attribute usage to.
    `tasks/` directory before anything is removed, else the task is kept and reported. Without
    `force` it removes the worktree and deletes the branch only when the branch is merged into the
    codebase's current branch and the worktree has no uncommitted change to a tracked file; every
-   other task is kept with its reason. Untracked files (build and verify artifacts such as
-   `__pycache__/`) do not keep a worktree: they are discarded with it and counted in the entry's
+   other task is kept with its reason. Untracked files (build and verify artifacts such as a
+   report or a `target/` directory; the paths of requirement 2a are hidden and not counted) do not keep a worktree: they are discarded with it and counted in the entry's
    reason. `force` removes the worktree regardless, deletes the branch only when merged (an unmerged
    branch is kept and reported), and writes a `pod.worktrees.prune` audit entry. `dry_run` changes
    nothing. A removal records `worktree.prunedAt` through a locked write of the queue.

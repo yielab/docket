@@ -101,8 +101,8 @@ def test_a_failed_task_dispatch_resume_would_reclaim_keeps_its_worktree(
 
 def test_untracked_artifacts_do_not_keep_a_merged_worktree(env: dict[str, Any]) -> None:
     rec = _add_task(env, "t-cache", "done")
-    (Path(rec["dir"]) / "__pycache__").mkdir()
-    (Path(rec["dir"]) / "__pycache__" / "calc.pyc").write_text("x")
+    (Path(rec["dir"]) / "reports").mkdir()
+    (Path(rec["dir"]) / "reports" / "calc.log").write_text("x")
     (Path(rec["dir"]) / "out.txt").write_text("artifact\n")
     (entry,) = worktree_prune.prune_task_worktrees(PROJECT, dry_run=True)
     assert entry.action == "would-remove" and "2 untracked" in entry.reason
