@@ -1,0 +1,8 @@
+kind: pod
+name: upkeep
+description: >-
+  Scheduled maintenance of a repository under its own check: a routine queues one bounded task
+  on a schedule (stale documentation in one directory ships), and the pod's own pipeline and its
+  own verify command judge the change, which stays on the task's branch for a person to merge or not.
+settings:
+  requireVerify: true

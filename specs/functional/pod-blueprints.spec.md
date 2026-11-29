@@ -1,8 +1,8 @@
 # Pod Blueprints Specification
 
-**Version**: 4.21.0
+**Version**: 4.22.0
 **Status**: Implemented
-**Last Updated**: 2026-11-28
+**Last Updated**: 2026-11-29
 
 ## Purpose
 
@@ -135,8 +135,16 @@ This specification does NOT cover:
     `tests/guards/test_shipped_recipes_neutral.py` fails when a shipped recipe's pipeline has a
     `run` step or a step `model` that is not a class.
     The shipped library is `extract`, `git-safety`, `intake`, `no-egress`, `outward`, `produce`,
-    `reconcile`, `research`, `review`, `secrets-guard`, `secure-build`, `tdd` and `watch`, and
-    a name outside it is an unknown recipe (requirement 8 of "Pod manifests: apply").
+    `reconcile`, `research`, `review`, `secrets-guard`, `secure-build`, `tdd`, `upkeep` and
+    `watch`, and a name outside it is an unknown recipe (requirement 8 of "Pod manifests: apply").
+74. **A scheduled job on a `build` pod is routines and nothing else.** `upkeep` ships
+    `routines/*.yaml` and the setting `requireVerify`, and no pipeline, member, role or record
+    set: a routine's task runs on the pod's own pipeline and is judged by the pod's own `verify`
+    (a pod with none fails the task, as `tdd`'s does). Each routine's `task.description` **MUST**
+    name the class of upkeep and its boundary (one directory, one kind of change), and **MUST**
+    say that the change stays on the task's branch: a recipe of this kind never merges and never
+    pushes. A routine fires on a `codebase` pod exactly as on a `workdir` one (`pod-dispatch.spec.md`,
+    "Routines", states no kind), and `tests/integration/teams/test_recipe_upkeep.py` pins it.
 
 ### Workspace kind and the working directory
 
@@ -723,6 +731,7 @@ requirement 1). The shipped library groups by what a directory contains, not by 
 | Team | `research` | members (`researcher`, `reviewer`) + pipeline: `researcher` (searches, reads and writes the report itself) -> `reviewer` (APPROVE/REQUEST-CHANGES, one rework to the Researcher); no Lead, Analyst or Writer step; `services/search.yaml` and the `needs` `fetch-hosts`, `search-host`, `isolation` |
 | Job | `extract` | for a `routine` pod: members (`analyst`, `writer`); sets `items` and `documents`; a pipeline: `capture` (Analyst) -> `complete` (a `check` step: every row whole) -> `tie` (a `check` step: each document's items add up to the total it states) -> `report` (Writer, `rec__export`); both checks route back to `capture` once |
 | Job | `watch` | for a `routine` pod: one service document per public source (`services/hn.yaml`, `services/govuk.yaml`; GET only, no key); the set `items` (`id`, `source`, `title`, `url`, `captured`, `summary`; the id is `<service>:<the source's id>`); `pipelines/digest.yaml`: `capture` (Analyst, for each declared service) -> `complete` (a `check` step: no row without an address, a valid day and a summary; back to `capture` once) -> `review` (Reviewer, one rework); `routines/daily-digest.yaml` and `routines/weekly-report.yaml` |
+| Job | `upkeep` | for a `build` pod: `routines/stale-docs.yaml` (Mondays 05:00 UTC; the task names the class, stale documentation, and its boundary, the `docs/` directory, at most five sentences, and leaves the change on the task's branch); `settings` (`requireVerify`); no pipeline, member or record set: the task runs on the pod's own pipeline and its own `verify` |
 | Job | `review` | for a `routine` pod: members (`analyst`, `writer`); skills (`judge-against-a-checklist`); sets `criteria`, `items`, `findings` (scope `task`); a pipeline: `judge` (Analyst, `model: strong`) -> `covered` (a `check` step over `:task`: no cell missing, a verdict of `meets`, `fails` or `unclear`, a quote on `meets` and `fails`; back to `judge` once) -> `sample` (an `input` step) -> `apply` (Lead writes the person's corrections into the rows) -> `report` (Writer) |
 | Job | `produce` | for a `routine` pod: members (`analyst`, `writer`, `reviewer`); the set `requirements` (`ref`, `text`, `answer`, `source`; scope `task`); a pipeline: `list` (Analyst) -> `draft` (Writer) -> `covered` (a `check` step over `:task`: no requirement without an answer and a source; back to `draft` once) -> `review` (Reviewer, one rework) -> `accept` (an `input` step; a decline goes back to `draft` once) |
 | Job | `reconcile` | for a `routine` pod: sets `side_a`, `side_b`, `differences` (scope `task`); `pipelines/reconcile.yaml`: `load` (Analyst) -> `loaded` (a `check` step over `:task`: each amount follows the text it was copied from, neither side empty) -> `match` (Analyst adds one row per result of the difference query) -> `explained` (a `check` step over `:task`: no difference left out, invented, copied wrongly or unexplained) -> `report` (Writer, `rec__export`) |
@@ -797,7 +806,7 @@ The settable keys of `docket pod set` / `unset` are: `budgetTokens`, `maxReworkC
 pipeline) that a lean `build` pod, the one `docket init` provisions, never reaches at dispatch time;
 which roles a pod actually has is a runtime/executor concern (see `pipeline-format.spec.md`). A pod
 that widens its roster (`--pod full`) reaches it. The job recipes (`extract`, `watch`, `review`,
-`produce`, `reconcile`) add `routine`'s record sets and the pipeline that checks them.
+`produce`, `reconcile`) add `routine`'s record sets and the pipeline that checks them. `upkeep` is the one job for a `build` pod: it adds routines only.
 
 ### `.docket-meta.json` fields blueprints add (schema authority: `docket-meta.spec.md`)
 

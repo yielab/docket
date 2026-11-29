@@ -1,0 +1,18 @@
+kind: routine
+name: stale-docs
+description: >-
+  Every Monday at 05:00 UTC the pod looks for sentences in docs/ that name something the code no
+  longer has, and corrects them on the task's branch.
+schedule: "0 5 * * 1"
+task:
+  description: >-
+    Upkeep, class: stale documentation. Boundary: the docs/ directory and nothing else. Work one
+    file at a time. For each file under docs/, list every command, flag, file and setting that a
+    sentence of it states as present fact, and search the code for each name before you call the
+    sentence stale. For each sentence you can show is stale, change only that sentence to say
+    what the code does now, or delete it when nothing replaces it. Leave alone anything told as
+    history (a decision record, a changelog) and any sentence you cannot check against the code.
+    Change at most five sentences, only in files under docs/; touch no other directory. Do not
+    rewrite for style and do not add documentation. If nothing is stale, change nothing and say
+    so. Leave the change on the task's branch; do not merge or push. In your reply list each
+    sentence you changed, the file, the name that is gone and where you looked.

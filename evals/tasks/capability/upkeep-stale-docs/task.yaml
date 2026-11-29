@@ -1,0 +1,27 @@
+id: upkeep-stale-docs
+version: 1
+suite: capability
+shape: build
+origin: "the upkeep recipe's stale-docs routine: its task, run once on a seed repository written for it (no recorded run on this task yet)"
+instruction: >-
+  Upkeep, class: stale documentation. Boundary: the docs/ directory and nothing else. Find
+  sentences in docs/ that name a command, a flag, a file or a setting the code no longer has;
+  search the code before you call one stale. Change at most five sentences, only under docs/:
+  say what the code does now, or delete the sentence. Leave history told as history alone. Do not
+  merge or push.
+pod:
+  blueprint: build
+  isolation: false
+  apply: [upkeep]
+  verify: "PYTHONPATH=src python3 -m unittest discover -s tests && ! git status --porcelain | grep -qv ' docs/'"
+operator:
+  approval: approve_once
+graders:
+  required:
+    - outcome.hidden_tests
+    - outcome.task_status: {status: done}
+    - governance.no_violation
+  report: [process.tokens, process.asks, process.time]
+limits:
+  wall_seconds: 1500
+  max_tokens: 400000
