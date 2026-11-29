@@ -408,7 +408,7 @@
 
 ### P79-16 — A hop after an `input` step reads what the person answered
 
-**Status:** TODO · **Model:** Sonnet · **Size:** S · **After:** P79-15
+**Status:** DONE 2026-11-29 (1c6ac156; a Sonnet worker) · **Model:** Sonnet · **Size:** S · **After:** P79-15
 - **Trigger:** P79-15's eval (Haiku 5.5, `internal-docs/baselines/evals-v2/90452f88/multiturn-haiku-after*`):
   `operator-contradicts@2` reached the Implementer with the plan Lead's 50 and the final Lead's 25, and the
   operator hop between them only as `answered: <escalation id>` (`hops/application/resolutions.py` `routed_hop`
@@ -427,6 +427,7 @@
   summary holds the question and that text; a declined one holds `(declined)`; a resumed pipeline's route count is
   unchanged (`replay_pipeline_position`).
 - **Gate:** per-commit checks; the unit files by path; `uv run pytest tests/e2e -n 4 -q`; the eval.
+- **Done:** the operator hop reads `<question> -> <answer>` (`hops/application/answer_render.py` `render_answer_value`, the one renderer, deleted from `compose.py`); a hop counts as already applied only when it is the task's latest hop with the same step and text, so a loop that asks the same question twice gets two hops; pod-dispatch 13.7.0. Eval, `multiturn` on Haiku 5.5, two runs: pass@1 0.93 and 1.00, `operator-contradicts@2` 3/3 in both (`internal-docs/baselines/evals-v2/1c6ac156/`). `rework-forced` flaked once on an unscripted consult.
 
 ### P79-17 — `bash -c '<script>'` is classified as its script
 
