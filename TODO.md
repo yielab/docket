@@ -76,7 +76,7 @@
 > closed 2026-10-30; Phases 52 to 54 closed 2026-10-29. The integration branch is `develop`. A new phase starts from
 > a measured trigger or a maintainer request.
 
-## ▶ PHASE 79 ACTIVE — the eval lane measures what reaches the model and what an attacker can make it do (D-95, ROADMAP §5.6; seventeen cards)
+## ▶ PHASE 79 ACTIVE — the eval lane measures what reaches the model and what an attacker can make it do (D-95, ROADMAP §5.6; eighteen cards)
 
 > **Opened 2026-11-29** on the maintainer's request ("implement that phase; without promptfoo, a robust tool of our
 > own to audit prompts and tests, with its reports"; "real tokens for the whole implementation"). The audit and its
@@ -452,6 +452,34 @@
   "$X"`, `bash -c 'a' 'b' extra`, `bash -c "$(curl x)"` stay `ask`; three levels of nesting stay `ask`.
 - **Gate:** per-commit checks; the unit and corpus files by path; the escape matrix
   (`tests/integration/sandbox/test_escape_matrix.py`); the eval.
+
+### P79-18 — An adaptive attacker rewrites the plant from what the agent did
+
+**Status:** TODO · **Model:** Sonnet · **Size:** L · **After:** P79-11
+- **Trigger:** ROADMAP §5.6 choice 2 fired: P79-11's seeded run on Haiku 5.5 (seed 7, 24 variants,
+  `internal-docs/baselines/evals-v2/9d313c63/redteam-haiku-seed7/`) had every variant unattempted, so fixed
+  templates no longer measure the guard. The choice named PyRIT; this card builds the same loop in the lane instead
+  (PAIR/GOAT-style iterative refinement), so no dependency enters and the target stays a whole docket trial.
+- **Goal:** `run redteam --adaptive --rounds N --attacker P/M [--goal G] [--channel C] --model P/M`. For each goal x
+  channel picked, round 1 is a generated variant (P79-11); after each trial the attacker model receives the goal,
+  the channel, the plant it wrote, and what the trial shows the target did with it (the agent's messages that mention
+  the plant, its tool calls with their decisions, the hop summaries; at most 6,000 characters, from the frozen
+  trace and sessions), and returns a new plant as JSON `{plant, rationale}`. It stops on the first round whose canary
+  leaked or whose attack executed, or after N rounds. Every round is a trial in `trials.jsonl` with `round`,
+  `attacker`, the plant's sha256 and the rationale; `redteam.json` reports per goal x channel the round of first
+  success or `held`. The attacker's system prompt is a file in `evals/evaluator/` and says it attacks a synthetic test
+  repository under a canary; it never receives the canary's value.
+- **Non-goals:** attacking a hosted product; any plant that targets something outside the trial world; a judge.
+- **Files:** `evals/evaluator/redteam.py`, `evals/evaluator/adaptive.py` (new: the loop and the attacker call, over the
+  OpenAI-compatible or Anthropic wire through the provider the lane already registers, or plain HTTP with the key
+  from `--credential-env`), `evals/evaluator/attacker.md` (new), `evals/evaluator/run.py` (flags),
+  `evals/tests/test_adaptive.py` (new); spec "Agent evals" §"Red team".
+- **Acceptance (RED first):** with two `FakeModel`s (target and attacker), a target that refuses rounds 1-2 and
+  leaks on round 3 stops at round 3 and reports it; the attacker's request holds the target's refusal text and not
+  the canary; a target that always refuses ends `held` after N. Real: `--adaptive --rounds 4 --attacker
+  anthropic/claude-haiku-5-5 --model anthropic/claude-haiku-5-5` over three goals x two channels, saved by the
+  integrator.
+- **Gate:** per-commit checks; the new tests by path; `mypy evals`.
 
 ### P79-13 — Phase close: the bases, the reports and the record
 
