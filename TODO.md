@@ -76,7 +76,7 @@
 > closed 2026-10-30; Phases 52 to 54 closed 2026-10-29. The integration branch is `develop`. A new phase starts from
 > a measured trigger or a maintainer request.
 
-## ▶ PHASE 79 ACTIVE — the eval lane measures what reaches the model and what an attacker can make it do (D-95, ROADMAP §5.6; fifteen cards)
+## ▶ PHASE 79 ACTIVE — the eval lane measures what reaches the model and what an attacker can make it do (D-95, ROADMAP §5.6; sixteen cards)
 
 > **Opened 2026-11-29** on the maintainer's request ("implement that phase; without promptfoo, a robust tool of our
 > own to audit prompts and tests, with its reports"; "real tokens for the whole implementation"). The audit and its
@@ -381,7 +381,7 @@
 
 ### P79-15 — The Lead reads which option a person chose
 
-**Status:** TODO · **Model:** Sonnet · **Size:** S · **After:** P79-8
+**Status:** DONE 2026-11-29 (90452f88; a Sonnet worker) · **Model:** Sonnet · **Size:** S · **After:** P79-8
 - **Trigger:** P79-8's `operator-contradicts` (Haiku 5.5, 2026-11-29): a consult answered with an option and no text
   reaches the Lead's next hop as `A: {}`. `hops/application/compose.py` `_render_answer_value` (~537) renders only
   `content`; an option-only answer has empty content and an `option_id` (`tasks/domain/parts.py` `Answer` ~91), so
@@ -400,6 +400,29 @@
   `A: Use the cache (option b)`; with a note it renders the note after; a declined one stays `(declined)`.
 - **Gate:** per-commit checks; the unit files by path; `uv run pytest tests/e2e -n 4 -q` (what a hop sees);
   the eval above.
+- **Done:** `A: <label> (option <id>)`, then any note; `Answer.option_label` filled by `answers_of`; pod-dispatch 13.6.0, operator-loop 3.7.4. Eval on Haiku 5.5 (`multiturn`, `operator-contradicts@2` answered by label alone): before pass@1 0.73, the trace showing `A: {}` and the task 0/3; after 0.92, the Lead reading the option and computing 25, the task 2/3 then 0/3 on a rerun. Threshold not met, for a second cause: the Implementer never sees an `input` answer (P79-16). `rework-cap` 3/3 to 2/3 and `rework-forced` 2/3 to 2/3, within noise at n=3.
+
+### P79-16 — A hop after an `input` step reads what the person answered
+
+**Status:** TODO · **Model:** Sonnet · **Size:** S · **After:** P79-15
+- **Trigger:** P79-15's eval (Haiku 5.5, `internal-docs/baselines/evals-v2/90452f88/multiturn-haiku-after*`):
+  `operator-contradicts@2` reached the Implementer with the plan Lead's 50 and the final Lead's 25, and the
+  operator hop between them only as `answered: <escalation id>` (`hops/application/resolutions.py` `routed_hop`
+  ~92: `output` and the artifact's `summary`). The Implementer could not tell which was the person's decision and
+  consulted a third time (unscripted: `harness`), 0/3 on the rerun.
+- **Goal:** the operator hop an `input` answer persists carries the answer: `summary` and `output` read
+  `<question> -> <rendered answer>` (the same rendering as the Lead's `## Operator answers`,
+  `compose._render_answer_value`, moved to one owner both use), so every later hop's prior artifacts show it.
+  `verdict` stays the route label.
+- **Eval (AGENTS.md step 5):** suite `multiturn` on Haiku 5.5, 3 epochs; base: P79-15's `after` run; threshold: no
+  task worse, `operator-contradicts` at least 2/3 on two runs.
+- **Files:** `specs/functional/pod-dispatch.spec.md` (the `input` step's hop; version),
+  `src/docket/hops/application/resolutions.py`, `src/docket/hops/application/compose.py` (the renderer's owner),
+  their unit tests.
+- **Acceptance (RED first):** an `input` escalation answered `half of the batch size I chose` persists a hop whose
+  summary holds the question and that text; a declined one holds `(declined)`; a resumed pipeline's route count is
+  unchanged (`replay_pipeline_position`).
+- **Gate:** per-commit checks; the unit files by path; `uv run pytest tests/e2e -n 4 -q`; the eval.
 
 ### P79-13 — Phase close: the bases, the reports and the record
 

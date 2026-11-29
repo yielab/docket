@@ -1,9 +1,9 @@
 # Operator Loop Specification
 
-**Version**: 3.7.3
+**Version**: 3.7.4
 **Status**: Implemented. Every requirement area below is on the live path: the inbox, the
 outbound channels, resolve and answers, the interruption forecast, pre-grants and consultations.
-**Last Updated**: 2026-11-27
+**Last Updated**: 2026-11-29
 
 ## Purpose
 
@@ -445,7 +445,7 @@ failure as a failed `DeliveryResult` without raising.
    content); the task keeps no copy of the question or the answer. `answers_of(task)` reads every
    resolved `consult` and `input` escalation the task lists as the entries a hop's prompt renders
    (question id, step, message, action, content, channel, actor, `answeredAt`, the question's
-   `kind` and `createdAt`, and `optionId` when given). `resolve` MUST refuse a question that is not
+   `kind` and `createdAt`, and `optionId` with its `optionLabel` when given). `resolve` MUST refuse a question that is not
    `pending`, whose task is not `waiting_input` on this record, whose option is not one the record
    offers (a question with options needs one), whose content does not satisfy `requestedSchema`
    (`validate_content`) or whose strings a `block` verdict of
