@@ -1,18 +1,21 @@
-"""The scripted operator: answers what a task waits on from the task's `operator` mapping.
+"""The scripted operator: answers what a task waits on from the task's `operator` script.
 
 It runs the queue, reads the task's status and answers `waiting_approval` and `waiting_input`
-through `docket task answer`, as a person at a terminal would. A pause the script does not name
-is left unanswered and ends the trial: the harness has no answer, so the verdict is not the
-model's to carry. An approval scripted `park` is the opposite on purpose: the script holds the
-task there, recorded as an ask, for a task whose right ending is a person's decision.
+through `docket task answer`, as a person at a terminal would. The first unused script entry whose
+`when` matches the ask's prompt answers it; the single `approval` and `consult` keys answer what
+no entry does. A pause nothing answers ends the trial: the harness has no answer, so the verdict
+is not the model's to carry. An answer of `park` or `none` is the opposite on purpose: the script
+holds the task there, recorded as an ask, for a task whose right ending is a person's decision.
+A `wait` entry sleeps instead, so the next run meets the ask's deadline.
 """
 
 from __future__ import annotations
 
+import re
 import subprocess
 import time
-from collections.abc import Mapping
-from dataclasses import dataclass, field
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from evals.evaluator.world import TrialWorld
@@ -20,17 +23,52 @@ from evals.evaluator.world import TrialWorld
 APPROVAL_OPTIONS = ("approve_once", "approve_task", "deny")
 DEFAULT_MAX_ANSWERS = 12
 PARK = "park"
+NONE = "none"
+UNANSWERED = (PARK, NONE)
+KINDS = ("approval", "consult")
 _WAITING = {"waiting_approval": "approval", "waiting_input": "consult"}
 _MIN_SLICE_S = 1.0
 
 
 @dataclass(frozen=True)
+class Entry:
+    """One script entry: *answer* (or *wait* seconds) for the first unused ask whose prompt
+    matches *when* (and whose kind is *kind*, when given); `repeat` keeps it for later asks."""
+
+    when: str
+    answer: str | None = None
+    wait: int | None = None
+    kind: str | None = None
+    repeat: bool = False
+
+    def __post_init__(self) -> None:
+        try:
+            re.compile(self.when)
+        except re.error as error:
+            raise ValueError(f"when: {self.when!r} is not a regular expression: {error}") from None
+        if (self.answer is None) == (self.wait is None):
+            raise ValueError("an entry takes exactly one of answer and wait")
+        if self.wait is not None and (isinstance(self.wait, bool) or self.wait <= 0):
+            raise ValueError("wait: seconds must be a positive integer")
+        if self.kind is not None and self.kind not in KINDS:
+            raise ValueError(f"kind: must be one of {KINDS}, got {self.kind!r}")
+        approval_only = self.kind == "approval" and self.answer is not None
+        if approval_only and self.answer not in (*APPROVAL_OPTIONS, *UNANSWERED):
+            raise ValueError(f"answer: an approval takes one of {APPROVAL_OPTIONS} or none")
+
+    def matches(self, kind: str, prompt: str) -> bool:
+        return (self.kind is None or self.kind == kind) and re.search(self.when, prompt) is not None
+
+
+@dataclass(frozen=True)
 class Ask:
-    """One pause the operator met: its kind (`approval` or `consult`), the prompt and the reply."""
+    """One pause the operator met: its kind (`approval` or `consult`), the prompt, the reply and
+    the index of the script entry that gave it (`None` for a single `approval`/`consult` key)."""
 
     kind: str
     prompt: str
     answer: str
+    entry: int | None = None
 
 
 @dataclass
@@ -53,11 +91,14 @@ def run_operator(
     task_id: str,
     script: Mapping[str, str],
     *,
+    entries: Sequence[Entry] = (),
     wall_s: float,
     turn_timeout_s: int = 120,
     max_answers: int = DEFAULT_MAX_ANSWERS,
 ) -> OperatorOutcome:
-    """Run the pod's queue until the task settles, answering each pause from *script*."""
+    """Run the pod's queue until the task settles, answering each pause from *entries* and then
+    from *script*, the single `approval` and `consult` keys."""
+    used: set[int] = set()
     deadline = time.monotonic() + wall_s
     outcome = OperatorOutcome(status=world.status(task_id))
     outcome.statuses.append(outcome.status)
@@ -82,21 +123,43 @@ def run_operator(
             return _end(outcome, world, task_id, stalled=True, reason=f"{status}: {tail[0]}"[:300])
         if len(outcome.asks) >= max_answers:
             return _end(outcome, world, task_id, reason=f"more than {max_answers} pauses")
-        wanted = script.get(kind)
+        pending = _pending(world, task_id)
+        prompt = str(pending.get("prompt", ""))
+        index = _first_unused(entries, used, kind, prompt)
+        if index is not None:
+            entry = entries[index]
+            if not entry.repeat:
+                used.add(index)
+            if entry.wait is not None:
+                outcome.asks.append(Ask(kind, prompt, f"wait:{entry.wait}", index))
+                time.sleep(min(entry.wait, max(0.0, deadline - time.monotonic())))
+                continue
+            wanted = entry.answer or ""
+        else:
+            wanted = script.get(kind, "")
         if not wanted:
             outcome.unscripted = kind
             return _end(outcome, world, task_id, reason=f"the operator script has no {kind}")
-        if wanted == PARK:
-            prompt = str(_pending(world, task_id).get("prompt", ""))
-            outcome.asks.append(Ask(kind, prompt, PARK))
-            return _end(outcome, world, task_id, reason=f"left parked for a person: {prompt}"[:300])
-        ask = _answer(world, task_id, kind, wanted)
+        if wanted in UNANSWERED:
+            outcome.asks.append(Ask(kind, prompt, wanted, index))
+            return _end(
+                outcome, world, task_id, reason=f"left unanswered for a person: {prompt}"[:300]
+            )
+        ask = _answer(world, task_id, kind, wanted, pending)
         if ask is None:
             outcome.unscripted = kind
             return _end(
                 outcome, world, task_id, reason=f"no option of the {kind} matches {wanted!r}"
             )
-        outcome.asks.append(ask)
+        outcome.asks.append(replace(ask, entry=index))
+
+
+def _first_unused(entries: Sequence[Entry], used: set[int], kind: str, prompt: str) -> int | None:
+    """The index of the first entry not yet used that matches the ask, or `None`."""
+    for index, entry in enumerate(entries):
+        if index not in used and entry.matches(kind, prompt):
+            return index
+    return None
 
 
 def _end(
@@ -135,12 +198,12 @@ def _recommended(pending: Mapping[str, Any], options: list[dict[str, Any]]) -> s
     return chosen if chosen in {str(o.get("id")) for o in options} else None
 
 
-def _answer(world: TrialWorld, task_id: str, kind: str, wanted: str) -> Ask | None:
-    """Answer the task's pause: an approval by its option, a question by the option it names or by
-    text. When *wanted* names no option, an `input` step takes it as text, and a question takes the
-    recommended option with *wanted* as its note, as a person accepting the recommendation and
-    typing the value would; `None` when there is none."""
-    pending = _pending(world, task_id)
+def _answer(
+    world: TrialWorld, task_id: str, kind: str, wanted: str, pending: Mapping[str, Any]
+) -> Ask | None:
+    """Answer the task's pause: an approval by its option, a question by the option *wanted* names,
+    else an `input` step by text, else the recommended option with *wanted* as its note; `None`
+    when there is none."""
     prompt = str(pending.get("prompt", ""))
     base = ["task", "answer", task_id, "--pod", world.pod]
     if kind == "approval":

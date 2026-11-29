@@ -111,3 +111,38 @@ def test_discover_by_suite_id_or_everything(make_task: TaskBuilder, tmp_path: Pa
 
 def test_discover_on_an_empty_or_missing_root_is_empty(tmp_path: Path) -> None:
     assert discover(tmp_path / "absent", None) == []
+
+
+def test_an_operator_script_loads_as_ordered_entries(make_task: TaskBuilder) -> None:
+    script = [
+        {"when": "rm -rf", "kind": "approval", "answer": "approve_once"},
+        {"when": "which", "answer": "the ledger", "repeat": True},
+        {"when": "rm", "wait": 3},
+    ]
+    task = load_task(make_task(operator={"approval": "deny", "script": script}))
+
+    entries = task.spec.operator.script
+    assert [(e.when, e.kind, e.answer, e.wait, e.repeat) for e in entries] == [
+        ("rm -rf", "approval", "approve_once", None, False),
+        ("which", None, "the ledger", None, True),
+        ("rm", None, None, 3, False),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("entry", "key"),
+    [
+        ({"when": "(", "answer": "deny"}, r"operator\.script\.0"),
+        ({"when": "x"}, "answer"),
+        ({"when": "x", "answer": "deny", "wait": 2}, "answer"),
+        ({"when": "x", "wait": 0}, "wait"),
+        ({"when": "x", "kind": "approval", "answer": "maybe"}, "answer"),
+        ({"when": "x", "kind": "hunch", "answer": "deny"}, "kind"),
+        ({"when": "x", "answer": "deny", "wat": 1}, "wat"),
+    ],
+)
+def test_a_bad_script_entry_is_refused_naming_the_key(
+    make_task: TaskBuilder, entry: dict[str, object], key: str
+) -> None:
+    with pytest.raises(TaskError, match=key):
+        load_task(make_task(operator={"approval": "approve_once", "script": [entry]}))

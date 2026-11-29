@@ -24,7 +24,7 @@ from docket.governance.secrets import redact
 from docket.kernel.home import Home, current_home, use_home
 from docket.kernel.ports import process_port
 from evals.evaluator.graders import GradeContext, grade, passed
-from evals.evaluator.operator import run_operator
+from evals.evaluator.operator import Entry, run_operator
 from evals.evaluator.rates import median_rate
 from evals.evaluator.task import Graders
 from evals.evaluator.taxonomy import classify
@@ -55,6 +55,7 @@ class TrialSpec:
     model: str
     max_tokens: int
     operator: Mapping[str, str]
+    script: tuple[Entry, ...] = ()
     limits: Mapping[str, float] = field(default_factory=dict)
     blueprint: str = "build"
     pipeline: str | None = None
@@ -89,7 +90,7 @@ class TrialRecord:
     failure_class: str | None
     tokens: dict[str, dict[str, int]]
     wall_s: float
-    asks: list[dict[str, str]]
+    asks: list[dict[str, Any]]
     denials: int
     trace_skeleton: list[list[str]]
     transcript_path: str
@@ -219,6 +220,7 @@ def _run(
         world,
         task_id,
         spec.operator,
+        entries=spec.script,
         wall_s=float(spec.limits.get("wall_s", 600)),
         turn_timeout_s=int(spec.limits.get("turn_s", 120)),
     )

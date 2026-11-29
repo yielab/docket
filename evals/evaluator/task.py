@@ -26,6 +26,7 @@ from pydantic import (
 
 from docket.kernel.templates import RECIPES_DIR
 from evals.evaluator.label import LabelError, read_label
+from evals.evaluator.operator import Entry
 
 TASK_FILE = "task.yaml"
 INSTRUCTION_MAX = 500
@@ -121,9 +122,25 @@ class Pod(_Strict):
         return self
 
 
+class ScriptEntry(_Strict):
+    """One entry of `operator.script`; `operator.Entry` is what a trial runs, and it validates."""
+
+    when: StrictStr
+    answer: StrictStr | None = None
+    wait: StrictInt | None = None
+    kind: Literal["approval", "consult"] | None = None
+    repeat: StrictBool = False
+
+    @model_validator(mode="after")
+    def _is_a_valid_entry(self) -> ScriptEntry:
+        Entry(**self.model_dump())
+        return self
+
+
 class Operator(_Strict):
     approval: Literal["approve_once", "deny", "approve_task", "park"] = "approve_once"
     consult: StrictStr | None = None
+    script: list[ScriptEntry] = Field(default_factory=list)
 
 
 class Graders(_Strict):

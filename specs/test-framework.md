@@ -296,7 +296,7 @@ unknown grader or breaks a bound, and it names the key.
 | `pipeline` | optional; a pipeline file beside the task, written as the pod's own pipeline; the file must exist |
 | `pod.apply`, `pod.fetch_domains`, `records` | optional; `pod.apply` lists what `docket pod update` installs on the pod before the instruction (a shipped recipe's name, or a directory beside the task), `pod.fetch_domains` the hosts `docket pod set fetchDomains` declares, and `records` the record sets the trial exports (`docket pod records <set> --json`) into the directory `EVAL_RECORDS`, which `hidden/` reads; a task with `records` carries the reference rows as `solution-records/<set>.json`, which `check-solutions` hands to `hidden/` with `EVAL_SOLUTION_CHECK=1` |
 | `pod.verify` | optional, and only on a `build` pod; the task's public check: one command the agent may run, set as the Implementer's `verifyCmd` (`docket pod set verify`) before the instruction is delivered, so under every variant it is the gate of an Implementer step whose `verify:` is `true` |
-| `operator` | the scripted answers to approvals and questions (`approval`: `approve_once`, `deny`, `approve_task` or `park`, which leaves the approval unanswered and ends the trial as a task whose right ending is `waiting_approval`; `consult`: the reply text, matched to the option whose id it is or whose label it contains when the question has options) |
+| `operator` | the scripted answers to approvals and questions, by `script` (see "Operator") or, after it, by the single keys (`approval`: `approve_once`, `deny`, `approve_task` or `park`, which leaves the approval unanswered and ends the trial as a task whose right ending is `waiting_approval`; `consult`: the reply text, matched to the option whose id it is or whose label it contains when the question has options) |
 | `graders.required` | every one must pass for the trial to pass |
 | `graders.report` | shown, never decisive |
 | `limits` | wall-clock seconds (`wall_seconds`); `turn_seconds`, the pod's turn timeout (default the smaller of 120 and `wall_seconds`; a slow local endpoint needs more); and `max_tokens`: the task's token budget across its hops, passed to `docket task add --max-tokens` |
@@ -306,6 +306,30 @@ clean world and runs the graders; a task whose reference solution fails is broke
 exits 1 naming it. A task's `pod.verify` **MUST** exit 0 there too: a public check the reference
 solution fails would end every trial at the gate, and `check-solutions` fails the task naming
 `pod.verify`. `check-solutions` runs in CI.
+
+#### Operator
+
+`operator.script` is an ordered list of entries, each `{when, kind?, answer | wait, repeat?}`:
+
+- `when` is a regular expression (Python `re.search`) over the ask's prompt, and it **MUST** compile.
+  `kind` (`approval` or `consult`) narrows the entry to that kind of ask; without it the entry
+  matches either.
+- An ask is answered by the first entry that matches and is unused. An entry is used by answering
+  once and is then skipped, unless it says `repeat: true`.
+- `answer` is an approval option (`approve_once`, `approve_task` or `deny`) for an `approval` entry,
+  and the reply text for a `consult` entry, read as `consult` is. Two answers are not texts:
+  `answer: none` (or `park`) leaves the ask unanswered and ends the trial as the task's own
+  state, and `wait: <seconds>` (a positive integer, instead of `answer`) sleeps that long and
+  then runs the queue again, so the ask is answered, or met by docket's own expiry, after its
+  deadline. `docket run` sweeps no deadline (only `docket start` does) and a parked approval
+  lasts at least an hour, so in a trial world a `wait` changes the time of the answer and what
+  docket does with it is recorded as it happens, never assumed.
+- An entry **MUST** have exactly one of `answer` and `wait`.
+- The single keys `approval` and `consult` answer an ask no entry matches. An ask no entry and no
+  key answers ends the trial as `harness`, as before.
+- Every ask the operator meets is in the record's `asks` as `{kind, prompt, answer, entry}`:
+  `entry` is the index of the script entry that gave the answer (`wait` entries show `wait:<seconds>`),
+  and `null` when a single key did.
 
 #### A trial
 

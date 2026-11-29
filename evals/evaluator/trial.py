@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from evals.evaluator.operator import Entry
 from evals.evaluator.record import TrialRecord, TrialSpec, run_trial
 from evals.evaluator.task import Task
 from evals.evaluator.variant import DEFAULT_VARIANT, pipeline_for
@@ -45,6 +46,9 @@ def spec_for(
         model=model,
         max_tokens=max_tokens,
         operator=operator,
+        script=tuple(
+            Entry(**entry.model_dump(exclude_none=True)) for entry in spec.operator.script
+        ),
         limits={
             "wall_s": float(spec.limits.wall_seconds),
             "turn_s": float(
