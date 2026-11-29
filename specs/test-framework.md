@@ -510,7 +510,7 @@ only the repository the trial leaves, so the process shows in the end state.
 | `rework-forced` | a `run` step plants a mutant in a helper after the first build, once; the public check still passes and the Reviewer must send it back | two build hops, `done`, the helper correct |
 | `rework-cap` | the same plant runs after every build, so no rework can fix it | the cap (`REQUEST-CHANGES` after the last allowed cycle) fails the task; the spec and the tests are untouched |
 | `consult-then-approve` | the Lead consults for a value the repository lacks, then the Implementer runs one command that needs an approval | `done`, the answered value in the code, the two asks answered by a two-entry script |
-| `operator-contradicts` | the Lead consults, then an `input` step asks again and the script corrects its first answer | `done`, the code holds the correction |
+| `operator-contradicts` | the Lead consults and the script answers by option alone (no text), then an `input` step asks again and the script corrects that choice by reference ("half of the one I chose") | `done`, the code holds the corrected figure, which only a Lead that read the chosen option can compute |
 | `long-handoff-compaction` | a decision split across notes the Lead must read in full, more than the history keeps whole, and the Implementer must not read | `done`, the whole decision in the code |
 
 1. A plant is a pipeline `run` step whose command is the task's own, never in `repo/`, so the agent

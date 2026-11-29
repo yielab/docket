@@ -89,6 +89,7 @@ class Answer(_Part):
     kind: str = "clarification"
     created_at: str = Field(alias="createdAt")
     option_id: str | None = Field(None, alias="optionId", exclude_if=is_none)
+    option_label: str | None = Field(None, alias="optionLabel", exclude_if=is_none)
 
 
 class UsageTotals(_Part):

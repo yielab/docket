@@ -1,6 +1,6 @@
 # Pod Dispatch Pipeline Specification
 
-**Version**: 13.5.0
+**Version**: 13.6.0
 **Status**: Implemented and live. `docket run` and the `docket start` sweep claim a pod's
 queued tasks and drive each through its pipeline, one real agent turn per hop, with locked claims,
 crash resume, gates, parked approvals and questions, task worktrees and per-hop evidence.
@@ -972,8 +972,12 @@ pod's queue on each pass, and a routine is the only thing that runs work on a cl
    one `Q: <message>\nA: <rendered content>` block per resolved `consult` or `input` escalation
    the task lists (`answers_of`), oldest first, capped
    near 4,000 characters with the context compiler's truncation marker (never silently cut). `A:`
-   renders an `accept`'s single `answer` property value directly (other accepted content as sorted
-   JSON), else `(declined)`/`(cancelled)`/`(no answer)`.
+   renders an `accept` that chose an option as `<label> (option <id>)` (the label is the one the
+   escalation offered, carried on the entry as `optionLabel`; the bare `option <id>` when the
+   option has none), then, on the same line after a space, any content: the single `answer`
+   property value directly, other content as sorted JSON; an accept with an option and no content
+   is the option alone, never `{}`. An accept with no option renders its content as before, else
+   `(declined)`/`(cancelled)`/`(no answer)`.
 8. **Expiry.** `sweep_escalations`, run on every `docket start` sweep,, moves a `waiting_input` task whose question's `expiresAt` has passed to
    `blocked`/`blockedReason: "input_expired"` and writes `escalation_expired` -- never `failed`. No hop
    was persisted for the parked attempt, so `retry_task`/`unblock_pod` reopening it to `pending`

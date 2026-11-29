@@ -23,6 +23,7 @@ from docket.kernel import brief as _brief
 from docket.kernel import handoff as _handoff
 from docket.kernel.home import current_home
 from docket.platform import store as _store
+from docket.tasks.domain.parts import Answer as _Answer
 from docket.tasks.domain.task import HopResult, TaskRecord
 from docket.teams import network_posture as _network_posture
 from docket.teams import pod as _pod
@@ -522,3 +523,51 @@ class TestHopStatesReachAndFolder:
         message, _ = _compose._hop_message(_TASK, "implementer", [])
 
         assert _reach(message) == []
+
+
+def _answer(**over: object) -> _Answer:
+    base: dict[str, object] = {
+        "questionId": "q-1",
+        "step": "plan",
+        "message": "Which store?",
+        "action": "accept",
+        "channel": "cli",
+        "actor": "me",
+        "answeredAt": "2026-10-25T10:00:00Z",
+        "kind": "decision",
+        "createdAt": "2026-10-25T09:00:00Z",
+    }
+    return _Answer.model_validate({**base, **over})
+
+
+class TestOperatorAnswers:
+    """The Lead's `A:` line shows the option a person chose, then any note."""
+
+    def test_an_option_alone_renders_its_label_and_id(self) -> None:
+        text = _compose._render_operator_answers(
+            [_answer(optionId="b", optionLabel="Use the cache")]
+        )
+
+        assert text == "Q: Which store?\nA: Use the cache (option b)"
+
+    def test_a_note_follows_the_option(self) -> None:
+        text = _compose._render_operator_answers(
+            [_answer(optionId="b", optionLabel="Use the cache", content={"answer": "but warm it"})]
+        )
+
+        assert text.endswith("A: Use the cache (option b) but warm it")
+
+    def test_an_option_without_a_label_renders_its_id(self) -> None:
+        text = _compose._render_operator_answers([_answer(optionId="b")])
+
+        assert text.endswith("A: option b")
+
+    def test_a_declined_answer_stays_declined(self) -> None:
+        text = _compose._render_operator_answers([_answer(action="decline")])
+
+        assert text.endswith("A: (declined)")
+
+    def test_a_text_answer_renders_as_before(self) -> None:
+        text = _compose._render_operator_answers([_answer(content={"answer": "ap-dune-4"})])
+
+        assert text.endswith("A: ap-dune-4")

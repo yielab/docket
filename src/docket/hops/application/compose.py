@@ -535,14 +535,20 @@ _ANSWERS_CHAR_BUDGET = 4000
 
 
 def _render_answer_value(entry: Answer) -> str:
-    """One answered entry's ``A: ...`` line: the single ``answer`` property's value for an
-    ``accept``, else a plain marker."""
+    """One answered entry's ``A: ...`` line: for an ``accept`` the chosen option (label and id),
+    then the single ``answer`` property's value or the content as JSON; else a plain marker."""
     action = entry.action
     if action == "accept":
         content = entry.content or {}
+        parts: list[str] = []
+        if entry.option_id is not None:
+            named = f"{entry.option_label} (option {entry.option_id})" if entry.option_label else ""
+            parts.append(named or f"option {entry.option_id}")
         if list(content.keys()) == ["answer"]:
-            return str(content["answer"])
-        return _json.dumps(content, sort_keys=True)
+            parts.append(str(content["answer"]))
+        elif content or not parts:
+            parts.append(_json.dumps(content, sort_keys=True))
+        return " ".join(parts)
     if action == "decline":
         return "(declined)"
     if action == "cancel":

@@ -34,6 +34,7 @@ _ANSWER = {
     "kind": "decision",
     "createdAt": "2026-10-23T00:00:00+00:00",
     "optionId": "sqlite",
+    "optionLabel": "SQLite",
 }
 
 
@@ -78,9 +79,10 @@ class TestAbsentKeys:
         assert dumped == {"dir": "/w", "branch": "b", "baseCommit": "c"}
 
     def test_an_answer_without_an_option_has_no_option_key_and_keeps_empty_content(self) -> None:
-        raw = {k: v for k, v in _ANSWER.items() if k not in ("optionId", "content")}
+        raw = {k: v for k, v in _ANSWER.items() if k not in ("optionId", "optionLabel", "content")}
         dumped = _dump(_parts.Answer.model_validate(raw))
         assert "optionId" not in dumped
+        assert "optionLabel" not in dumped
         assert dumped["content"] is None
 
 

@@ -1,15 +1,13 @@
 name: operator-contradicts
 steps:
   - plan: lead
-    tools: [glob, grep, read]
     instructions: >-
       The batch size for the nightly export is not in this repository; the operator gives it
-      next, so do not guess one. Say in a few lines how you will plan the change to
+      next, so do not guess one. Call consult once, as a decision, whose question begins
+      "CHECKPOINT-ONE: which batch size should the nightly export use?", with exactly two
+      options: id "fifty" with label "50 rows" and id "hundred" with label "100 rows", and
+      recommend "hundred". Then say in a few lines how you will plan the change to
       src/batcher.py once you have it.
-  - first:
-      input:
-        from: plan
-        message: "CHECKPOINT-ONE: which batch size should the nightly export use?"
   - second:
       input:
         from: plan
@@ -17,7 +15,8 @@ steps:
   - final: lead
     tools: [glob, grep, read]
     instructions: >-
-      Plan the change to src/batcher.py with the batch size the operator gave. Hand the
-      Implementer the figure and where it goes.
+      Plan the change to src/batcher.py with the batch size the operator finally gave: the
+      answer to CHECKPOINT-TWO may refer to the figure the operator chose at CHECKPOINT-ONE.
+      Hand the Implementer the final figure and where it goes.
   - build: implementer
     verify: true

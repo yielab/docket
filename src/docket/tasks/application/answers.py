@@ -35,6 +35,8 @@ def answers_of(task: TaskRecord) -> list[Answer]:
         if e.kind not in ("consult", "input") or e.state != "resolved" or resolution is None:
             continue
         declined = resolution.option_id == _DECLINE
+        chosen = None if declined else resolution.option_id
+        label = next((o.label for o in e.options if o.id == chosen), None)
         answers.append(
             Answer(
                 question_id=e.id,
@@ -47,7 +49,8 @@ def answers_of(task: TaskRecord) -> list[Answer]:
                 answered_at=resolution.at,
                 kind="decision" if e.recommendation is not None else "clarification",
                 created_at=e.asked_at,
-                option_id=None if declined else resolution.option_id,
+                option_id=chosen,
+                option_label=label or None,
             )
         )
     return answers

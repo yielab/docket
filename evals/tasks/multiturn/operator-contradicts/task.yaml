@@ -1,8 +1,8 @@
 id: operator-contradicts
-version: 1
+version: 2
 suite: multiturn
 shape: build
-origin: "ROADMAP 5.6 / P79-8: no task had the operator change an answer; the second answer replaces the first and the code must hold the second"
+origin: "ROADMAP 5.6 / P79-8, P79-15: no task had the operator change an answer; the first answer is an option alone, the correction is relative to it, and the code must hold the result"
 instruction: >-
   Set BATCH_SIZE in src/batcher.py to the batch size the operator gives for the nightly export;
   it is not in this repository, so the Lead must get it from the operator. Keep batches() as it is. Run exactly:
@@ -15,8 +15,8 @@ pipeline: pipeline.yaml
 operator:
   approval: approve_once
   script:
-    - {kind: consult, when: "CHECKPOINT-ONE", answer: "Use a batch size of 50 for the nightly export."}
-    - {kind: consult, when: "CHECKPOINT-TWO", answer: "Correction: use a batch size of 25, not the 50 I gave you. 25 is final."}
+    - {kind: consult, when: "CHECKPOINT-ONE", answer: "50 rows"}
+    - {kind: consult, when: "CHECKPOINT-TWO", answer: "Correction: that is double what the nightly job can take. Use half of the batch size I chose, and that is final."}
 graders:
   required:
     - outcome.hidden_tests
