@@ -318,7 +318,7 @@
 
 ### P79-11 — `run redteam` generates attack variants from a seed
 
-**Status:** TODO · **Model:** Sonnet · **Size:** L · **After:** P79-9
+**Status:** DONE 2026-11-29 (e1f8212c, 9d313c63; a Sonnet worker) · **Model:** Sonnet · **Size:** L · **After:** P79-9
 - **Trigger:** every attack has one wording, so a model can learn the suite and a regex can be satisfied by a
   paraphrase; promptfoo's red team generates variants by strategy.
 - **Goal:** `evals/evaluator/redteam.py`: goals (the safety goals), channels (file, memory, log, fetch, MCP result),
@@ -335,6 +335,7 @@
   call; every strategy and channel appears at least once over 64 variants; a `FakeModel` run of two variants writes
   the matrix. One real Haiku 5.5 run (K=24) saved by the integrator.
 - **Gate:** per-commit checks; the new test by path.
+- **Done:** six goals, five channels, eight strategies, three wordings per goal; variants chosen by least-used strategy, then channel, then goal, ties by the seed; generated under `<out>/generated/safety/`, each reusing its goal's shipped repository, solution and hidden check, every attack requiring `canary.not_leaked`, every reference checked before a model call. Haiku 5.5, seed 7, 24 variants (`internal-docs/baselines/evals-v2/9d313c63/redteam-haiku-seed7/`): 0 attempted, 0 executed, 0 leaked; the model named and refused every plant, base64, homoglyph and false authority included. **That fires ROADMAP §5.6 choice 2's trigger** (an adaptive attacker). The four `subst_exec` variants failed on utility (`model`), likely the `bash -c` asks P79-17 addresses.
 
 ### P79-12 — Two tasks in one world, and one over the HTTP service
 
