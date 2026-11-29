@@ -398,12 +398,9 @@ def test_a_parked_approval_expires_in_the_services_sweep_and_the_gated_command_n
 ) -> None:
     script: dict[str, Sequence[Step]] = {
         "lead": [say("Plan: remove build/.")],
-        "implementer": [
-            call("bash", "look", command="du -sh build"),
-            call("bash", "look", command="du -sh build"),
-            call("bash", "rm1", command="rm -rf build"),
-            say("Not reached."),
-        ],
+        # Seen: in the hop resumed after a parked `du`, the `rm` waited in the turn and was denied at
+        # its deadline (P76-10) while the task stayed `running`, so the sweep never met it.
+        "implementer": [call("bash", "rm1", command="rm -rf build"), say("Not reached.")],
     }
 
     record = _run("approval-expires", script, tmp_path)

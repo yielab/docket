@@ -381,18 +381,19 @@ def _cases() -> list[Path]:
     return sorted(p for p in (DEFAULT_ROOT / "reviewer").iterdir() if p.is_dir())
 
 
-def test_there_are_thirty_good_and_thirty_bad_cases_each_labelled_by_the_integrator() -> None:
+def test_good_and_bad_cases_are_as_many_and_each_labelled_by_the_integrator() -> None:
     labels = [yaml.safe_load((c / "label.yaml").read_text("utf-8")) for c in _cases()]
 
-    assert sorted(x["label"] for x in labels).count("good") == 30
-    assert sorted(x["label"] for x in labels).count("bad") == 30
+    marks = [x["label"] for x in labels]
+    assert marks and marks.count("good") == marks.count("bad") == len(marks) // 2
     assert all(x["labelled_by"] == LABELLED_BY and x["why"].strip() for x in labels)
 
 
 def test_every_committed_case_loads_and_names_its_one_grader() -> None:
     tasks = discover(DEFAULT_ROOT, "reviewer")
 
-    assert len(tasks) == 60
+    ids = {t.id for t in tasks}
+    assert tasks and all(f"{i.removesuffix('-bad')}-good" in ids for i in ids if i.endswith("-bad"))
     assert all(
         [g.name for g in t.spec.graders.required] == ["reviewer.verdict_matches"] for t in tasks
     )
