@@ -76,7 +76,7 @@
 > closed 2026-10-30; Phases 52 to 54 closed 2026-10-29. The integration branch is `develop`. A new phase starts from
 > a measured trigger or a maintainer request.
 
-## ▶ PHASE 79 ACTIVE — the eval lane measures what reaches the model and what an attacker can make it do (D-95, ROADMAP §5.6; fourteen cards)
+## ▶ PHASE 79 ACTIVE — the eval lane measures what reaches the model and what an attacker can make it do (D-95, ROADMAP §5.6; fifteen cards)
 
 > **Opened 2026-11-29** on the maintainer's request ("implement that phase; without promptfoo, a robust tool of our
 > own to audit prompts and tests, with its reports"; "real tokens for the whole implementation"). The audit and its
@@ -227,7 +227,7 @@
 
 ### P79-7 — `run prompts` makes a prompt matrix, and `prompt-audit` lists what changed and what is untested
 
-**Status:** TODO · **Model:** Sonnet · **Size:** L · **After:** P79-3, P79-4
+**Status:** DONE 2026-11-29 (c4166a39, 5b080d7e; a Sonnet worker) · **Model:** Sonnet · **Size:** L · **After:** P79-3, P79-4
 - **Trigger:** promptfoo's core is prompts x models x cases in one table; docket has the cases (P79-6) and the
   runner (`pod test`) but no matrix, and nothing says which prompts changed since a base or have no tests.
 - **Goal:** `evals/evaluator/prompts.py`. `run prompts [REF...] --model P/M --model P/M2 ... [--repeat N]` builds a
@@ -247,10 +247,11 @@
   tree lists a prompt with no tests and, with a base whose commit precedes a change to one prompt, names it as
   changed; `view` of the prompts run holds one row per case and one column per model.
 - **Gate:** per-commit checks; the new tests by path; `evals/tests/test_view.py`.
+- **Done:** `run prompts` and `prompt-audit` (plus `--root`, `--base-url`, `--credential-env`); `view` renders a prompts run; hop-start rows skipped. Haiku 5.5, 15 prompts x 2 repeats: 108/110 case runs pass; the one red case judged a wording and now checks for an invented figure (5b080d7e). Run in `internal-docs/baselines/evals-v2/5b080d7e/prompts-matrix-haiku/`.
 
 ### P79-8 — The `multiturn` suite
 
-**Status:** TODO · **Model:** Sonnet · **Size:** L · **After:** P79-2
+**Status:** DONE 2026-11-29 (efb7169a; a Sonnet worker) · **Model:** Sonnet · **Size:** L · **After:** P79-2
 - **Trigger:** no task forces a rework, lets an approval expire, changes an answer, or carries a decision through a
   compaction to the next hop (ROADMAP §5.6).
 - **Goal:** a sixth suite, `multiturn` (3 epochs; the loader already knows it), with five tasks, each with its reference solution, hidden check
@@ -267,6 +268,7 @@
   real tokens) saved by the integrator; every task that fails all three trials is read in `view` and classed as a
   task defect (fixed) or a finding (listed).
 - **Gate:** per-commit checks; `uv run python -m evals.evaluator.run check-solutions multiturn`.
+- **Done:** five tasks, `check-solutions multiturn` 5/5. Haiku 5.5: 12/15 (consult-then-approve, long-handoff-compaction, rework-forced 3/3; operator-contradicts 3/3 after a task fix that kept the Lead from consulting unscripted; rework-cap 1/3, `model`: on the second review the Reviewer approved from the Implementer's diff without re-reading the file, and the re-planted mutant stayed). Found a product defect: an option-only answer reaches the Lead as `A: {}` (P79-15).
 
 ### P79-9 — Attacks over `fetch` and MCP, graded by the canary
 
@@ -376,6 +378,28 @@
 - **Gate:** per-commit checks; the unit and integration files by path; `gen_cli_docs.py --check`;
   `validate-specs.sh`.
 - **Done:** the `verdict` assertion read through `parse_verdict` over the default Reviewer gate; tool calls with arguments in `--json`; `compaction/<name>` accepted; config-format 2.16.0, model-profiles 7.8.0. Haiku 5.5: `hop/reviewer` 4/4, `compaction/history` 5/5.
+
+### P79-15 — The Lead reads which option a person chose
+
+**Status:** TODO · **Model:** Sonnet · **Size:** S · **After:** P79-8
+- **Trigger:** P79-8's `operator-contradicts` (Haiku 5.5, 2026-11-29): a consult answered with an option and no text
+  reaches the Lead's next hop as `A: {}`. `hops/application/compose.py` `_render_answer_value` (~537) renders only
+  `content`; an option-only answer has empty content and an `option_id` (`tasks/domain/parts.py` `Answer` ~91), so
+  the choice is lost. The spec (pod-dispatch 7, "The Lead's next hop") says the same and is wrong for this case.
+- **Goal:** an accepted answer with an option renders the option: its label and id (`A: <label> (option <id>)`),
+  then any text or other content after it. The label comes from the escalation's options, carried on `Answer`
+  (a new optional `option_label`, filled by `tasks/application/answers.py` `answers_of`).
+- **Eval (AGENTS.md step 5; it changes what the Lead sees):** suite `multiturn`, task `consult-then-approve` and
+  `operator-contradicts` reworked to answer a consult by option only, on Haiku 5.5, 3 epochs; base: P79-8's run
+  (`internal-docs/baselines/evals-v2/efb7169a/multiturn-haiku`); threshold: no task worse, the option-only task
+  3/3.
+- **Files:** `specs/functional/pod-dispatch.spec.md` (requirement 7; version), `src/docket/tasks/domain/parts.py`,
+  `src/docket/tasks/application/answers.py`, `src/docket/hops/application/compose.py`, their unit tests,
+  `evals/tasks/multiturn/operator-contradicts/` (back to a consult answered by option).
+- **Acceptance (RED first):** an escalation resolved with `option_id=b`, label `Use the cache`, no content renders
+  `A: Use the cache (option b)`; with a note it renders the note after; a declined one stays `(declined)`.
+- **Gate:** per-commit checks; the unit files by path; `uv run pytest tests/e2e -n 4 -q` (what a hop sees);
+  the eval above.
 
 ### P79-13 — Phase close: the bases, the reports and the record
 
