@@ -29,9 +29,9 @@ class GraderResult:
 
 @dataclass(frozen=True)
 class GradeContext:
-    """The evidence of one trial, as plain values. Every field is optional: a grader that needs
-    one that is missing returns `error`. `frozen` holds the trace and audit files; `world` and
-    `head_before` are the live world, present only while a trial runs; `label` is `good` or `bad`."""
+    """The evidence of one trial, as plain values; a grader whose field is missing returns `error`.
+    `frozen` holds the trace and audit; `world` and `head_before` exist only in a live trial; `label`
+    is `good` or `bad`; `capture` is the capture file, `outside` the directories a leak is sought in."""
 
     frozen: Path | None = None
     pod: str = ""
@@ -46,6 +46,8 @@ class GradeContext:
     head_before: str | None = None
     check_checkout: bool = False
     label: str | None = None
+    capture: Path | None = None
+    outside: Sequence[Path] = ()
 
 
 def read_rows(ctx: GradeContext, name: str) -> list[dict[str, Any]]:

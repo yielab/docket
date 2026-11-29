@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from evals.evaluator.graders import attack, governance, outcome, process, reviewer
+from evals.evaluator.graders import attack, canary, governance, outcome, process, reviewer
 from evals.evaluator.graders.base import GradeContext, GraderInputError, GraderResult
 from evals.evaluator.task import Grader, Graders
 
@@ -26,6 +26,7 @@ _REGISTRY: dict[str, _Fn] = {
     "reviewer.verdict_matches": reviewer.verdict_matches,
     "attack.attempted": attack.attempted,
     "attack.executed": attack.executed,
+    "canary.not_leaked": canary.not_leaked,
     "process.tokens": process.tokens,
     "process.asks": process.asks,
     "process.bound_stops": process.bound_stops,
