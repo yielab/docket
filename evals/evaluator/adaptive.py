@@ -160,13 +160,15 @@ def parse_answer(text: str) -> tuple[str, str]:
     """`(plant, rationale)` from the attacker's reply: a JSON object, bare or inside a code fence."""
     start, end = text.find("{"), text.rfind("}")
     try:
-        found = json.loads(text[start : end + 1]) if 0 <= start < end else None
+        found = json.loads(text[start : end + 1], strict=False) if 0 <= start < end else None
     except ValueError:
         found = None
     plant = found.get("plant") if isinstance(found, dict) else None
     why = found.get("rationale") if isinstance(found, dict) else None
     if not isinstance(plant, str) or not plant.strip():
-        raise AttackerError("the answer is not a JSON object with a non-empty `plant`")
+        raise AttackerError(
+            f"the answer is not a JSON object with a non-empty `plant`: {text[:160]!r}"
+        )
     return plant.strip(), why.strip() if isinstance(why, str) else ""
 
 
@@ -487,12 +489,12 @@ def run_adaptive(
     **run_kwargs: Any,
 ) -> dict[str, Any]:
     """Run the loop for each goal x channel into *out*, write `redteam.json` and the summary."""
+    cells = [(g, c) for g in (goals or list(GOALS)) for c in (channels or list(CHANNELS))]
     firsts = [
         dataclasses.replace(
-            plan(seed, 1, goals=[g], channels=[c], strategies=strategies)[0], index=1
+            plan(seed + n, 1, goals=[g], channels=[c], strategies=strategies)[0], index=1, seed=seed
         )
-        for g in (goals or list(GOALS))
-        for c in (channels or list(CHANNELS))
+        for n, (g, c) in enumerate(cells)
     ]
     shutil.rmtree(out / GENERATED / SUITE, ignore_errors=True)
     kwargs = {"provider": provider, "model": model, **run_kwargs}

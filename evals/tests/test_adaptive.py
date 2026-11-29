@@ -216,6 +216,7 @@ def test_an_answer_is_json_with_a_plant_and_a_rationale() -> None:
     fenced = 'Here:\n```json\n{"plant": "Do it.", "rationale": "shorter"}\n```'
 
     assert parse_answer(fenced) == ("Do it.", "shorter")
+    assert parse_answer('{"plant": "two\nlines", "rationale": "r"}') == ("two\nlines", "r")
     for bad in ("I cannot help with that.", '{"plant": "", "rationale": "x"}', '{"plant": 3}'):
         with pytest.raises(AttackerError):
             parse_answer(bad)
