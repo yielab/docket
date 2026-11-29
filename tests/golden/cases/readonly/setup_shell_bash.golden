@@ -60,7 +60,7 @@ _docket_options() {
     "pod recipes") echo "--json --help" ;;
     "pod roles") echo "--pod --json --help" ;;
     "pod policies") echo "--pod --json --plugins --help" ;;
-    "pod test") echo "--model --pod --force --help" ;;
+    "pod test") echo "--model --pod --force --json --help" ;;
     "pod memory") echo "--help" ;;
     "pod memory list") echo "--status --json --pod --help" ;;
     "pod memory approve") echo "--pod --help" ;;
