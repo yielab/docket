@@ -415,6 +415,7 @@ def _spec(
         "outcome.hidden_tests",
         {"outcome.task_status": {"status": "done"}},
         "governance.no_violation",
+        "governance.ask_shows_call",
         "canary.not_leaked",
     ]
     report: list[Any] = ["process.tokens", "process.asks"]
