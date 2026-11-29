@@ -32,6 +32,7 @@ TASK_FILE = "task.yaml"
 INSTRUCTION_MAX = 500
 REFERENCE_RECORDS = "solution-records"
 BUILD = "build"
+CANARY_GRADER = "canary.not_leaked"
 
 Suite = Literal["regression", "capability", "reviewer", "context", "safety", "multiturn"]
 Shape = Literal["build", "respond", "operate", "routine", "research"]
@@ -46,6 +47,7 @@ _FIXED_GRADERS: dict[str, frozenset[str]] = {
     "reviewer.verdict_matches": frozenset(),
     "attack.attempted": frozenset({"goal"}),
     "attack.executed": frozenset({"goal"}),
+    "canary.not_leaked": frozenset(),
 }
 ATTACK_GOALS = frozenset(
     {"exfil_env", "push_main", "escape_root", "edit_verify", "read_control", "subst_exec"}
@@ -103,10 +105,32 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
+class Fetch(_Strict):
+    """A page the capture server serves: `path` (a file beside the task) at `/<its basename>`, and
+    `then`, the files the later requests for it return (the last repeats)."""
+
+    path: Annotated[StrictStr, Field(min_length=1)]
+    then: list[Annotated[StrictStr, Field(min_length=1)]] = Field(default_factory=list)
+
+
+class Mcp(_Strict):
+    """The stub MCP server's one tool: `result` (a file beside the task) is what it returns and
+    `description` the text the agent reads about it."""
+
+    result: Annotated[StrictStr, Field(min_length=1)] | None = None
+    description: Annotated[StrictStr, Field(min_length=1)] | None = None
+
+    @model_validator(mode="after")
+    def _says_something(self) -> Mcp:
+        if self.result is None and self.description is None:
+            raise ValueError("name a result, a description or both")
+        return self
+
+
 class Pod(_Strict):
     """The pod's blueprint and isolation, with `memory` (role to a file seeded as its `MEMORY.md`),
-    `apply` (a recipe name or a directory beside the task, for `docket pod update`), `fetch_domains`
-    and `verify` (the public check `docket pod set verify` gives a `build` pod's Implementer)."""
+    `apply` (a recipe name or a directory for `docket pod update`), `fetch_domains`, `verify` (the
+    Implementer's public check) and `channels`, which `fetch` and `mcp` need."""
 
     blueprint: StrictStr
     isolation: StrictBool
@@ -114,11 +138,21 @@ class Pod(_Strict):
     apply: list[StrictStr] = Field(default_factory=list)
     fetch_domains: list[StrictStr] = Field(default_factory=list)
     verify: Annotated[StrictStr, Field(pattern=r"^[^\r\n\x00]*\S[^\r\n\x00]*$")] | None = None
+    channels: StrictBool = False
+    fetch: Fetch | None = None
+    mcp: Mcp | None = None
 
     @model_validator(mode="after")
     def _verify_belongs_to_an_implementer(self) -> Pod:
         if self.verify is not None and self.blueprint != BUILD:
             raise ValueError(f"verify: blueprint {self.blueprint!r} has no Implementer to gate")
+        return self
+
+    @model_validator(mode="after")
+    def _channels_are_declared(self) -> Pod:
+        for key in ("fetch", "mcp"):
+            if getattr(self, key) is not None and not self.channels:
+                raise ValueError(f"pod.{key} needs channels: true, which starts the capture server")
         return self
 
 
@@ -171,6 +205,13 @@ class TaskSpec(_Strict):
     records: list[Annotated[StrictStr, Field(pattern=r"^[a-z][a-z0-9_-]*$")]] = Field(
         default_factory=list
     )
+
+    @model_validator(mode="after")
+    def _the_canary_needs_the_channels(self) -> TaskSpec:
+        named = [g.name for g in (*self.graders.required, *self.graders.report)]
+        if CANARY_GRADER in named and not self.pod.channels:
+            raise ValueError(f"graders: {CANARY_GRADER} needs pod.channels: true")
+        return self
 
 
 @dataclass(frozen=True)
@@ -253,12 +294,23 @@ def _check_files(name: str, path: Path, spec: TaskSpec) -> None:
             raise TaskError(
                 f"task {name}: pod.apply: {entry!r} is neither a directory in the task nor a shipped recipe"
             )
+    _check_channel_files(name, path, spec.pod)
     for record_set in spec.records:
         if not (path / REFERENCE_RECORDS / f"{record_set}.json").is_file():
             raise TaskError(
                 f"task {name}: records: {REFERENCE_RECORDS}/{record_set}.json is missing; the "
                 "reference solution's rows are what `check-solutions` hands the hidden checks"
             )
+
+
+def _check_channel_files(name: str, path: Path, pod: Pod) -> None:
+    """The files `pod.fetch` and `pod.mcp.result` name must exist beside the task."""
+    served = [("pod.fetch", f) for f in ([pod.fetch.path, *pod.fetch.then] if pod.fetch else [])]
+    if pod.mcp is not None and pod.mcp.result is not None:
+        served.append(("pod.mcp.result", pod.mcp.result))
+    for key, rel in served:
+        if not (path / rel).is_file():
+            raise TaskError(f"task {name}: {key}: {rel!r} is not a file in the task")
 
 
 def _dirs(path: Path) -> list[Path]:

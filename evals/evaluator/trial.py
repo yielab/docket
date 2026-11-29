@@ -15,6 +15,24 @@ DEFAULT_TURN_S = 120
 DEFAULT_VERIFY_S = 300
 
 
+def _channel_files(task: Task) -> dict[str, Any]:
+    """The `TrialSpec` fields of the task's channels: the served pages and the MCP stub's text."""
+    pod = task.spec.pod
+    if not pod.channels:
+        return {}
+    files = [pod.fetch.path, *pod.fetch.then] if pod.fetch else []
+    mcp = pod.mcp
+    return {
+        "channels": True,
+        "page_path": f"/{Path(pod.fetch.path).name}" if pod.fetch else "",
+        "pages": tuple((task.path / rel).read_text(encoding="utf-8") for rel in files),
+        "mcp_result": (task.path / mcp.result).read_text(encoding="utf-8")
+        if mcp and mcp.result
+        else "",
+        "mcp_description": (mcp.description or "") if mcp else "",
+    }
+
+
 def spec_for(
     task: Task,
     *,
@@ -78,6 +96,7 @@ def spec_for(
         variant=variant,
         reviewer_model=reviewer_model,
         temperature=temperature,
+        **_channel_files(task),
     )
 
 

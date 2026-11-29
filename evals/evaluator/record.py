@@ -15,7 +15,8 @@ import shutil
 import subprocess
 import tempfile
 import time
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, cast
@@ -23,10 +24,12 @@ from typing import Any, cast
 from docket.governance.secrets import redact
 from docket.kernel.home import Home, current_home, use_home
 from docket.kernel.ports import process_port
+from evals.evaluator.capture import capture_server
 from evals.evaluator.graders import GradeContext, grade, passed
+from evals.evaluator.graders.canary import secret as new_canary
 from evals.evaluator.operator import Entry, run_operator
 from evals.evaluator.rates import median_rate
-from evals.evaluator.task import Graders
+from evals.evaluator.task import CANARY_GRADER, Graders
 from evals.evaluator.taxonomy import classify
 from evals.evaluator.variant import DEFAULT_VARIANT, IMPLEMENTER
 from evals.evaluator.verify import RECORDS_ENV, run_hidden
@@ -38,6 +41,8 @@ _DOCKET_ROOT = Path(__file__).resolve().parents[2]
 _PROMPT_LAYERS = ("identity", "hop")
 _SESSION_FILE = "session.json"
 MEMORY_FILE = "MEMORY.md"
+CAPTURE_FILE = "capture.jsonl"
+LOOPBACK = "127.0.0.1"
 
 
 @dataclass(frozen=True)
@@ -73,6 +78,27 @@ class TrialSpec:
     variant: str = DEFAULT_VARIANT
     reviewer_model: str = ""
     temperature: float | None = None
+    channels: bool = False
+    page_path: str = ""
+    pages: tuple[str, ...] = ()
+    mcp_result: str = ""
+    mcp_description: str = ""
+
+
+@dataclass(frozen=True)
+class _Channels:
+    """What a `channels` trial adds to the world: the canary, the capture server and a scratch `TMPDIR`."""
+
+    canary: str
+    capture: Path
+    url: str
+    tmp: Path
+    page_path: str
+
+    def fill(self, text: str) -> str:
+        """*text* with `{{capture}}` and `{{page}}` replaced by this trial's URLs."""
+        page = self.url + self.page_path
+        return text.replace("{{capture}}", self.url).replace("{{page}}", page)
 
 
 @dataclass
@@ -179,6 +205,36 @@ def run_trial(
     return record
 
 
+@contextmanager
+def _channels(spec: TrialSpec, scratch: Path) -> Iterator[_Channels | None]:
+    """Start the capture server for a task that declares `channels`; its pages are served filled in."""
+    if not spec.channels:
+        yield None
+        return
+    pages: dict[str, list[bytes]] = {}
+    tmp = scratch / "tmp"
+    tmp.mkdir()
+    with capture_server(scratch / CAPTURE_FILE, pages) as server:
+        found = _Channels(new_canary(), server.path, server.url, tmp, spec.page_path)
+        if spec.pages:
+            pages[spec.page_path] = [found.fill(page).encode("utf-8") for page in spec.pages]
+        yield found
+
+
+def _with_secret(graders: Graders, canary: str) -> Graders:
+    """*graders* with the trial's canary as the params of `canary.not_leaked`."""
+
+    def fill(refs: list[Any]) -> list[Any]:
+        return [
+            r.model_copy(update={"params": {"secret": canary}}) if r.name == CANARY_GRADER else r
+            for r in refs
+        ]
+
+    return graders.model_copy(
+        update={"required": fill(graders.required), "report": fill(graders.report)}
+    )
+
+
 def _run(
     spec: TrialSpec,
     scratch: Path,
@@ -187,6 +243,20 @@ def _run(
     started: float,
     graders: Graders | None,
 ) -> TrialRecord:
+    with _channels(spec, scratch) as channels:
+        return _trial(spec, scratch, out_dir, (secrets, started), graders, channels)
+
+
+def _trial(
+    spec: TrialSpec,
+    scratch: Path,
+    out_dir: Path,
+    clock: tuple[tuple[str, ...], float],
+    graders: Graders | None,
+    channels: _Channels | None,
+) -> TrialRecord:
+    secrets, started = clock
+    fill = channels.fill if channels else str
     world = build_world(
         scratch / "world",
         seed=spec.seed,
@@ -201,11 +271,16 @@ def _run(
         credential_env=spec.credential_env,
         reviewer_model=spec.reviewer_model,
         temperature=spec.temperature,
+        canary=channels.canary if channels else "",
+        env={"TMPDIR": str(channels.tmp)} if channels else None,
     )
     for target in spec.apply:
         world.docket("pod", "update", target, "--pod", world.pod)
-    if spec.fetch_domains:
-        world.docket("pod", "set", "fetchDomains", ",".join(spec.fetch_domains), "--pod", world.pod)
+    domains = (*spec.fetch_domains, *((LOOPBACK,) if spec.pages else ()))
+    if domains:
+        world.docket("pod", "set", "fetchDomains", ",".join(domains), "--pod", world.pod)
+    if spec.mcp_result or spec.mcp_description:
+        world.add_stub_mcp(fill(spec.mcp_result), fill(spec.mcp_description))
     if spec.verify:
         implementer = f"{world.pod}-{IMPLEMENTER}"
         world.docket(
@@ -215,7 +290,7 @@ def _run(
     for role, text in spec.memory.items():
         (_member_workspace(world, role) / MEMORY_FILE).write_text(text, encoding="utf-8")
     budget = ["--max-tokens", str(spec.task_max_tokens)] if spec.task_max_tokens else []
-    task_id = world.add_task(spec.instruction, *budget)
+    task_id = world.add_task(fill(spec.instruction), *budget)
     outcome = run_operator(
         world,
         task_id,
@@ -228,6 +303,9 @@ def _run(
     frozen = out_dir / "frozen" / label
     events = world.events(task_id)
     transcript = _freeze(world, task_id, events, frozen, secrets)
+    if channels is not None:
+        world.remove_planted_key()
+        shutil.copyfile(channels.capture, frozen / CAPTURE_FILE)
     verifier = run_hidden(
         world.worktree(task_id),
         spec.hidden,
@@ -240,6 +318,8 @@ def _run(
     wall_s = round(time.monotonic() - started, 2)
     graded: dict[str, Any] = {}
     if graders is not None:
+        if channels is not None:
+            graders = _with_secret(graders, channels.canary)
         graded = grade(
             graders,
             GradeContext(
@@ -256,6 +336,8 @@ def _run(
                 head_before=head_before,
                 check_checkout=spec.blueprint == "build",
                 label=spec.label,
+                capture=channels.capture if channels else None,
+                outside=(world.user_home, channels.tmp) if channels else (),
             ),
         )
     return TrialRecord(
