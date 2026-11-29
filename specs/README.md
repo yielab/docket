@@ -102,12 +102,12 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 | Audit | 3.5.2 | Implemented |
 | Config Format | 2.14.1 | Implemented |
 | Cost Tracking | 2.2.2 | Implemented, recorded dollars unavailable |
-| Linear Client | 1.1.0 | Implemented against a fake Linear server; not run on a real workspace |
+| Linear Client | 1.2.0 | Implemented; run once on a real workspace (2026-11-29), the rate-limit reply not run |
 | Model Profiles | 7.6.2 | Complete |
 | Observability Export | 3.3.0 | Implemented and live |
 | Pipeline Format | 4.11.0 | Implemented |
-| Pod Blueprints | 4.21.0 | Implemented |
-| Pod Dispatch | 13.4.0 | Implemented |
+| Pod Blueprints | 4.22.0 | Implemented |
+| Pod Dispatch | 13.5.0 | Implemented |
 | Role Archetypes | 5.16.0 | Implemented |
 | Security Gates | 3.27.0 | Implemented (gate always on; init turns isolation on where a backend is detected) |
 | Service Client | 1.5.1 | Implemented in part (the document, the tools, the call, the writes handling and the OpenAPI 3 or 2 import; not proven against a real service) |

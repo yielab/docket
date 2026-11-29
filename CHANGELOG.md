@@ -26,6 +26,11 @@ send asks whatever a policy says).
 
 ### Added
 
+- **The `upkeep` recipe (P78-7).** For a `build` pod: a weekly `stale-docs` routine queues one task bounded to
+  `docs/` and one kind of change, the pod's own `verify` judges it (`requireVerify`), and the change stays on the
+  task's branch; it never merges and never pushes. Measured on this repository with two planted stale sentences:
+  Haiku 5.5 on every role found neither; with a stronger Implementer it found one and corrected it. Its README
+  says so. The eval task `upkeep-stale-docs` joins the capability suite (pod-blueprints 4.22.0).
 - **A pipeline step checks a pod's records with a query (Phase 78).** `- complete: {check: "SELECT ...", message:
   "..."}` runs one `SELECT` over the pod's own records with no model and no tokens, passes when it returns no
   row, and sends the message and the first five rows to the step it routes back to. The query may name `:task`,
@@ -57,7 +62,9 @@ send asks whatever a policy says).
   becomes a task, a parked question becomes one comment, and `/answer <n>` or `/stop` from a listed user answers or
   cancels. It writes states and ids under `privacy = "minimal"` and adds questions, options and hop verdicts under
   `"actions"`; never code, a diff or a prompt. An approval of an outward action is decided in docket, never from a
-  comment. Proven against a fake Linear server and a real `docket start`; not yet run on a real workspace.
+  comment. Run once against a real workspace (2026-11-29, one team, one person, a personal key, a hosted model):
+  issue to task, question to comment, `/answer`, `/stop`, both privacy levels, and a restart from an empty state
+  file. The rate-limit reply was not run. An issue in Backlog is not a trigger until it is moved to Todo.
 - **Three guides.** `docs/UNATTENDED-RUNS.md` (the five things that go wrong when nobody is watching, with the
   command and the setting for each), `docs/DELEGATING.md` (queueing and answering work from a coding assistant over
   MCP or from the chat bot) and `docs/contracts/operator-v2/README.md` (the loop a plan-of-record client runs on
@@ -134,6 +141,13 @@ send asks whatever a policy says).
 
 ### Fixed
 
+- **A task's commit leaves out what the run generated (P76-9).** A task worktree adds `__pycache__/`,
+  `*.py[cod]`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `node_modules/` and `.venv/` to the repository's
+  `info/exclude`, so a verify command in a repository with no `.gitignore` no longer lands its by-products in the
+  commit, and the agent's own `git status` does not show them. The file is shared by every checkout of the
+  repository; it hides untracked paths only (pod-dispatch 13.5.0).
+- **The Linear client keeps Linear's reason on an error.** Linear answers a bad query with HTTP 400 and a bad key
+  with 401, each with an `errors` body; the client's error now carries that message.
 - **A cut tool result is kept whole in every pod (Phase 77).** A pod whose roster has no Implementer was
   provisioned without its runtime directory, so with isolation off a result over the cap was cut and no copy was
   stored. Provisioning now creates the pod's cache for every pod and a turn ensures it for an older one.

@@ -450,20 +450,28 @@ from `main`.
 
 ### Carried out of Phases 75, 76 and 78 (closed 2026-11-29)
 
-Each was archived `BLOCKED`; the card text is in `docs/cycles-ended/todo-waves.md`. None is a decision docket can take.
+Each was archived `BLOCKED`; the card text is in `docs/cycles-ended/todo-waves.md`. Three were done the same day
+once the maintainer unblocked them ("P76-9 option b; build upkeep", and a Linear key): P75-9 (`4b8de3bc`, the
+client ran on a real workspace; record `internal-docs/baselines/phase-75/linear-real/`), P76-9 (`7c55da9d`,
+pod-dispatch 13.5.0) and P78-7 (`4cba9843`, `cee1874f`; record `internal-docs/baselines/phase-78/real-upkeep/`).
+P75-10 stays out of any phase until the tag. Found by those three runs:
 
-- *P75-9, the Linear client against a real workspace.* Trigger: a Linear API key from the maintainer (free plan,
-  ROADMAP §7.1). Acceptance as carded: a recorded run under `internal-docs/baselines/phase-75/` and every GraphQL
-  shape in the spec marked as run or corrected.
+- *A new Linear issue lands in Backlog*, which the trigger filter excludes until it is moved to Todo. Trigger: an
+  operator who expects a labelled Backlog issue to start.
+- *Linear's agent sessions:* whether an app with no webhook address is assignable and whether a delegation is
+  visible to a poll are still open. Trigger: the maintainer creates one OAuth app (ROADMAP §5.3).
+- *`upkeep` finds little on a large directory:* on this repository's `docs/` (about 8k lines), Haiku 5.5 found
+  neither of two planted stale sentences in two runs; a stronger Implementer found one. The Lead read the tree
+  itself and hit the 100k hop budget once, and so did the stronger Implementer. Trigger: a pod kept on `upkeep`.
+- *An unattended routine task parks on every bash command docket cannot analyse* (a backtick, `${`): four asks
+  per `upkeep` run. Trigger: a second recipe whose routine runs with nobody watching.
+- *`prepare` fails in the jail when `uv` is not on its read paths* (exit 126 on `uv sync --frozen`, the same
+  cause as `tdd`'s exit 126); `docket pod set prepare none` gets past it. Trigger: an operator who loses a run.
+
+What stays carried:
+
 - *P75-10, a clean machine follows the README to a finished task.* Trigger: the `0.3.0-beta.1` tag (ROADMAP §7.1).
   Acceptance as carded: two transcripts, a hosted and a local model, and every README step that did not work fixed.
-- *P76-9, a task's commit leaves out what the run generated* (`platform/git.py` stages with `git add -A`, so
-  `__pycache__/` lands in a commit when the repository has no `.gitignore`; seen twice). Trigger: the maintainer's
-  choice among the card's four mechanisms (a skip list, `info/exclude`, `PYTHONDONTWRITEBYTECODE` in the jail, or an
-  `init` warning). Until then nothing in `platform/git.py` changes.
-- *P78-7, `upkeep`: scheduled maintenance of a repository under its own check.* Trigger: the maintainer names a
-  repository and one class of upkeep. First step as carded: check that a `kind: routine` document fires on a
-  `codebase` pod (no recorded run); acceptance is two scheduled weeks and how many branches a person merged.
 
 ### Found by the eval audit (2026-11-29)
 
