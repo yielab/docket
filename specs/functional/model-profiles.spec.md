@@ -1,6 +1,6 @@
 # Model Policy Specification
 
-**Version**: 7.6.2
+**Version**: 7.7.0
 **Status**: Complete. A pipeline step's `model:` sits above the role policy for one hop and is
 never persisted (see "Where a member's model comes from" requirement 3).
 **Last Updated**: 2026-11-27
@@ -519,7 +519,14 @@ directly — see "Provider catalog" below.
    (`client_for`), print one line per case, and exit `0` on `pass`, `1` on `fail` and `2` when the
    prompt has no `tests` file or no backend can be built for the model. Without `--model` the model
    is the prompt's `for` role's own model (`resolve_role_model`). The command never edits a file
-   other than the record below.
+   other than the record below. `--json` prints, instead of the lines, one JSON document and
+   nothing else on stdout: `{"prompt": <ref>, "sha256": <hash>, "model": <model>, "result":
+   "pass" | "fail", "recorded": <bool>, "cases": [...]}`, each case `{"name", "result", "assertions":
+   [{"kind", "value", "result", "reason"}], "outputTokens", "reply", "toolCalls", "error"}` where
+   `reply` is the first 2,000 characters of the reply text, `toolCalls` the names of its tool calls,
+   `reason` null for an assertion that held and `error` null unless the model call failed. A run
+   that reads a record (requirement 3) calls no model, so its document has `"recorded": true` and
+   `"cases": null`. The exit codes are the same with and without `--json`.
 3. The result **MUST** be recorded once per model and prompt `sha256`, in `state/prompt-tests.json`
    (`Home.prompt_tests_file`), written by `platform/store.py`: `{"results": {<model>: {<sha256>:
    {"prompt": <ref>, "result": "pass" | "fail", "cases": <n>, "failed": [<case names>]}}}}`. A run

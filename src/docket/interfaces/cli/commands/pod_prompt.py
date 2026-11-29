@@ -10,6 +10,7 @@ import typer
 from rich.markup import escape
 
 from docket import bootstrap as _bootstrap
+from docket.interfaces.cli.commands import contract as _contract
 from docket.interfaces.cli.commands.pod_config import _fail, _scope_pod
 from docket.interfaces.cli.commands.target import pod_option
 from docket.interfaces.cli.render import ui
@@ -35,6 +36,24 @@ def _show(entry: dict[str, object], *, recorded: bool) -> None:
             ui.dim(f"  failed: {escape(str(name))}")
 
 
+def _document(
+    prompt: str,
+    sha256: str,
+    model: str,
+    entry: dict[str, object],
+    outcome: _tests.PromptTestResult | None,
+) -> dict[str, object]:
+    """The ``--json`` document; *outcome* is ``None`` when the result was read from the record."""
+    return {
+        "prompt": prompt,
+        "sha256": sha256,
+        "model": model,
+        "result": entry["result"],
+        "recorded": outcome is None,
+        "cases": None if outcome is None else [c.as_json() for c in outcome.details],
+    }
+
+
 def cmd_test(
     prompt: str = typer.Argument(..., help="The prompt to test, as <layer>/<name> (hop/reviewer)"),
     model: str | None = typer.Option(
@@ -44,13 +63,17 @@ def cmd_test(
     force: bool = typer.Option(
         False, "--force", help="Run again although this model and prompt text have a result"
     ),
+    json_out: bool = typer.Option(
+        False, "--json", help="Print one JSON document: the result and each case's detail"
+    ),
 ) -> None:
     """Run a prompt's tests against a model; exit 0 on pass, 1 on fail, 2 when it cannot run.
 
-    The prompt's `tests` file holds cases (an input and assertions: contains, matchesSchema,
-    calledHandoff, underTokens). Each case is one call to the model. The result is recorded once
-    per model and prompt text, so a repeat reads the record; a role whose `floor` names this prompt
-    refuses a model recorded as failed.
+    The prompt's `tests` file holds cases (an input and assertions: contains, notContains, matches,
+    matchesSchema, calledHandoff, underTokens). Each case is one call to the model. The result is
+    recorded once per model and prompt text, so a repeat reads the record; a role whose `floor`
+    names this prompt refuses a model recorded as failed. `--json` prints the result and each
+    case's assertions, reply and tool calls as one document.
 
     Example: docket pod test hop/reviewer --model local/qwen"""
     match = _REF.match(prompt)
@@ -71,7 +94,10 @@ def cmd_test(
     if not force:
         found = _tests.recorded(chosen, loaded.sha256)
         if found is not None:
-            _show(found, recorded=True)
+            if json_out:
+                _contract.emit_json(_document(prompt, loaded.sha256, chosen, found, None))
+            else:
+                _show(found, recorded=True)
             raise typer.Exit(0 if found.get("result") == _tests.PASS else 1)
     backend = _bootstrap.build_driver(current_home()).backend_factory(chosen)
     if backend is None:
@@ -85,9 +111,12 @@ def cmd_test(
         )
     except _tests.PromptTestsError as exc:
         _fail(str(exc), code=2)
-    for line in outcome.lines:
-        ui.dim(escape(line))
     entry = _tests.record(chosen, loaded.sha256, prompt, outcome)
-    _show(entry, recorded=False)
+    if json_out:
+        _contract.emit_json(_document(prompt, loaded.sha256, chosen, entry, outcome))
+    else:
+        for line in outcome.lines:
+            ui.dim(escape(line))
+        _show(entry, recorded=False)
     if outcome.result != _tests.PASS:
         raise typer.Exit(1)

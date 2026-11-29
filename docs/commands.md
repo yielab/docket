@@ -696,10 +696,12 @@ Example: docket pod policies block-destructive
 
 - `--force` — Run again although this model and prompt text have a result
 
+- `--json` — Print one JSON document: the result and each case's detail
+
 
 Run a prompt's tests against a model; exit 0 on pass, 1 on fail, 2 when it cannot run.
 
-The prompt's `tests` file holds cases (an input and assertions: contains, matchesSchema, calledHandoff, underTokens). Each case is one call to the model. The result is recorded once per model and prompt text, so a repeat reads the record; a role whose `floor` names this prompt refuses a model recorded as failed.
+The prompt's `tests` file holds cases (an input and assertions: contains, notContains, matches, matchesSchema, calledHandoff, underTokens). Each case is one call to the model. The result is recorded once per model and prompt text, so a repeat reads the record; a role whose `floor` names this prompt refuses a model recorded as failed. `--json` prints the result and each case's assertions, reply and tool calls as one document.
 
 Example: docket pod test hop/reviewer --model local/qwen
 

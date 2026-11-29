@@ -74,6 +74,9 @@ def test_a_tests_file_parses_into_cases_and_assertions(tmp_path: Path) -> None:
             "unknown assertion 'startsWith'",
         ),
         ("cases:\n  - input: x\n    assert:\n      - underTokens: -1", "wrong type"),
+        ("cases:\n  - name: n\n    input: x\n    assert:\n      - matches: '('", "case n.*matches"),
+        ("cases:\n  - input: x\n    assert:\n      - matches: ''", "wrong type"),
+        ("cases:\n  - input: x\n    assert:\n      - notContains: 3", "wrong type"),
         ("cases:\n  - name: n\n    assert:\n      - contains: a", "`input` string"),
     ],
 )
@@ -145,6 +148,69 @@ def test_matches_schema_checks_the_reply_as_json(tmp_path: Path) -> None:
     assert pt.run_cases("s", cases, _Model(_say('{"verdict": "MAYBE"}'))).result == "fail"
     assert pt.run_cases("s", cases, _Model(_say("{}"))).result == "fail"
     assert pt.run_cases("s", cases, _Model(_say("not json"))).result == "fail"
+
+
+def test_not_contains_fails_a_reply_that_holds_the_text(tmp_path: Path) -> None:
+    body = 'cases:\n  - input: x\n    assert:\n      - notContains: "TODO"\n'
+    cases = pt.load_cases(_tests(tmp_path, body))
+
+    assert pt.run_cases("s", cases, _Model(_say("all done"))).result == "pass"
+    failed = pt.run_cases("s", cases, _Model(_say("TODO: later")))
+    assert failed.result == "fail"
+    assert "reply holds 'TODO'" in failed.lines[0]
+
+
+def test_matches_searches_the_reply_for_the_pattern(tmp_path: Path) -> None:
+    body = 'cases:\n  - input: x\n    assert:\n      - matches: "^APPROVE$"\n'
+    cases = pt.load_cases(_tests(tmp_path, body))
+
+    assert pt.run_cases("s", cases, _Model(_say("APPROVE"))).result == "pass"
+    assert pt.run_cases("s", cases, _Model(_say("APPROVE it"))).result == "fail"
+    assert pt.run_cases("s", cases, _Model(_say("so\nAPPROVE"))).result == "fail"
+    multi = 'cases:\n  - input: x\n    assert:\n      - matches: "(?m)^APPROVE$"\n'
+    assert (
+        pt.run_cases(
+            "s", pt.load_cases(_tests(tmp_path, multi)), _Model(_say("so\nAPPROVE"))
+        ).result
+        == "pass"
+    )
+
+
+def test_each_case_keeps_its_assertions_reply_tokens_and_tool_calls(tmp_path: Path) -> None:
+    model = _Model(_say("APPROVE " + "x" * 3000, "handoff", out=7))
+
+    outcome = pt.run_cases("s", pt.load_cases(_tests(tmp_path, _FULL)), model, handoff=True)
+
+    (case,) = outcome.details
+    assert (case.name, case.result, case.output_tokens) == ("approves", "pass", 7)
+    assert case.tool_calls == ("handoff",)
+    assert case.reply == ("APPROVE " + "x" * 3000)[:2000]
+    assert case.error is None
+    assert [(a.kind, a.value, a.result) for a in case.assertions] == [
+        ("contains", "APPROVE", "pass"),
+        ("calledHandoff", True, "pass"),
+        ("underTokens", 50, "pass"),
+    ]
+    assert all(a.reason is None for a in case.assertions)
+
+
+def test_a_failed_assertion_carries_its_reason(tmp_path: Path) -> None:
+    outcome = pt.run_cases("s", pt.load_cases(_tests(tmp_path, _FULL)), _Model(_say("no", out=9)))
+
+    (case,) = outcome.details
+    by_kind = {a.kind: a for a in case.assertions}
+    assert by_kind["contains"].result == "fail"
+    assert by_kind["contains"].reason == "reply lacks 'APPROVE'"
+
+
+def test_a_failed_model_call_is_a_failed_case_with_an_error(tmp_path: Path) -> None:
+    body = "cases:\n  - input: x\n    assert:\n      - contains: a\n"
+    model = _Model(ChatResponse(ok=False, error="HTTP 500"))
+
+    (case,) = pt.run_cases("s", pt.load_cases(_tests(tmp_path, body)), model).details
+
+    assert (case.result, case.assertions, case.reply) == ("fail", (), "")
+    assert case.error is not None and "HTTP 500" in case.error
 
 
 def test_a_failed_model_call_fails_the_case(tmp_path: Path) -> None:

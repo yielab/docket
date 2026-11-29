@@ -97,3 +97,44 @@ def test_a_prompt_with_no_tests_file_exits_two() -> None:
 
     assert result.exit_code == 2, result.output
     assert "no tests file" in result.output
+
+
+def test_json_prints_one_document_and_the_exit_code_of_the_run(
+    reviewer: str, fake_model: Callable[..., FakeModel]
+) -> None:
+    model = fake_model(sequence=[say("APPROVE")])
+    _serve(model)
+
+    result = pod_cli("test", "hop/reviewer", "--model", _MODEL, "--json")
+
+    assert result.exit_code == 1, result.output
+    document = json.loads(result.stdout)
+    assert document["prompt"] == "hop/reviewer"
+    assert (document["sha256"], document["model"]) == (reviewer, _MODEL)
+    assert (document["result"], document["recorded"]) == ("fail", False)
+    (case,) = document["cases"]
+    assert (case["name"], case["result"], case["reply"]) == (
+        "approves a clean diff",
+        "fail",
+        "APPROVE",
+    )
+    assert case["toolCalls"] == []
+    assert case["assertions"][0]["kind"] == "calledHandoff"
+    assert case["assertions"][0]["value"] is True
+    assert case["assertions"][0]["result"] == "fail"
+    assert "calledHandoff" in case["assertions"][0]["reason"]
+
+
+def test_json_on_a_recorded_result_calls_no_model(
+    reviewer: str, fake_model: Callable[..., FakeModel]
+) -> None:
+    model = fake_model(sequence=[say("APPROVE")])
+    _serve(model)
+    assert pod_cli("test", "hop/reviewer", "--model", _MODEL).exit_code == 1
+
+    again = pod_cli("test", "hop/reviewer", "--model", _MODEL, "--json")
+
+    assert again.exit_code == 1, again.output
+    document = json.loads(again.stdout)
+    assert (document["recorded"], document["cases"], document["result"]) == (True, None, "fail")
+    assert len(model.requests) == 1

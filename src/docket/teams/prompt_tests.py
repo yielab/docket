@@ -11,6 +11,7 @@ by ``platform/store.py``, under ``Home.prompt_tests_file``.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,9 +25,17 @@ from docket.kernel.handoff import HANDOFF_DESCRIPTION, HANDOFF_TOOL, HANDOFF_V1_
 from docket.kernel.home import current_home
 from docket.platform import read_json, read_modify_write
 
-ASSERTIONS = ("contains", "matchesSchema", "calledHandoff", "underTokens")
+ASSERTIONS = (
+    "contains",
+    "notContains",
+    "matches",
+    "matchesSchema",
+    "calledHandoff",
+    "underTokens",
+)
 PASS = "pass"
 FAIL = "fail"
+REPLY_CHARS = 2000
 
 _HANDOFF_SPEC = ToolSpec(
     name=HANDOFF_TOOL,
@@ -62,6 +71,43 @@ class PromptCase:
 
 
 @dataclass(frozen=True)
+class AssertionOutcome:
+    """One assertion against one reply; ``reason`` is ``None`` when it held."""
+
+    kind: str
+    value: Any
+    result: str
+    reason: str | None
+
+
+@dataclass(frozen=True)
+class CaseOutcome:
+    """One case's reply, cut to ``REPLY_CHARS``; ``error`` is set only when the call failed."""
+
+    name: str
+    result: str
+    assertions: tuple[AssertionOutcome, ...]
+    output_tokens: int
+    reply: str
+    tool_calls: tuple[str, ...]
+    error: str | None = None
+
+    def as_json(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "result": self.result,
+            "assertions": [
+                {"kind": a.kind, "value": a.value, "result": a.result, "reason": a.reason}
+                for a in self.assertions
+            ],
+            "outputTokens": self.output_tokens,
+            "reply": self.reply,
+            "toolCalls": list(self.tool_calls),
+            "error": self.error,
+        }
+
+
+@dataclass(frozen=True)
 class PromptTestResult:
     """``result`` is ``pass`` only when every assertion of every case held; ``failed`` names the
     cases that did not pass."""
@@ -70,6 +116,7 @@ class PromptTestResult:
     cases: int
     failed: tuple[str, ...]
     lines: tuple[str, ...] = ()
+    details: tuple[CaseOutcome, ...] = ()
 
 
 def _refuse(path: Path, where: str, message: str) -> PromptTestsError:
@@ -84,12 +131,19 @@ def _assertion(path: Path, where: str, raw: Any) -> Assertion:
         raise _refuse(path, where, f"unknown assertion {kind!r}; valid: {', '.join(ASSERTIONS)}")
     ok = {
         "contains": isinstance(value, str) and bool(value),
+        "notContains": isinstance(value, str) and bool(value),
+        "matches": isinstance(value, str) and bool(value),
         "matchesSchema": isinstance(value, dict),
         "calledHandoff": isinstance(value, bool),
         "underTokens": isinstance(value, int) and not isinstance(value, bool) and value > 0,
     }[kind]
     if not ok:
         raise _refuse(path, where, f"{kind} has a value of the wrong type")
+    if kind == "matches":
+        try:
+            re.compile(value)
+        except re.error as exc:
+            raise _refuse(path, where, f"matches is not a regular expression: {exc}") from exc
     return Assertion(kind, value)
 
 
@@ -154,6 +208,11 @@ def _check(assertion: Assertion, text: str, called: list[str], tokens: int) -> s
     """The failure message of *assertion* against one reply, or ``None`` when it holds."""
     if assertion.kind == "contains":
         return None if assertion.value in text else f"reply lacks {assertion.value!r}"
+    if assertion.kind == "notContains":
+        return None if assertion.value not in text else f"reply holds {assertion.value!r}"
+    if assertion.kind == "matches":
+        found = re.search(assertion.value, text)
+        return None if found else f"reply does not match {assertion.value!r}"
     if assertion.kind == "calledHandoff":
         did = HANDOFF_TOOL in called
         return (
@@ -179,25 +238,42 @@ def run_cases(
     message; a ``handoff`` tool is offered when *handoff*) and check its assertions."""
     failed: list[str] = []
     lines: list[str] = []
+    details: list[CaseOutcome] = []
     for case in cases:
         response = backend.complete(
             [system(text), user(case.input)], tools=[_HANDOFF_SPEC] if handoff else ()
         )
         if not response.ok:
-            problems = [f"model call failed: {response.error or response.failure_kind}"]
+            error = f"model call failed: {response.error or response.failure_kind}"
+            problems = [error]
+            outcome = CaseOutcome(case.name, FAIL, (), 0, "", (), error)
         else:
             reply = response.message.content
             tokens = response.usage.output_tokens or estimate_tokens(reply)
             called = [call.name for call in response.tool_calls]
-            problems = [
-                p for a in case.assertions if (p := _check(a, reply, called, tokens)) is not None
-            ]
+            checked = tuple(
+                AssertionOutcome(a.kind, a.value, FAIL if m else PASS, m)
+                for a in case.assertions
+                for m in [_check(a, reply, called, tokens)]
+            )
+            problems = [a.reason for a in checked if a.reason is not None]
+            outcome = CaseOutcome(
+                case.name,
+                FAIL if problems else PASS,
+                checked,
+                tokens,
+                reply[:REPLY_CHARS],
+                tuple(called),
+            )
         if problems:
             failed.append(case.name)
+        details.append(outcome)
         lines.append(
             f"{FAIL if problems else PASS}  {case.name}" + "".join(f"\n      {p}" for p in problems)
         )
-    return PromptTestResult(FAIL if failed else PASS, len(cases), tuple(failed), tuple(lines))
+    return PromptTestResult(
+        FAIL if failed else PASS, len(cases), tuple(failed), tuple(lines), tuple(details)
+    )
 
 
 def recorded(model: str, sha256: str) -> dict[str, Any] | None:

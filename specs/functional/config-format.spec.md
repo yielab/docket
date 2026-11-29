@@ -1,6 +1,6 @@
 # Configuration Document Format Specification
 
-**Version**: 2.14.1
+**Version**: 2.15.0
 **Status**: Implemented
 **Last Updated**: 2026-11-27
 
@@ -323,9 +323,12 @@ This specification does NOT cover:
    `contains: <text>` (the reply text includes it), `matchesSchema: <mapping>` (the reply text is a
    JSON document that satisfies the mapping, a JSON Schema subset: `type`, `properties`,
    `required`, `items`, `enum`), `calledHandoff: <bool>` (whether the reply's tool calls include
-   one named `handoff`) and `underTokens: <int>` (the reply's output tokens as the endpoint
-   reported them, the reply text's estimate when it reported none, are below the number). Any other
-   key is refused naming the file and the case. `docket pod test` sends each case as one exchange:
+   one named `handoff`), `underTokens: <int>` (the reply's output tokens as the endpoint
+   reported them, the reply text's estimate when it reported none, are below the number),
+   `notContains: <text>` (the reply text does not include it) and `matches: <regex>` (Python
+   `re.search` finds the pattern in the reply text; multi-line anchors are the pattern's own
+   `(?m)`). A `matches` value that is not a non-empty string or does not compile is refused at
+   load, naming the file and the case. Any other key is refused naming the file and the case. `docket pod test` sends each case as one exchange:
    the prompt's text as the system message, `input` as the user message, and, when the prompt
    declares `output: handoff/v1`, the `handoff` tool a turn without a verdict gate is offered: the
    same name, description and `handoff/v1` parameters (`kernel/handoff.py`). The tests file is
