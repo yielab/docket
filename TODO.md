@@ -18,10 +18,11 @@
 >
 > ## ▶ ACTIVE BOARD — WAVE 75-A · Phase 75 (D-93, the direction of ROADMAP §5; ten cards) opened 2026-11-26 · Phase 74 (six cards, the documentation audit's code defects) closed 2026-11-23; Phase 73 (D-92, three cards) closed 2026-11-11; Phase 72 (D-76 amended, two cards) closed 2026-11-09; Phase 71 (triage, 15 of 16 cards) closed 2026-11-08; Phases 69 (D-90) and 70 (D-91) closed 2026-11-07; Phases 67 (D-88) and 68 (D-89) closed 2026-11-06, Phase 66 (D-87) closed 2026-11-05
 >
-> **Phases 77 and 78 are planned** (D-94, accepted by the maintainer 2026-11-27; ROADMAP §5.5): the recipe library
-> goes from 22 to 10 neutral recipes and the Researcher is rebuilt on what the live traces show it uses (nine cards),
-> then six jobs outside software, each on a query that checks the pod's records (seven cards). Their sections are
-> below the active ones; Phase 77 starts when Phase 76's working tree is committed.
+> **Phase 77 closed 2026-11-28** (D-94, ROADMAP §5.5; ten cards, not pushed): the recipe library is neutral to
+> language, model and business, the Researcher and the Analyst hold no shell, and a cut tool result is kept whole in
+> every pod. **Phase 78 is open**: a pipeline step checks a pod's records with a query, and five jobs outside software
+> ship on it (`extract`, `watch`, `review`, `produce`, `reconcile`), each with a recorded run on a hosted model;
+> P78-7 (`upkeep`) waits for a repository and two scheduled weeks.
 > **Phase 76 opened 2026-11-27** (the maintainer's request after the console audit of that day; no new decision):
 > the console voice. One card wrote the rules (a wordmark, six colour roles, text that fits the terminal) and seven
 > applied them by file owner; a second wave the same day (P76-11 to P76-16) gave a screen four zones in one order and
@@ -1101,7 +1102,7 @@ integrator · **Size:** M
   first (AGENTS.md step 5); (d) nothing in docket, and `docket init` warns when the repository has no `.gitignore`.
 - **Non-goals until then:** any change to `platform/git.py`.
 
-## ▶ PHASE 77 ACTIVE — WAVES 77-A to 77-D · ten neutral recipes and a Researcher built on what it uses (D-94, ROADMAP §5.5; ten cards)
+## ✓ PHASE 77 CLOSED 2026-11-28 — WAVES 77-A to 77-D · ten neutral recipes and a Researcher built on what it uses (D-94, ROADMAP §5.5; ten cards)
 
 > **Trigger:** the maintainer's acceptance of 2026-11-27 ("yes to everything proposed", with five directions: research
 > stays robust, no recipe fixes a language, what adds no value today is deleted with no legacy kept, recipes reach
@@ -1406,7 +1407,7 @@ integrator · **Size:** M
 
 ### P77-10 — A cut tool result is kept whole in every pod
 
-**Status:** IN-PROGRESS (a Sonnet worker, branch `p77-10`) · **Model:** Sonnet · **Size:** M
+**Status:** DONE 2026-11-28 (156fcce9; a Sonnet worker) · **Model:** Sonnet · **Size:** M
 - **Trigger (measured by P77-6's eval, 2026-11-28, and reproduced):** a result over the output cap is cut and "where
   the whole can be stored" ends with a line naming a copy `read` opens (`kernel/tool_outcome.py`, `bounded_text`).
   `artifact_dir()` needs the pod's runtime directory, which provisioning creates only "when the roster has an
@@ -1429,10 +1430,17 @@ integrator · **Size:** M
   base's.
 - **Gate:** per-commit checks; the touched files by path; `uv run pytest tests/architecture tests/guards -q`;
   `uv run pytest tests/e2e -n 4 -q` (the home layout changes); `bash scripts/validate-specs.sh`.
+- **Done:** provisioning creates the pod's cache directory for every pod and a turn ensures it for a pod provisioned
+  before; the jail still receives it only with isolation on. Eval on a hosted model, the three research tasks, three
+  trials each, isolation off: 35 cut results, all 35 naming a stored copy (0 of 45 and 0 of 44 before), 23 `read` or
+  `grep` calls on a copy, no trial waiting for a person; 8 of 9 passed (base 16 of 18), the lost one a model's error
+  on the task's trap. `workspace-structure.spec.md` 4.4.0, `agent-loop.spec.md` 4.26.0. Results:
+  `internal-docs/baselines/evals-v2/15d360b3/`. Left: releasing the last Implementer removes the pod cache and the
+  copies in it (follow-up below).
 
 ### P77-9 — The close: two real runs and the generated documents
 
-**Status:** TODO · **Model:** Opus (the integrator) · **Size:** M
+**Status:** DONE 2026-11-28 (eeb0bc76, c13d5e93, e9597ed7; the integrator) · **Model:** Opus (the integrator) · **Size:** M
 - **Goal:** `docs/recipes.md` regenerated; the README's sentences on recipes; `CHANGELOG.md`; ROADMAP's status and
   the wording of §5.2 gap J (a hosted planner with a local implementer, by model settings); the follow-up line of
   this file that still names `ops-approval`, a recipe that no longer ships, deleted.
@@ -1444,8 +1452,21 @@ integrator · **Size:** M
   and names `ops-approval`; an operations pod's own README states a policy that is not installed; a research pod's
   Lead was told to add rows to a record set the pod never declared (two refused calls in its trace).
 - **Gate:** the phase-close list of `CLAUDE.md` "Testing budget".
+- **Done:** `docs/recipes.md` and `docs/commands.md` regenerated, the README's two sentences, the spec index, this
+  board and the changelog. Both real runs were made in a throwaway home with the working tree's docket, not in the
+  live home: that home runs the installed build, and reinstalling it and restarting its service is the operator's
+  call. Real run 1, `research` on a hosted model, isolation on: `done`, 2 hops, 43 s, 270.3k tokens, the Reviewer
+  approved, and `docket task show` printed `sources  2 addresses read (1 stored)`. Real run 2, `tdd` on a Go
+  repository with `go test ./...`: the first attempt failed after two hops because the sandbox could not read the
+  toolchain (exit 126 read as red, then `green` failed on the same command); with `docket setup sandbox read add
+  <path>` it ended `done`, `red` failing on `undefined: Average` and `green` passing. The README of `tdd` states the
+  case. The phase-close gates passed on a quiet machine: the default suite, e2e, the eval lane's tests, 121 reference
+  solutions, nine goldens, the spec and generated-document checks. The nightly on the local endpoint was not run: its
+  one slot was held by another session all day; the hosted runs above stand in for it. ROADMAP §5.2 has no wording on
+  a planner and an implementer on two models to change (the card named gap J in error). Records:
+  `internal-docs/baselines/phase-77/`.
 
-## ▶ PHASE 78 ACTIVE — the jobs outside software: a query is a folder pod's check (D-94 choice 6, ROADMAP §5.5.3; seven cards)
+## ▶ PHASE 78 ACTIVE — the jobs outside software: a query is a folder pod's check (D-94 choice 6, ROADMAP §5.5.3; eight cards)
 
 > **Trigger:** the maintainer's direction of 2026-11-27 (recipes cover business beyond software) and the research
 > pass of that day: of 26 batch jobs sold outside software, 20 are one of five shapes (extract, produce, watch,
@@ -1501,7 +1522,7 @@ integrator · **Size:** M
 
 ### P78-2 — `extract`: documents in a folder become checked rows
 
-**Status:** IN-PROGRESS (a Sonnet worker, branch `p78-2`; the real case, by the maintainer's word of 2026-11-28: the decision records of this repository) · **Model:** Sonnet · **Size:** L
+**Status:** DONE 2026-11-28 (13f105bf; a Sonnet worker) · **Model:** Sonnet · **Size:** L
 - **Trigger:** the job with the firmest prices by the unit in the research (a lease, a page of records, an invoice).
   `records` is its skeleton with three placeholder columns and a Reviewer that counts.
 - **Goal:** the recipe `extract` for a `routine` pod: a record set whose columns the operator edits, with `source`
@@ -1513,10 +1534,16 @@ integrator · **Size:** M
   claim's decision, anything filed with an authority.
 - **Acceptance:** fake-model integration test of the three outcomes (complete, a missing field sent back once,
   totals that do not tie); a `capability` task with a hidden check on the rows; the real run named in the status.
+- **Done:** `extract` replaces `records`: sets `items` and `documents`, `capture -> complete -> tie -> report`,
+  amounts as integers in the smallest unit. Real run on a hosted model, the 38 decision records of this repository,
+  with the set and the two queries edited to the case as an operator would (number, decision id, title; the number
+  against the file name, the count against the highest number): `done`, 4 hops, 27 s, 71.9k tokens, the two checks at
+  no tokens; all 38 rows equal each file's own title line, compared by a script. The run did not exercise a check
+  sending work back; the fake-model tests do. Record: `internal-docs/baselines/phase-78/real-extract/`.
 
 ### P78-3 — `watch`: a source on a schedule becomes rows and a digest
 
-**Status:** IN-PROGRESS (a Sonnet worker, branch `p78-3`; the second source, by the maintainer's word of 2026-11-28: a government's public search API) · **Model:** Sonnet · **Size:** L
+**Status:** DONE 2026-11-28 (e4c7fc89; a Sonnet worker) · **Model:** Sonnet · **Size:** L
 - **Trigger:** `hacker-news` is this job with one source built in: eight tasks in the live home, an e2e test and an
   eval task. ROADMAP §5.2 gap K asks for two more sources that are not a public example.
 - **Goal:** build the second source by copying `hacker-news`; what the two share becomes the recipe `watch` (the set
@@ -1527,10 +1554,17 @@ integrator · **Size:** M
   OAuth, a page whose terms forbid storing it (the README says to read them).
 - **Acceptance:** the moved e2e test and eval task pass; a second eval task on the second source; the real run on it
   for one scheduled week.
+- **Done:** `watch` replaces `hacker-news`: one service document per source (`hn`, `govuk`), the set `items` with the
+  id `<service>:<the source's id>`, `capture -> complete -> review`, a daily digest routine the worker added and the
+  weekly report. The first source chosen, a regulator's API, filters with bracketed parameter names, which a service
+  document cannot declare (follow-up below). Real run on a hosted model on the second source: `done`, 3 hops, 15 s,
+  30.4k tokens; five rows, each address among the source's 50 latest and each title equal to the source's, by a
+  script. Not met: the card asked for one scheduled week, and one queued run was made. Record:
+  `internal-docs/baselines/phase-78/real-watch/`.
 
 ### P78-4 — `produce`: a deliverable from a brief, every requirement answered from a source
 
-**Status:** BLOCKED (needs P78-1 merged, and the real case: a brief and its source library) · **Model:** Sonnet · **Size:** L
+**Status:** DONE 2026-11-28 (f84100c7, 7a4b1dec; a Sonnet worker) · **Model:** Sonnet · **Size:** L
 - **Trigger:** the second shape by payment evidence: a proposal or a grant draft from an answer library, catalogue
   text, a translation against a glossary. No shipped recipe drafts anything but a research report.
 - **Goal:** the recipe `produce` for a folder pod: a set `requirements` (`ref`, `text`, `answer`, `source`), a
@@ -1541,10 +1575,20 @@ integrator · **Size:** M
   written for a search engine in volume, a court filing, an application whose funder refuses generated text.
 - **Acceptance:** fake-model integration test (a requirement left unanswered goes back to `draft` once); a
   `capability` task whose hidden check reads the deliverable against the brief; the real run.
+- **Done:** `produce`: the set `requirements` (scope `task`), `list -> draft -> covered -> review -> accept`. Real
+  case, by the maintainer's word of 2026-11-28: a vendor security questionnaire of seven questions answered from five
+  guides of this repository. First run on a hosted model: `failed` at review after one rework, 883.7k tokens; the
+  deliverable was right on both traps (the audit log is evident, not proof; no certification is stated, left open) and
+  the check passed twice; the Reviewer sent it back for a row whose one source did not hold every statement of its
+  answer, then found the same in another row. The draft step now says an answer says no more than its sources and a
+  row lists them all (7a4b1dec). The second run ended `done`: the Reviewer approved at once and a person accepted, 5
+  hops, 298.7k tokens, every row listing the two or three sources it rests on, all of them existing files. A decline
+  carries no text: the Writer reads `feedback.md` when a person leaves one. Record:
+  `internal-docs/baselines/phase-78/real-produce-run1/` and `real-produce-run2/`.
 
 ### P78-5 — `reconcile`: two sets compared by a query, each difference explained
 
-**Status:** BLOCKED (needs P78-1 merged, and the real case: two exports of one system) · **Model:** Sonnet · **Size:** M
+**Status:** DONE 2026-11-28 (6f6ed6c3; a Sonnet worker) · **Model:** Sonnet · **Size:** M
 - **Trigger:** firm but few examples in the research (a monthly close from files, e-invoices against a ledger); it
   is the job where the model must not compute.
 - **Goal:** the recipe `reconcile` for a `routine` pod: two sets the operator fills (P78-2's `capture`, or rows a
@@ -1555,10 +1599,17 @@ integrator · **Size:** M
   feed (OAuth), filing the result.
 - **Acceptance:** fake-model integration test (a difference left out fails `explained`); a `capability` task with
   planted differences; the real run.
+- **Done:** `reconcile`: sets `side_a`, `side_b`, `differences` (scope `task`), `load -> loaded -> match -> explained
+  -> report`; a person cannot load rows from a file, so the first step copies them and a check holds each amount to
+  the text it was copied from. Real case, by the maintainer's word of 2026-11-28: this board's done cards against the
+  commits that name them. Real run on a hosted model: `done`, 5 hops, 32 s, 102.3k tokens; the seven differences equal
+  the script's exactly (seven cards with a commit that the board had not yet marked done). The Writer is not offered
+  `rec__query` (follow-up below), so the report is two exports and no prose. Record:
+  `internal-docs/baselines/phase-78/real-reconcile/`.
 
 ### P78-6 — `review`: every item judged against a checklist, a sample to a person
 
-**Status:** IN-PROGRESS (a Sonnet worker, branch `p78-6`; the real case, by the maintainer's word of 2026-11-28: this repository's commits against its commit rules) · **Model:** Sonnet · **Size:** M
+**Status:** DONE 2026-11-28 (5af9e143; a Sonnet worker) · **Model:** Sonnet · **Size:** M
 - **Trigger:** the shape the six-shape hypothesis missed, and the one with the weakest checks and the heaviest
   rules: a contract against a playbook, a document against a checklist. Its only checks with no model are that every
   item was judged against every criterion, and a sample a person re-reads.
@@ -1570,6 +1621,32 @@ integrator · **Size:** M
   Not taken, and the README says why: screening people for a job, a final grade, a claim or coverage decision.
 - **Acceptance:** fake-model integration test (an item with a criterion missing fails `covered`; a corrected sample
   row reaches the report); a `capability` task; the real run.
+- **Done:** `review`: sets `criteria`, `items`, `findings` (scope `task`), `judge -> covered -> sample -> apply ->
+  report`, five steps and not four: an operator's answer reaches only the Lead, so the Lead applies the person's
+  corrections. The Analyst judges (a Reviewer step carries a verdict gate). Real run on a hosted model, ten commits
+  against five rules: 50 cells, all agreeing with a script's reading and every quote verbatim; it parked at `sample`;
+  the person corrected two cells from `unclear` to `fails` (a commit that names no card); the task ended `done` with
+  both rows marked corrected, about 226k tokens. Found by the run: a corrected row is not checked again, and a `fails`
+  on a criterion of absence has nothing to quote (follow-up below). Record:
+  `internal-docs/baselines/phase-78/real-review/`. The six job tasks of the `capability` suite ran on a hosted model,
+  three trials each: `hn-digest-records` 3, `reconcile-two-exports` 3, `produce-from-library` 3 and
+  `review-against-checklist` 3 of 3, `extract-folder-rows` and `watch-notices-records` 2 of 3 (one model failure
+  each). The first run of `review` and `produce` was 0 of 3 and exposed two defects: the eval operator could not
+  answer an `input` step (327fd88d), and the `report` step of `review` held the tools that add rows, so the Writer
+  judged the items again (dea400ff). Results: `internal-docs/baselines/evals-v2/{7a4b1dec,327fd88d,dea400ff}/`.
+
+### P78-8 — A check query can name the task it runs in
+
+**Status:** DONE 2026-11-28 (4cce599e, 1d76c495; a Sonnet worker, then the integrator) · **Model:** Sonnet · **Size:** S
+- **Trigger (found by P78-6's worker, reproduced by a test):** a `check` query had no way to say "this task", so a
+  recipe over `scope: task` sets judged "the task that wrote the newest row". On a pod that had run the recipe once,
+  a second task whose first step wrote nothing passed its check on the first task's rows.
+- **Goal:** a `check` query may name one parameter, `:task`, bound to the id of the task the step runs in.
+- **Done:** `run_check` passes the task and the store's `read` takes a mapping; `docket pod update` refuses any other
+  parameter and a positional `?`, naming it. `review`, `produce` and `reconcile` bind their checks to `:task`, and
+  `produce` returns a row when a task listed no requirement. The queries an agent runs with `rec__query` and
+  `rec__export`, and the one a person runs from the CLI, cannot bind a parameter and still read the newest task; the
+  three READMEs say so. `pipeline-format.spec.md` 4.11.0, `pod-records.spec.md` 1.11.0.
 
 ### P78-7 — `upkeep`: scheduled maintenance of a repository under its own check
 
@@ -1587,6 +1664,45 @@ integrator · **Size:** M
   pipeline; the real run for two scheduled weeks, with how many branches a person merged.
 
 ## ◇ FOLLOW-UPS WITH TRIGGERS (not cards; triage when a trigger fires)
+
+### Found by Phases 77 and 78 (2026-11-28)
+
+- *A service parameter's name must be an identifier* (`kernel/service.py`, `OperationParam.name`), so a source
+  that filters with `conditions[term]` or `fields[]` cannot be declared; the path forbids `?` and the base URL a
+  query. Trigger: the first source worth watching whose filters are all bracketed. The research run of P77-9 has the
+  options (a wire name per parameter keeps the model's schema an identifier).
+- *`docket init --recipe <name>` prints the blueprint's flow line, and `docket run` prints the pod's own pipeline
+  for a task queued with `--pipeline`*; the recipe's and the task's pipelines are the ones that run. Deterministic,
+  seen in P77-3's check and in the real run of `watch`. Trigger: the next card that touches either line.
+- *Denying `fetch` removes every tool of kind `read` from a role, `rec__query` among them*: the Writer is offered
+  `rec__export` and no `rec__query` (seen in P78-5's e2e as "unknown tool"). Trigger: a recipe whose Writer must
+  quote a figure from the records.
+- *An operator's answer reaches only the Lead, and a decline carries no text.* `review` adds a Lead step to apply
+  corrections and `produce` reads a `feedback.md`. Trigger: a third recipe that needs a person's words in a step.
+- *A person cannot load rows into a record set from a file* (`docket pod records` only reads). `reconcile` and
+  `review` have a model copy them. Trigger: a comparison too long for a hop to copy.
+- *`review`: a row a person corrected is not checked again, and a `fails` on a criterion of absence has no words
+  to quote.* Seen in its real run. Trigger: a second real checklist.
+- *Releasing a pod's last Implementer removes the pod cache, stored copies included* (`release_implementer_
+  resources`). Trigger: a pod that loses its Implementer while a trace still names a copy.
+- *A canonical role document refuses no unknown key in general*; `policyRole` and `toolProfile` are refused by
+  name. Trigger: a role file accepted with a misspelt key.
+- *`tdd` reads a verify command that cannot run (exit 126 or 127) as red.* The task still fails at `green`. Trigger:
+  an operator who loses a run to it after reading the README.
+- *`watch` has not run on a schedule for a week*, and a summary of the second source rests on a title and a
+  description. Trigger: the first pod kept running on it.
+- *Flakes under load, each seen once on 2026-11-28 with five eval runs and two workers on the machine, each
+  passing alone and in the quiet phase-close run:* `test_bash_background.py::TestBackgroundTool::
+  test_process_stop_kills_the_group_and_records_the_signal`, `test_end_to_end.py::TestEndToEnd::
+  test_refuse_approval_mode_fails_a_gated_hop_immediately_instead_of_waiting`, `test_escalation_metrics.py::
+  test_a_pod_decided_consult_is_counted_apart_from_a_human_one`, `test_service_manager.py::
+  test_foreground_writes_no_unit_and_leaves_the_manager_alone`, and in the last run of the day, at a load average
+  of 5 to 8 from another session, `test_hop_handoff_diff.py::test_a_hop_that_changed_nothing_adds_no_diff` and
+  `test_claim_refresh_per_round.py::test_a_hop_making_rounds_without_a_process_is_not_swept`; the same tree then
+  passed whole with six workers. A second failure of one is its trigger.
+- *Outside this repository:* the onboarding skill recommends recipes that no longer ship; an operations pod's own
+  README states a policy that is not installed; the live home runs the installed build, so none of this phase is
+  there until the operator reinstalls.
 
 > Triaged 2026-11-27: every cited file and function checked against the code, the live home read for the triggers
 > that need a real run (2026-11-08 to 11-27: four tasks, 64 model calls, no `request_retry`, no compaction, no empty
@@ -1706,7 +1822,7 @@ integrator · **Size:** M
 **Phases 63-64 (2026-11-04).** Left out of the cards on purpose, or found while merging:
 - *`POST /pods/<p>/apply` over HTTP writes a `pod.apply` audit entry even when it skips everything*; the CLI
   writes none (P63-4's exception to requirement 6). Trigger: an audit reader that counts applies.
-- *The policy-pack recipes (`outward`, `ops-approval`, `records`, `hacker-news`) declare no `shape`.* Trigger:
+- *A policy-pack recipe (`outward`, `git-safety`, `no-egress`, `secrets-guard`) declares no `shape`.* Trigger:
   a plan of record that needs their shape before it applies one.
 - *The imperative-verb defence is gone* (P64-3 deleted `_IMPERATIVE_FIRST_WORDS`): a `generated` note such as
   "Run make proto..." is accepted when the path exists and renders under the untrusted frame. Trigger: a live

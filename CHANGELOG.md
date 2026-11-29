@@ -15,8 +15,34 @@ pod's queue on each sweep, so a schedule only ran the same queue again. `docket 
 `settings: {schedule: ...}` are refused, `docket setup` drops its schedule check, and `docket-schedules.json` is no
 longer written. Routines are unchanged. `docket pod validate` now refuses any `settings` key a pod does not have.
 
+**Breaking changes (Phases 77 and 78).** Eleven recipes are gone (`reflexion`, `cross-family-review`,
+`explore-then-edit`, `parallel-explore`, `frugal`, `strong-plan-cheap-edit`, `spec-writer`, `anti-tautology`,
+`mutation`, `spec-first`, `code-intel`): each rearranged model roles, named one language's runner, or had no
+recorded run. `research-review` and `web-research` are one recipe, `research`; `records` is `extract`;
+`hacker-news` is `watch`. A role file that carries `toolProfile` is refused: the key was never enforced. The
+`researcher` and `analyst` roles no longer hold `bash`. `git-safety` no longer decides a force push, a hard reset or
+a forced clean (the default policy `block-destructive` does), and `outward` no longer ships `ask-before-send` (a
+send asks whatever a policy says).
+
 ### Added
 
+- **A pipeline step checks a pod's records with a query (Phase 78).** `- complete: {check: "SELECT ...", message:
+  "..."}` runs one `SELECT` over the pod's own records with no model and no tokens, passes when it returns no
+  row, and sends the message and the first five rows to the step it routes back to. The query may name `:task`,
+  the task it runs in. `docket pod update` refuses anything but one `SELECT`, another parameter, and a check on a
+  pod with no record set.
+- **Five job recipes for a folder pod (Phase 78).** `extract` (documents become rows whose totals tie), `watch`
+  (public sources on a schedule become rows and a digest; two sources ship), `review` (every item against a
+  checklist, then a sample to a person), `produce` (a deliverable with every requirement answered from a source,
+  then a Reviewer and a person) and `reconcile` (two exports compared by a query, each difference explained). Each
+  README gives its queries, what they catch and what they cannot, the work it mirrors and what it does not take;
+  each has an eval task and one recorded run on a hosted model.
+- **A folder task's evidence names its sources (Phase 77).** `GET /tasks/<pod>/<id>/evidence` and `docket task
+  show` carry `sources`, the addresses the task's hops read, and `unreadCitations`, the addresses in the files its
+  hops wrote that no hop read. Additive on API 6; a code task's evidence is unchanged.
+- **Every hop is told the date (Phase 77).** One line, `Today is <date> (UTC).`, outside the cached identity.
+- **A guard keeps shipped recipes neutral (Phase 77).** `tests/guards/test_shipped_recipes_neutral.py` fails on a
+  `run` step or a step `model` that is not a class in any shipped recipe.
 - **The eval lane runs a suite under a team variant.** `--variant solo-gate|team|team-cross` on `run` and
   `nightly` puts every task of a suite under one Implementer step and its gate, under today's team, or under
   the team with the Reviewer on a second model (`--reviewer-model`). The record names its variant, and `compare`
@@ -60,6 +86,13 @@ longer written. Routines are unchanged. `docket pod validate` now refuses any `s
 
 ### Changed
 
+- **`research` is a Researcher and a Reviewer (Phase 77).** Three shapes were measured on three research tasks,
+  three trials each, on a hosted model: five steps 5 of 9, four steps 6 of 9, two steps 9 of 9, with no
+  detectable difference between them paired by task; the shortest ships. The longer shapes stopped to ask a person
+  in a Writer hop, which holds no `fetch`.
+- **`tdd` names no test runner (Phase 77).** `red` and `green` are two verified Implementer steps on the pod's own
+  verify command, `red` routed so that a passing check fails the task; the recipe sets `requireVerify`.
+- **`glob` reaches the stored copies of cut results, and `glob` and `grep` show a copy by the path `read` opens.**
 - **The console speaks in one voice (Phase 76).** Every screen prints in one order: a title (`docket · <noun>`),
   the answer, what needs attention, and one `→ Next:` line. A standing condition (no model endpoint, the sandbox
   off, nothing notifying beyond the console) is one line, shown only where it matters, three at most. On a
@@ -101,6 +134,9 @@ longer written. Routines are unchanged. `docket pod validate` now refuses any `s
 
 ### Fixed
 
+- **A cut tool result is kept whole in every pod (Phase 77).** A pod whose roster has no Implementer was
+  provisioned without its runtime directory, so with isolation off a result over the cap was cut and no copy was
+  stored. Provisioning now creates the pod's cache for every pod and a turn ensures it for an older one.
 - **`docket init` leaves the sandbox on when its last question is cancelled.** Isolation is recorded right after
   the pod is provisioned; before, Ctrl-C at the optional desktop-notification question ended `init` with the
   sandbox off and nothing saying so. No answer to that question now means no.
