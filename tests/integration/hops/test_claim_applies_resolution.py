@@ -30,7 +30,7 @@ from docket.platform import (
 from docket.tasks.application import escalations as _esc
 from docket.tasks.application import queue as _queue
 from docket.tasks.application.answers import answers_of, consult_note
-from docket.tasks.application.record import persist_hop
+from docket.tasks.application.record import persist_hop, replay_pipeline_position
 from docket.tasks.application.repository import TaskRepository
 from docket.tasks.domain.task import HopResult
 
@@ -44,6 +44,17 @@ steps:
   - ask:
       input:
         from: lead
+  - implementer: implementer
+"""
+ASK_BACK = """\
+name: ask-back
+steps:
+  - lead: lead
+  - ask:
+      input:
+        from: lead
+      on:
+        answered: {goto: lead, max: 2}
   - implementer: implementer
 """
 ASK_STOP = """\
@@ -167,6 +178,50 @@ class TestTheClaimApplies:
         stored = read_escalation(escalation.id)
         assert stored is not None and stored.resolution is not None
         assert stored.resolution.applied_at is not None
+
+    def test_the_operator_hop_carries_the_question_and_what_the_person_answered(self) -> None:
+        escalation = _park_on_input()
+        _answer(escalation, answer="half of the batch size I chose")
+
+        _apply(escalation.task)
+
+        (hop,) = _operator_hops(escalation.task)
+        expected = f"{escalation.prompt.strip()} -> half of the batch size I chose"
+        assert hop.output == expected
+        assert hop.artifact.summary == expected
+        assert hop.artifact.verdict == "answered"
+
+    def test_a_resumed_pipeline_counts_the_route_of_the_answer_once(self) -> None:
+        escalation = _park_on_input(ASK_BACK)
+        _answer(escalation, answer="half of the batch size I chose")
+
+        _apply(escalation.task)
+
+        task = stored_task(PROJECT, escalation.task)
+        steps, _, _ = _executor.resolve_pipeline_steps(PROJECT, None)
+        position = replay_pipeline_position(steps, list(task.hops))
+        assert dict(position.route_counts) == {("ask", "answered"): 1}
+        assert position.pipeline_index == 0
+
+    def test_a_declined_question_is_recorded_as_declined(self) -> None:
+        escalation = _park_on_input()
+        _esc.resolve(escalation.id, "decline", None, by="alice", channel="http")
+
+        _apply(escalation.task)
+
+        (hop,) = _operator_hops(escalation.task)
+        assert hop.output == f"{escalation.prompt.strip()} -> (declined)"
+        assert hop.artifact.verdict == "declined"
+
+    def test_the_implementer_reads_the_answer_in_the_prior_artifacts(self) -> None:
+        escalation = _park_on_input()
+        _answer(escalation, answer="half of the batch size I chose")
+        driver = FakeDriver()
+
+        _sweep.dispatch_pod(PROJECT, runner=driver)
+
+        implementer = next(c for c in driver.calls if c[0].endswith("implementer"))
+        assert "-> half of the batch size I chose" in implementer[2]
 
     def test_a_stop_route_settles_the_task_done_without_running_a_hop(self) -> None:
         escalation = _park_on_input(ASK_STOP)

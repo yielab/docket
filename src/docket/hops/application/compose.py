@@ -10,6 +10,7 @@ from docket.agent import ports as _rd
 from docket.hops.application import capabilities as _capabilities
 from docket.hops.application import manifest as _manifest
 from docket.hops.application import verify_tool as _verify
+from docket.hops.application.answer_render import render_answer_value
 from docket.hops.application.base_view import base_commit_view
 from docket.hops.application.handoff_tool import encode_values
 from docket.hops.domain import gate_decisions as _decide
@@ -534,35 +535,13 @@ def _hop_message(
 _ANSWERS_CHAR_BUDGET = 4000
 
 
-def _render_answer_value(entry: Answer) -> str:
-    """One answered entry's ``A: ...`` line: for an ``accept`` the chosen option (label and id),
-    then the single ``answer`` property's value or the content as JSON; else a plain marker."""
-    action = entry.action
-    if action == "accept":
-        content = entry.content or {}
-        parts: list[str] = []
-        if entry.option_id is not None:
-            named = f"{entry.option_label} (option {entry.option_id})" if entry.option_label else ""
-            parts.append(named or f"option {entry.option_id}")
-        if list(content.keys()) == ["answer"]:
-            parts.append(str(content["answer"]))
-        elif content or not parts:
-            parts.append(_json.dumps(content, sort_keys=True))
-        return " ".join(parts)
-    if action == "decline":
-        return "(declined)"
-    if action == "cancel":
-        return "(cancelled)"
-    return "(no answer)"
-
-
 def _render_operator_answers(answers: list[Answer]) -> str:
     """Render ``answers[]`` as ``Q: ...\\nA: ...`` blocks, oldest first, capped near
     ``_ANSWERS_CHAR_BUDGET`` characters with a visible truncation marker. Empty when the task
     carries no answers yet."""
     if not answers:
         return ""
-    blocks = [f"Q: {entry.message.strip()}\nA: {_render_answer_value(entry)}" for entry in answers]
+    blocks = [f"Q: {entry.message.strip()}\nA: {render_answer_value(entry)}" for entry in answers]
     text = "\n\n".join(blocks)
     budget_tokens = _ANSWERS_CHAR_BUDGET // current_home().context_bytes_per_token
     capped, _truncated = _ctx.truncate_summary(text, budget_tokens)

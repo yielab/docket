@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from docket.governance import approval as _approval
+from docket.hops.application.answer_render import render_answer_value
 from docket.hops.gates import post_hop as _post_hop
 from docket.kernel import clock as _clock
 from docket.kernel.errors import DispatchError
@@ -26,6 +27,7 @@ from docket.kernel.handoff import HandoffArtifact
 from docket.kernel.operator_contract import Escalation
 from docket.pipeline.domain import plan as _orch
 from docket.platform import mark_escalation_applied, read_escalation
+from docket.tasks.application.answers import answers_of
 from docket.tasks.application.record import replay_pipeline_position
 from docket.tasks.application.repository import TaskRepository
 from docket.tasks.domain.task import HopResult, TaskRecord
@@ -89,19 +91,20 @@ def resolve_route(
     return target_str, ""
 
 
-def routed_hop(step_id: str, escalation_id: str, label: str, target: str | None) -> HopResult:
-    """The synthetic ``role="operator"`` hop an answer to an ``input`` step persists."""
+def routed_hop(step_id: str, exchange: str, label: str, target: str | None) -> HopResult:
+    """The synthetic ``role="operator"`` hop an answer to an ``input`` step persists; *exchange* is
+    its text, the question and what the person answered."""
     return HopResult(
         role="operator",
         member_id="operator",
         ok=True,
-        output=f"answered: {escalation_id}",
+        output=exchange,
         # `verdict` carries the outcome label ("answered"/"declined"), not a real verdict
         # marker -- `replay_pipeline_position`'s own route_counts rebuild keys a backward/
         # self route by `hop.artifact.verdict` (see its handling of `hop.next_step`), the
         # same field a verdict gate's routed hop already relies on; without this a resumed
         # cap check would key on the wrong label.
-        artifact=HandoffArtifact(summary=f"answered: {escalation_id}", verdict=label),
+        artifact=HandoffArtifact(summary=exchange, verdict=label),
         step_id=step_id,
         next_step=target,
     )
@@ -140,12 +143,28 @@ def _gate_position(escalation: Escalation) -> int | None:
     return index if isinstance(index, int) else None
 
 
+def _is_latest(hops: list[HopResult], hop: HopResult) -> bool:
+    """Whether *hop* is the hop the pipeline last persisted: an answer repeated at a step a loop
+    returns to has the same text, so only the latest hop is one a crash left unstamped."""
+    last = hops[-1] if hops else None
+    return (
+        last is not None
+        and last.role == hop.role
+        and last.step_id == hop.step_id
+        and last.output == hop.output
+    )
+
+
+def _exchange(task: TaskRecord, escalation: Escalation) -> str:
+    """The question of the resolved ``input`` *escalation* and what the person answered, as the
+    Lead's ``## Operator answers`` shows them: ``<question> -> <answer>``."""
+    entry = next(a for a in answers_of(task) if a.question_id == escalation.id)
+    return f"{entry.message.strip()} -> {render_answer_value(entry)}"
+
+
 def _append_once(record: TaskRecord, hop: HopResult) -> bool:
-    """Append *hop* unless *record* holds the same operator hop already."""
-    if any(
-        h.role == hop.role and h.step_id == hop.step_id and h.output == hop.output
-        for h in record.hops
-    ):
+    """Append *hop* unless it is already *record*'s latest hop."""
+    if _is_latest(record.hops, hop):
         return False
     record.hops.append(hop)
     return True
@@ -168,12 +187,9 @@ def _apply_input(
     node = runtime_steps[index] if index is not None else None
     if index is None or not isinstance(node, _orch.PlannedUnit):
         raise DispatchError(f"the answer for step {step_id!r} names no step of this pipeline")
-    question_id = escalation.id
     label = "declined" if resolution.option_id == _DECLINE else "answered"
-    done = any(
-        h.role == "operator" and h.step_id == step_id and h.output == f"answered: {question_id}"
-        for h in hops
-    )
+    exchange = _exchange(task, escalation)
+    done = _is_latest(hops, routed_hop(step_id, exchange, label, None))
     if done:
         # A claim that already persisted the hop: its route count is in the hops, so only a
         # route that ends the task is decided again.
@@ -185,7 +201,7 @@ def _apply_input(
         target, terminal = resolve_route(
             node.on, label, dict(position.route_counts), id_to_index, step_id, index
         )
-        hop = routed_hop(step_id, question_id, label, target)
+        hop = routed_hop(step_id, exchange, label, target)
         repository.update(task.id, lambda record: _append_once(record, hop))
         hops = [*hops, hop]
     if terminal:

@@ -1,6 +1,6 @@
 # Pod Dispatch Pipeline Specification
 
-**Version**: 13.6.0
+**Version**: 13.7.0
 **Status**: Implemented and live. `docket run` and the `docket start` sweep claim a pod's
 queued tasks and drive each through its pipeline, one real agent turn per hop, with locked claims,
 crash resume, gates, parked approvals and questions, task worktrees and per-hop evidence.
@@ -949,13 +949,17 @@ pod's queue on each pass, and a routine is the only thing that runs work on a cl
    never applied. Every string
    value screened is caller-supplied answer content, never the question text itself.
 4. **The synthetic hop.** An applied answer persists one `HopResult(role="operator",
-   member_id="operator", step_id=<the input step's id>, ok=True, output="answered:
-   <escalation id>", next_step=<the resolved route target, or None for an ordinary advance>)`. Its
+   member_id="operator", step_id=<the input step's id>, ok=True, output="<question> ->
+   <answer>", next_step=<the resolved route target, or None for an ordinary advance>)`. The
+   `<question>` is the escalation's prompt and the `<answer>` is rendered exactly as the Lead's
+   `A:` line of requirement 7 renders it (one renderer serves both), `(declined)` for a decline;
+   `artifact.summary` is the same text, so every later hop's prior artifacts show what the person
+   answered, not only that someone did. Its
    `artifact.verdict` is set to the outcome label (`"answered"`/`"declined"`) -- not a real verdict
    marker, but the same field resume's route-count rebuild keys a backward or self route by; a plain
    `HandoffArtifact.from_output` fallback would leave `verdict` `None` there and mis-key every
    reconstructed route as `"fail"`. The claim persists it inside the pod's task-list lock and only
-   when the task's hops hold no operator hop for that step and escalation already, so a task claimed
+   when the task's latest hop is not already that operator hop (same step, same text), so a task claimed
    twice (a crash, a `stale_claim` reclaim) gains one hop, not two.
 5. **Terminal routes settle at the claim.** A route resolving to `"fail"` (or an `on:` target that
    names no known step id, or a backward route whose cap is exhausted) settles the task `failed`;

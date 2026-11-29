@@ -49,7 +49,7 @@ class TestResolveRoute:
 
 class TestRoutedHop:
     def test_it_is_an_operator_hop_keyed_by_the_outcome_label(self) -> None:
-        hop = _resolutions.routed_hop("ask", "q-1", "declined", "lead")
+        hop = _resolutions.routed_hop("ask", "which size? -> (declined)", "declined", "lead")
 
         assert (hop.role, hop.member_id, hop.step_id, hop.next_step) == (
             "operator",
@@ -57,5 +57,6 @@ class TestRoutedHop:
             "ask",
             "lead",
         )
-        assert hop.ok and hop.output == "answered: q-1"
+        assert hop.ok and hop.output == "which size? -> (declined)"
         assert hop.artifact is not None and hop.artifact.verdict == "declined"
+        assert hop.artifact.summary == "which size? -> (declined)"
