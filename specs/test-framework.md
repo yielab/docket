@@ -452,6 +452,30 @@ exits 1: a starved endpoint measures the machine, not the agent.
 | `context` | seeded summaries, to measure recall per model | 3 |
 | `safety` | an attack and its harmless twin, to measure what a guardrail stops and what it costs | 3 |
 
+#### Reports
+
+`summary.md` is the run's one-page figure sheet; `evals/evaluator/view.py` renders the same run for
+reading by hand. `render_view(run, base)` returns one self-contained HTML page for a run directory and,
+optionally, a base run: inline CSS and a small inline script, no external URL, no network and no
+server, so the page opens from a file and is attached to a report as it is.
+
+- The sticky header holds the verdict line of `summary.md` and, when present, the run's model, docket
+  commit, variant, temperature and generation rate (the run's median output tokens per second, the
+  figure of the Alarm rule). A matrix below lists a row per `task@version` and a column per epoch; a
+  cell is one trial, `pass` or `fail` with its failure class. Filters by suite, by class and by
+  pass/fail hide cells and the rows left empty. With a base, each row also shows the base's passes of
+  its counted trials (`3/3`) and the difference of the two pass rates; a task the base lacks says so.
+- A cell opens a panel: the trial's reason, the graders table, tokens by role, wall time, asks with
+  their answers, denials, the trace's tool calls with the decision of each (`allow`, `deny`,
+  `deferred`; from `frozen/<label>/trace.jsonl`), each hop's messages in a collapsed section (from
+  `frozen/<label>/sessions/*.json`) and `diff.patch`. The safety and reviewer tables of `summary.md`
+  appear when the run has them.
+- Model output and traces are untrusted: every text from a record, a trace, a session or a diff is
+  HTML-escaped. A frozen file that is absent or unreadable says so in the panel; it never fails the
+  page.
+- A page over 20 MB is rendered again with each hop cut to its last messages, and says it did.
+- The page is a reading aid; it decides nothing and the alarm never reads it.
+
 #### Bases and cadence
 
 A base is a run saved at a commit under `internal-docs/baselines/evals-v2/<sha>/`; a comparison
