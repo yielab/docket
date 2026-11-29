@@ -75,6 +75,26 @@ def test_a_429_is_a_rate_limit_with_its_wait_and_other_errors_are_errors() -> No
     assert limit.value.retry_after == 7
 
 
+def test_a_400_or_401_with_an_errors_body_keeps_linears_reason() -> None:
+    """A real workspace answers a bad query with HTTP 400 and a bad key with 401, each with `errors`."""
+    with FakeLinear() as fake:
+        client = LinearClient(fake.url, fake.key)
+        bad_query = {
+            "errors": [
+                {
+                    "message": 'Cannot query field "nosuch" on type "User".',
+                    "extensions": {"code": "GRAPHQL_VALIDATION_FAILED"},
+                }
+            ]
+        }
+        fake.fail_next(400, bad_query)
+        with pytest.raises(LinearError, match=r"HTTP 400: Cannot query field \"nosuch\""):
+            client.viewer_id()
+        fake.fail_next(401, {"errors": [{"message": "Authentication required"}]})
+        with pytest.raises(LinearError, match="HTTP 401: Authentication required"):
+            client.viewer_id()
+
+
 def test_a_wrong_key_never_shows_up_in_the_error() -> None:
     with FakeLinear() as fake, pytest.raises(LinearError) as caught:
         LinearClient(fake.url, "lin_api_wrong").viewer_id()

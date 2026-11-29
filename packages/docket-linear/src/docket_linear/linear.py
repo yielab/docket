@@ -1,7 +1,7 @@
-"""The Linear GraphQL client: five operations, read from Linear's public documentation.
+"""The Linear GraphQL client: five operations, each run against a real workspace.
 
-Nothing here ran against a real workspace. The key is sent as the raw ``Authorization`` value
-(a personal API key) and never appears in an error.
+The key is sent as the raw ``Authorization`` value (a personal API key; Linear refuses it with
+``Bearer``) and never appears in an error.
 """
 
 from __future__ import annotations
@@ -139,10 +139,14 @@ class LinearClient:
         if limited:
             wait = reply.headers.get("retry-after", "")
             raise RateLimited("Linear rate limit", int(wait) if wait.isdigit() else 60)
+        said = "; ".join(str(e.get("message", "error")) for e in errors)
         if reply.status != 200:
-            raise LinearError(f"Linear answered HTTP {reply.status}")
+            # Linear sends a bad query (400) or a bad key (401) with an `errors` body: keep its words.
+            raise LinearError(
+                f"Linear answered HTTP {reply.status}" + (f": {said}" if said else "")
+            )
         if errors:
-            raise LinearError("; ".join(str(e.get("message", "error")) for e in errors))
+            raise LinearError(said)
         if not isinstance(body.get("data"), dict):
             raise LinearError("Linear answered no data")
         data: dict[str, Any] = body["data"]

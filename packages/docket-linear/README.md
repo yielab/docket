@@ -5,17 +5,23 @@ the pod's progress and questions back as comments, and lets a person you list an
 stop a task from the issue. It speaks to docket only over its HTTP API (API 6) and imports nothing
 from `docket`. It needs only the Python standard library.
 
-**Status: never run against a real Linear workspace.** Every GraphQL shape in this package was
-read from Linear's public documentation or its published schema, and is exercised only against a
-fake server and against a real `docket start` with a fake Linear (`tests/e2e/`). The first real
-run is the first real test. The contract and the list of Linear operations, each with the page it
-was read from, are in `specs/functional/linear-client.spec.md`.
+**Status: run once against a real workspace** (2026-11-29, a personal key, a real `docket start` and
+a hosted model). An issue became a task, the model's question became a comment, a listed user's
+`/answer` resolved it, and the last comment named the finished task; a `/stop` ended another task, a
+`/start` of a user who was not listed created nothing, and a restart from an empty state wrote
+nothing twice. Every GraphQL shape was sent to Linear: all worked as written except the error
+reply (Linear answers a bad query with HTTP 400 and a bad key with 401, and the client now keeps
+Linear's message); only the rate-limit reply could not be provoked. One workspace, one team, one
+person: nothing is claimed about a team with several people or a long-running poll. The contract
+and the list of Linear operations, each marked with what the real run showed, are in
+`specs/functional/linear-client.spec.md`.
 
 ## What it does
 
 - **Issue to task.** An issue of a configured team that carries the trigger label, is `unstarted`
   or `started`, and has a `/start` comment from a listed user becomes one task in the team's pod.
-  The title is the objective; the lines under a `## Done when` heading are the task's done-when.
+  A new issue lands in the team's default state, often Backlog, which does not count: move it to a
+  Todo state first. The title is the objective; the lines under a `## Done when` heading are the task's done-when.
   Nothing else in the issue is read as an instruction.
 - **Progress to comments.** One comment each for: started, a question (with its numbered options
   at the `actions` level), blocked, and the end (done with the branch, failed with the failure

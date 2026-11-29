@@ -1,12 +1,13 @@
 # Linear Client Specification
 
-**Version**: 1.1.0
-**Status**: Implemented in `packages/docket-linear/` and proven against a fake Linear server and a
-real `docket start` (`tests/e2e/test_linear_client_over_http.py`). Not shipped: no GraphQL shape
-below was ever run against a real Linear workspace; each was read from Linear's public
-documentation or its published schema, and the table in "Linear operations" names the source of
-each one.
-**Last Updated**: 2026-11-26
+**Version**: 1.2.0
+**Status**: Implemented in `packages/docket-linear/` and proven two ways: against a fake Linear
+server and a real `docket start` (`tests/e2e/test_linear_client_over_http.py`), and, on 2026-11-29,
+against a real Linear workspace with a personal key, a real `docket start` and a hosted model: an
+issue became a task, its question became a comment, a listed user's `/answer` resolved it and the
+last comment named the finished task. Every shape in the table of "Linear operations" is marked
+`run` or `corrected` below; the rate-limit row is the one that was not run. Not shipped.
+**Last Updated**: 2026-11-29
 
 ## Purpose
 
@@ -191,21 +192,35 @@ This specification does NOT cover:
 
 Each was read from the public documentation page named, or, where the guides are silent, from
 Linear's published GraphQL schema (`packages/sdk/src/schema.graphql` in the `linear/linear`
-repository, "the schema"). None was run against a real workspace.
+repository, "the schema"), and each was then sent to a real workspace on 2026-11-29. The last column says
+what happened: **run** is a shape that worked as written; **corrected** is one where Linear's
+answer differs from what the client assumed, with what Linear did.
 
-| Operation | Used for | Read from |
-| --- | --- | --- |
-| `POST https://api.linear.app/graphql`, header `Authorization: <personal key>` (no `Bearer`) | every call | linear.app/developers/graphql |
-| `viewer { id }` | the client's own user, to trust only its own markers | linear.app/developers/graphql (the `viewer` example) |
-| `issues(first, after, orderBy: updatedAt, filter: {team: {key: {in}}, labels: {name: {eq}}, state: {type: {in}}})` with `pageInfo { hasNextPage endCursor }` | candidate issues | linear.app/developers/pagination, linear.app/developers/filtering (labels, state `in`, `or`); `TeamFilter.key` from the schema |
-| `issues(filter: {id: {in: [..]}})` selecting `comments(first: 50) { nodes { id body createdAt user { id } } pageInfo { hasNextPage endCursor } }` | comments of the followed and candidate issues | the schema (`IssueIDComparator.in`, `Issue.comments`, `Comment.user`) |
-| `issue(id: ..) { comments(first, after) { .. } }` | further comment pages | the schema (`Query.issue`, shown by id in linear.app/developers/graphql) |
-| `commentCreate(input: {issueId, body}) { success comment { id createdAt } }` | every comment written | the schema (`CommentCreateInput`, `CommentPayload`); mutations in general in linear.app/developers/graphql |
-| HTTP 429, `errors[].extensions.code = RATELIMITED`, `Retry-After` | rate limits | linear.app/developers/rate-limiting |
-| `errors` array on HTTP 200 | any failure | linear.app/developers/graphql |
+| Operation | Used for | Read from | 2026-11-29 |
+| --- | --- | --- | --- |
+| `POST https://api.linear.app/graphql`, header `Authorization: <personal key>` (no `Bearer`) | every call | linear.app/developers/graphql | **run**: a `Bearer`-prefixed personal key is refused (HTTP 400, `INPUT_ERROR`, "remove the Bearer prefix"), the raw key answers 200 |
+| `viewer { id }` | the client's own user, to trust only its own markers | linear.app/developers/graphql (the `viewer` example) | **run** |
+| `issues(first, after, orderBy: updatedAt, filter: {team: {key: {in}}, labels: {name: {eq}}, state: {type: {in}}})` with `pageInfo { hasNextPage endCursor }` | candidate issues | linear.app/developers/pagination, linear.app/developers/filtering (labels, state `in`, `or`); `TeamFilter.key` from the schema | **run**: the three filters together select the labelled issue; paged one issue at a time, 5 pages gave 5 distinct issues |
+| `issues(filter: {id: {in: [..]}})` selecting `comments(first: 50) { nodes { id body createdAt user { id } } pageInfo { hasNextPage endCursor } }` | comments of the followed and candidate issues | the schema (`IssueIDComparator.in`, `Issue.comments`, `Comment.user`) | **run**: bodies come back as written (the `docket-ref:` line and `>` quotes intact); `hasNextPage` is true at a page size of 1 |
+| `issue(id: ..) { comments(first, after) { .. } }` | further comment pages | the schema (`Query.issue`, shown by id in linear.app/developers/graphql) | **run**: `$id: String!` takes the UUID and the identifier (`ENG-7`); paged one comment at a time it returned every comment once |
+| `commentCreate(input: {issueId, body}) { success comment { id createdAt } }` | every comment written | the schema (`CommentCreateInput`, `CommentPayload`); mutations in general in linear.app/developers/graphql | **run**: `CommentCreateInput!`, `issueId` and `body` as written; the comment's `user.id` is the key's own user |
+| HTTP 429, `errors[].extensions.code = RATELIMITED`, `Retry-After` | rate limits | linear.app/developers/rate-limiting | not run: it cannot be provoked without spending the workspace's quota; every response carries `X-RateLimit-Requests-*` and `X-RateLimit-Complexity-*` headers and none carried `Retry-After` |
+| `errors` array on HTTP 200 | any failure | linear.app/developers/graphql | **corrected**: a bad query is HTTP 400 (`GRAPHQL_VALIDATION_FAILED`) and a bad key HTTP 401 (`AUTHENTICATION_ERROR`), each with the `errors` body, not HTTP 200; the client now keeps Linear's message in the error it logs (it logged only the status before) |
 
-The shapes least certain are the `team: {key: ..}` filter, the `id: {in}` filter and the input
-names of `commentCreate`: the guides do not show them. The comment order of a connection is not
+What the real run showed that no shape names:
+
+- A new issue of a team whose default state is Backlog has the state type `backlog`, which the
+  trigger filter (`unstarted`, `started`, requirement 8) does not select: the issue is a candidate
+  once it is moved to a Todo state.
+- `Issue.history` of an issue created with the label and then moved from Backlog to Todo through
+  the API was empty, so the history cannot say who labelled; requirement 8's rule, the label and a
+  listed user's `/start`, stands.
+- The client resumes from an empty state: with the issue's entry removed from the state file, one
+  poll found the task by its idempotency key (`created: false`) and the existing comments by their
+  `docket-ref` markers, and wrote nothing twice (requirement 23).
+
+The `team: {key: ..}` filter, the `id: {in}` filter and the input names of `commentCreate`, which the
+guides do not show, all worked as the schema gave them. The comment order of a connection is not
 documented, so the client sorts the comments it read by `createdAt`.
 
 ### docket calls
@@ -261,6 +276,9 @@ docket-ref: task-1/esc/esc-1
 - `tests/e2e/test_linear_client_over_http.py`: a real `docket start` with the fake model, the
   client, and a fake Linear: an issue becomes a task, the model's question becomes a comment, a
   listed user's `/answer` resolves it, and the last comment names the finished task.
+- A real workspace, by hand, 2026-11-29 (not repeatable in CI, it needs a key): the same journey
+  at `privacy = "actions"`, a second issue at `minimal` ended by `/stop`, a `/start` of a user who is
+  not listed (the config listed another id) creating no task, and a restart from an empty state.
 
 ## Implementation
 
