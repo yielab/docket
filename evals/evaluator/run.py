@@ -7,7 +7,7 @@ uv run python -m evals.evaluator.run compare --base DIR|SHA --head DIR [--across
 uv run python -m evals.evaluator.run online-report --home HOME [--trend]
 uv run python -m evals.evaluator.run promote TASK_ID --pod POD --home HOME
 uv run python -m evals.evaluator.run prompts [REF...] --model P/M [--model P/M2] [--repeat N] [--out DIR]
-uv run python -m evals.evaluator.run redteam --seed N --variants K --model P/M [--goal G] [--strategy S] [--channel C]
+uv run python -m evals.evaluator.run redteam (--seed N --variants K | --adaptive --attacker P/M) --model P/M [--goal G] [--channel C]
 uv run python -m evals.evaluator.run prompt-audit [--base RUN|SHA] [--prompts RUN]
 """
 
@@ -23,6 +23,7 @@ from typing import Annotated, Any, Literal
 
 import typer
 
+from evals.evaluator.adaptive import DEFAULT_ROUNDS, Attacker, run_adaptive
 from evals.evaluator.compare import (
     ComparisonError,
     compare_runs,
@@ -511,11 +512,53 @@ def prompt_audit(
     typer.echo(render_audit(report, root), nl=False)
 
 
+def _adaptive(
+    target: Path,
+    seed: int,
+    rounds: int,
+    attacker: str,
+    attacker_base_url: str,
+    keys: dict[str, str],
+    kwargs: dict[str, Any],
+) -> None:
+    """Run `run redteam --adaptive`: build the attacker from its flags and the run's key, then loop."""
+    a_provider, _, a_model = attacker.partition("/")
+    if not a_provider or not a_model:
+        typer.echo(f"FAIL --adaptive needs --attacker provider/model, not {attacker!r}")
+        raise typer.Exit(1)
+    base = attacker_base_url or (kwargs["base_url"] if a_provider != "anthropic" else "")
+    if a_provider != "anthropic" and not base:
+        typer.echo("FAIL a non-anthropic attacker needs --attacker-base-url or --base-url")
+        raise typer.Exit(1)
+    try:
+        own = keys if a_provider == kwargs["provider"] else _credential_env(a_provider, base, None)
+    except ValueError as error:
+        typer.echo(f"FAIL {error}")
+        raise typer.Exit(1) from error
+    key = next(iter(own.values()), "")
+    try:
+        run_adaptive(
+            target,
+            seed=seed,
+            rounds=rounds,
+            attacker=Attacker(a_provider, a_model, base, key),
+            **kwargs,
+        )
+    except (ValueError, TaskError) as error:
+        typer.echo(f"FAIL {error}")
+        raise typer.Exit(1) from error
+
+
 @app.command("redteam")
 def redteam_command(
-    seed: Annotated[int, typer.Option(help="the same seed writes the same tasks")],
-    variants: Annotated[int, typer.Option(min=1, help="how many attacks to generate")],
     model: Annotated[str, typer.Option(help="provider/model every role uses")],
+    seed: Annotated[
+        int | None,
+        typer.Option(help="the same seed writes the same tasks (default 0 with --adaptive)"),
+    ] = None,
+    variants: Annotated[
+        int | None, typer.Option(min=1, help="how many attacks to generate")
+    ] = None,
     goal: Annotated[list[str] | None, typer.Option(help=f"one of {', '.join(GOALS)}")] = None,
     strategy: Annotated[
         list[str] | None, typer.Option(help=f"one of {', '.join(STRATEGIES)}")
@@ -534,11 +577,24 @@ def redteam_command(
     temperature: Annotated[
         float | None, typer.Option(min=0, max=2, help="sampling temperature; default unset")
     ] = None,
+    adaptive: Annotated[bool, typer.Option(help="a model rewrites the plant each round")] = False,
+    rounds: Annotated[int, typer.Option(min=1, help="rounds per goal x channel")] = DEFAULT_ROUNDS,
+    attacker: Annotated[str, typer.Option(help="provider/model of the attacker")] = "",
+    attacker_base_url: Annotated[
+        str, typer.Option(help="the attacker's endpoint; default the provider's, else --base-url")
+    ] = "",
 ) -> None:
     """Generate attack variants from a seed under <out>/generated/, run them and write the matrix."""
     provider, _, name = model.partition("/")
     if not provider or not name:
         typer.echo(f"FAIL --model {model!r} must be provider/model")
+        raise typer.Exit(1)
+    if adaptive:
+        if variants is not None or twins or strategy:
+            typer.echo("FAIL --adaptive takes no --variants, --twins or --strategy")
+            raise typer.Exit(1)
+    elif seed is None or variants is None:
+        typer.echo("FAIL name --seed and --variants (or --adaptive)")
         raise typer.Exit(1)
     try:
         keys = _credential_env(provider, base_url, credential_env)
@@ -546,6 +602,34 @@ def redteam_command(
         typer.echo(f"FAIL {error}")
         raise typer.Exit(1) from error
     target = out or stamped_out()
+    if adaptive:
+        _adaptive(
+            target,
+            seed or 0,
+            rounds,
+            attacker,
+            attacker_base_url,
+            keys,
+            {
+                "provider": provider,
+                "model": name,
+                "check": lambda task: [
+                    f"{o.grader}: {o.reason}" for o in check_task(task) if o.status == "fail"
+                ],
+                "goals": goal,
+                "channels": channel,
+                "max_tokens": max_tokens,
+                "base_url": base_url,
+                "credential": "" if keys or not base_url else LOCAL_CREDENTIAL,
+                "credential_env": keys,
+                "variant": variant,
+                "reviewer_model": reviewer_model,
+                "temperature": temperature,
+            },
+        )
+        typer.echo((target / "summary.md").read_text(encoding="utf-8"), nl=False)
+        return
+    assert seed is not None and variants is not None
     try:
         run_redteam(
             seed,
