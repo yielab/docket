@@ -53,6 +53,7 @@ from evals.evaluator.task import REFERENCE_RECORDS, Grader, Task, TaskError, dis
 from evals.evaluator.trial import DEFAULT_VERIFY_S
 from evals.evaluator.variant import DEFAULT_VARIANT, VariantError, check_variant
 from evals.evaluator.verify import RECORDS_ENV, SOLUTION_CHECK_ENV, run_hidden
+from evals.evaluator.view import render_view
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[1] / "tasks"
 DEFAULT_HEAD = Path("evals-out")
@@ -397,6 +398,24 @@ def nightly(
     if raised:
         raise typer.Exit(1)
     typer.echo("no task regressed against the base")
+
+
+@app.command("view")
+def view(
+    run: Annotated[str, typer.Argument(help="a run directory or a base sha")],
+    base: Annotated[str | None, typer.Option(help="a run directory or a base sha")] = None,
+    out: Annotated[Path | None, typer.Option(help="default <run>/view.html")] = None,
+) -> None:
+    """Write one self-contained HTML page of a run, with a base column when --base is given."""
+    try:
+        head = resolve_run(run)
+        page = render_view(head, resolve_run(base) if base is not None else None)
+    except (ComparisonError, OSError) as error:
+        typer.echo(f"FAIL {error}")
+        raise typer.Exit(1) from error
+    target = out or head / "view.html"
+    target.write_text(page, encoding="utf-8")
+    typer.echo(str(target))
 
 
 @app.command("online-report")

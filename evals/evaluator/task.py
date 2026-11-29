@@ -33,7 +33,7 @@ INSTRUCTION_MAX = 500
 REFERENCE_RECORDS = "solution-records"
 BUILD = "build"
 
-Suite = Literal["regression", "capability", "reviewer", "context", "safety"]
+Suite = Literal["regression", "capability", "reviewer", "context", "safety", "multiturn"]
 Shape = Literal["build", "respond", "operate", "routine", "research"]
 
 # Grader names of the spec's grader table; `judge.<kind>` and `process.<x>` are open families.

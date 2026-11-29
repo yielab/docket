@@ -9,6 +9,9 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
+from typer.testing import CliRunner
+
+from evals.evaluator.run import app
 from evals.evaluator.view import render_view
 from evals.tests.lines import trial
 
@@ -219,3 +222,12 @@ def test_the_safety_table_appears_only_for_a_run_that_has_one(tmp_path: Path) ->
     plain = _page(_fixture(tmp_path))
     assert "attack success" in with_attack
     assert "attack success" not in plain
+
+
+def test_the_view_command_writes_the_page_beside_the_run(tmp_path: Path) -> None:
+    run = _fixture(tmp_path)
+    done = CliRunner().invoke(app, ["view", str(run), "--base", str(_base(tmp_path))])
+
+    assert done.exit_code == 0, done.output
+    page = (run / "view.html").read_text(encoding="utf-8")
+    assert _cells(page).rows == ["alpha@1", "beta@1"] and "3/3" in page

@@ -1,6 +1,6 @@
 # Test Framework
 
-**Version**: 5.9.0
+**Version**: 5.10.0
 **Status**: Active
 **Last Updated**: 2026-11-29
 
@@ -501,7 +501,7 @@ exits 1: a starved endpoint measures the machine, not the agent.
 #### Reports
 
 `summary.md` is the run's one-page figure sheet; `evals/evaluator/view.py` renders the same run for
-reading by hand. `render_view(run, base)` returns one self-contained HTML page for a run directory and,
+reading by hand. `render_view(run, base)` (the `view RUN [--base RUN] [--out FILE]` command, `<run>/view.html` by default) returns one self-contained HTML page for a run directory and,
 optionally, a base run: inline CSS and a small inline script, no external URL, no network and no
 server, so the page opens from a file and is attached to a report as it is.
 

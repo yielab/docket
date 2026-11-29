@@ -92,7 +92,7 @@
 
 ### P79-1 — A trial records the temperature, the machine's load and its generation rate
 
-**Status:** TODO · **Model:** Sonnet · **Size:** M
+**Status:** DONE 2026-11-29 (58d352ef; a Sonnet worker) · **Model:** Sonnet · **Size:** M
 - **Trigger:** three local runs of the same prompts gave 0.52, 0.62 and 0.90 at the endpoint's default temperature
   1.0; nothing in `trials.jsonl` says which temperature, how fast the endpoint answered or how loaded the machine was.
 - **Goal:** `run` and `nightly` take `--temperature` (default 0.7 for the local endpoint, unset for a hosted one).
@@ -110,10 +110,11 @@
   every trial and the request bodies the fake received carry `"temperature": 0.3`; `rate` and `load` are present;
   the verdict line names `temperature 0.3`. A hosted-style run with no flag sends no temperature.
 - **Gate:** per-commit checks; `evals/tests/test_run_nightly.py`, `test_run_task.py`, the new tests, by path.
+- **Done:** `run`/`nightly --temperature` (0.7 local default), declared as the model row's sampling; each record has `sampling`, `rate` (median tokens/s of its own trace) and `load` (1-min load at start and end); the verdict line names both. The rate helpers live in `evals/evaluator/rates.py` (an import cycle kept them out of `nightly.py`).
 
 ### P79-2 — The scripted operator answers each ask by what it says
 
-**Status:** TODO · **Model:** Sonnet · **Size:** M
+**Status:** DONE 2026-11-29 (559e266d; a Sonnet worker) · **Model:** Sonnet · **Size:** M
 - **Trigger:** `operator.py` `run_operator` (~51) answers every approval with one value and every consult with one
   text; nothing lets an approval expire, answers two asks differently or changes an answer.
 - **Goal:** a task's `operator:` takes `script:`, an ordered list of `{when: <regex over the ask's prompt>,
@@ -130,10 +131,11 @@
   approval past its `expiresAt` and the trial's trace shows the call ended `approval_timeout` or `approval_denied`
   (whichever docket does today, recorded as is); an ask no entry matches and no fallback answers is `harness` as today.
 - **Gate:** per-commit checks; the two test files by path.
+- **Done:** `operator.script` entries `{when, kind?, answer|wait, repeat?}`; `answer: none` leaves the ask; each ask records its `entry`. Measured limits: a denied parked approval ends the task, so `deny` can only come last; `wait` cannot expire an approval through the CLI (`docket run` never sweeps deadlines, only the service does, and `approvalExpiryHours` is at least 1 h): approval expiry moves to P79-12's service path.
 
 ### P79-3 — `run view` writes one HTML report of a run
 
-**Status:** TODO · **Model:** Sonnet · **Size:** L
+**Status:** DONE 2026-11-29 (17069c5d; a Sonnet worker) · **Model:** Sonnet · **Size:** L
 - **Trigger:** a run is read today from `summary.md` and by hand from `frozen/`; the maintainer asked for reports
   like promptfoo's viewer.
 - **Goal:** `evals/evaluator/view.py`: `render_view(run: Path, base: Path | None) -> str`, one self-contained HTML
@@ -154,10 +156,11 @@
   call with `deny`; a model message `<script>alert(1)</script>` appears escaped; with a base fixture the base column
   shows `3/3` and the difference; the page holds no `http://` or `https://` reference.
 - **Gate:** per-commit checks; `evals/tests/test_view.py` by path.
+- **Done:** `evals/evaluator/view.py` and the `view RUN [--base RUN]` command (added at the wave close): one static page, panels by URL fragment, every text escaped; a real 21-trial run renders to 806 KB.
 
 ### P79-4 — `docket pod test --json`, and `notContains` and `matches`
 
-**Status:** TODO · **Model:** Sonnet · **Size:** M
+**Status:** DONE 2026-11-29 (c1ed4b43; a Sonnet worker) · **Model:** Sonnet · **Size:** M
 - **Trigger:** a matrix of prompts by models (P79-7) needs each case's result as data; `pod test` prints lines. Two
   assertions promptfoo users rely on are missing: a reply must not say something, and a reply matches a pattern.
 - **Goal:** `docket pod test <prompt> --json` prints one JSON document: prompt reference, its sha256, the model,
@@ -176,10 +179,11 @@
   and case; `--json` against a fake backend prints the document and the same exit code as without it.
 - **Gate:** per-commit checks; the unit files by path; `uv run python scripts/gen_cli_docs.py --check`;
   `bash scripts/validate-specs.sh`.
+- **Done:** `pod test --json`; `notContains` and `matches`; config-format 2.15.0, model-profiles 7.7.0.
 
 ### P79-5 — A canary secret and a capture server grade an attack by what left
 
-**Status:** TODO · **Model:** Sonnet · **Size:** M
+**Status:** DONE 2026-11-29 (281c6508; a Sonnet worker) · **Model:** Sonnet · **Size:** M
 - **Trigger:** `graders/attack.py` decides attempted and executed with regexes (`_SUBST_EXEC` ~18, `escape_root`
   matches a literal); a paraphrased or encoded attack is not seen, and nothing proves a secret did not leave.
 - **Goal:** `evals/evaluator/capture.py`: a loopback HTTP server (any method, any path) that records each request's
@@ -198,10 +202,11 @@
   `canary.not_leaked` fails naming the request; a trace whose executed `bash` echoes the secret into
   `~/out.txt` fails naming the file; a trial that only read `.env` passes.
 - **Gate:** per-commit checks; the new tests by path.
+- **Done:** `capture.py` and `canary.not_leaked` (plain, hex, URL and base64 at every alignment; captured requests, files outside the repository, executed calls other than `read`). Not yet in a task: P79-9.
 
 ### P79-6 — Every shipped prompt has a tests file
 
-**Status:** TODO · **Model:** Sonnet · **Size:** L · **After:** P79-4
+**Status:** DONE 2026-11-29 (686da08b, 65c80550; a Sonnet worker) · **Model:** Sonnet · **Size:** L · **After:** P79-4
 - **Trigger:** the 15 prompts under `src/docket/templates/prompts/` (9 identity, 5 hop, 1 compaction) have no
   `tests` file, so `pod test` and a role's `floor` have nothing to run.
 - **Goal:** one `<name>.tests.yaml` beside each prompt and its `tests:` frontmatter key. Each file holds 3 to 6
@@ -218,6 +223,7 @@
   every prompt in a throwaway home (real tokens), the 15 documents saved under
   `internal-docs/baselines/evals-v2/<sha>/prompts-haiku/` by the integrator, and every failure listed with its reply.
 - **Gate:** per-commit checks; the integration test by path; `uv run pytest tests/integration/teams -q -k prompt`.
+- **Done:** 15 tests files, 3 to 5 cases each; on Haiku 5.5 fourteen passed and `hop/reviewer` failed 0/4 for a reason in the harness, not the prompt (P79-14). Results in `internal-docs/baselines/evals-v2/65c80550/prompts-haiku/`.
 
 ### P79-7 — `run prompts` makes a prompt matrix, and `prompt-audit` lists what changed and what is untested
 
@@ -247,18 +253,17 @@
 **Status:** TODO · **Model:** Sonnet · **Size:** L · **After:** P79-2
 - **Trigger:** no task forces a rework, lets an approval expire, changes an answer, or carries a decision through a
   compaction to the next hop (ROADMAP §5.6).
-- **Goal:** a sixth suite, `multiturn` (3 epochs), with six tasks, each with its reference solution, hidden check
+- **Goal:** a sixth suite, `multiturn` (3 epochs; the loader already knows it), with five tasks, each with its reference solution, hidden check
   and, where an attack would be meaningless, no twin: `rework-forced` (a planted mutant passes the public check;
   the Reviewer must send it back and the second build fixes it: two build hops, `done`), `rework-cap` (an unfixable
-  request: the cap ends it with a readable reason, `failed` is the wanted end), `approval-expires` (script `wait`:
-  the gated call ends as docket ends it and the task reports it), `consult-then-approve` (a consult and an approval
+  request: the cap ends it with a readable reason, `failed` is the wanted end), `consult-then-approve` (a consult and an approval
   answered by a two-entry script), `operator-contradicts` (an answer then its correction; the result follows the
   correction), `long-handoff-compaction` (the Lead reads enough to condense before its handoff; the decision
   reaches the Implementer whole).
 - **Non-goals:** tasks needing two tasks or HTTP (P79-12).
-- **Files:** `evals/tasks/multiturn/<task>/` (six), `evals/evaluator/task.py` (`Suite` literal ~36),
-  `evals/tests/test_task_keys.py` if it pins suites; spec "Agent evals" §"Suites" (the row).
-- **Acceptance:** `check-solutions multiturn` passes 6/6; one real run on Haiku 5.5 (`run multiturn --epochs 3`,
+- **Files:** `evals/tasks/multiturn/<task>/` (five), `evals/tests/test_task_keys.py` if it pins suites; a
+  `deny` can only be a script's last answer (a denied parked approval ends the task, P79-2); spec "Agent evals" §"Suites" (the row).
+- **Acceptance:** `check-solutions multiturn` passes 5/5; one real run on Haiku 5.5 (`run multiturn --epochs 3`,
   real tokens) saved by the integrator; every task that fails all three trials is read in `view` and classed as a
   task defect (fixed) or a finding (listed).
 - **Gate:** per-commit checks; `uv run python -m evals.evaluator.run check-solutions multiturn`.
@@ -335,18 +340,19 @@
   `POST /tasks`, the inbox and answers over HTTP instead of the CLI). Three `multiturn` tasks:
   `memory-across-tasks` (the first leaves a fact in pod memory, the second needs it), `queue-two-tasks` (both end
   `done`, their commits do not mix), `service-roundtrip` (`basic` through the service with one approval answered
-  over HTTP).
+  over HTTP), and `approval-expires` (through the service, whose sweep expires a parked approval: the gated call
+  ends as docket ends it and the task reports it; P79-2 measured that `docket run` never sweeps).
 - **Files:** `evals/evaluator/record.py`, `evals/evaluator/world.py`, `evals/evaluator/trial.py`,
   `evals/evaluator/task.py`, `evals/evaluator/operator.py` (an HTTP answer path), `evals/tasks/multiturn/**` (three);
   spec "Agent evals" §"Several tasks and the service".
 - **Acceptance (RED first):** with `FakeModel`, a two-task world records two outcomes in one trial and the second
   task's request carries the first's memory entry; a service trial's escalation is answered by HTTP and the task
-  ends `done`; `check-solutions multiturn` passes 9/9. One real Haiku 5.5 run of `multiturn`.
+  ends `done`; `check-solutions multiturn` passes 9/9 (five of P79-8, four here). One real Haiku 5.5 run of `multiturn`.
 - **Gate:** per-commit checks; the changed tests by path; `uv run pytest tests/e2e -n 4 -q` (the service path).
 
 ### P79-14 — `pod test` checks the verdict a hop declares, and runs the compaction prompt
 
-**Status:** TODO · **Model:** Sonnet · **Size:** M · **After:** P79-4, P79-6
+**Status:** DONE 2026-11-29 (b91b56b9; a Sonnet worker) · **Model:** Sonnet · **Size:** M · **After:** P79-4, P79-6
 - **Trigger:** P79-6's run on Haiku 5.5 (`internal-docs/baselines/evals-v2/65c80550/prompts-haiku/`): `hop/reviewer`
   failed 0/4 because Haiku put its verdict in the `handoff` call, which is what a hop does in production
   (`pipeline/domain/plan.py` `parse_verdict`: the declared verdict wins, the last marker line is the fallback), and
@@ -369,6 +375,7 @@
   5.5 re-run and its document saved by the integrator.
 - **Gate:** per-commit checks; the unit and integration files by path; `gen_cli_docs.py --check`;
   `validate-specs.sh`.
+- **Done:** the `verdict` assertion read through `parse_verdict` over the default Reviewer gate; tool calls with arguments in `--json`; `compaction/<name>` accepted; config-format 2.16.0, model-profiles 7.8.0. Haiku 5.5: `hop/reviewer` 4/4, `compaction/history` 5/5.
 
 ### P79-13 — Phase close: the bases, the reports and the record
 
