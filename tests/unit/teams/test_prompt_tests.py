@@ -31,11 +31,11 @@ class _Model:
         return self._responses.pop(0)
 
 
-def _say(text: str, *calls: str, out: int = 0) -> ChatResponse:
+def _say(text: str, *calls: str, out: int = 0, args: str = "{}") -> ChatResponse:
     message = ChatMessage(
         role="assistant",
         content=text,
-        tool_calls=[ToolCall(id=f"c{i}", name=n, arguments="{}") for i, n in enumerate(calls)],
+        tool_calls=[ToolCall(id=f"c{i}", name=n, arguments=args) for i, n in enumerate(calls)],
     )
     return ChatResponse(ok=True, message=message, usage=TokenUsage(output_tokens=out))
 
@@ -183,7 +183,7 @@ def test_each_case_keeps_its_assertions_reply_tokens_and_tool_calls(tmp_path: Pa
 
     (case,) = outcome.details
     assert (case.name, case.result, case.output_tokens) == ("approves", "pass", 7)
-    assert case.tool_calls == ("handoff",)
+    assert [(c.name, c.arguments) for c in case.tool_calls] == [("handoff", {})]
     assert case.reply == ("APPROVE " + "x" * 3000)[:2000]
     assert case.error is None
     assert [(a.kind, a.value, a.result) for a in case.assertions] == [
@@ -237,3 +237,62 @@ def test_a_record_is_kept_per_model_and_hash() -> None:
     }
     assert pt.recorded("local/m", "def") is not None
     assert pt.recorded("other/m", "abc") is None
+
+
+def _verdict_case(tmp_path: Path, pattern: str) -> list[pt.PromptCase]:
+    body = f"cases:\n  - input: x\n    assert:\n      - verdict: '{pattern}'\n"
+    return pt.load_cases(_tests(tmp_path, body))
+
+
+def test_a_verdict_declared_in_the_handoff_call_passes_with_no_reply_text(tmp_path: Path) -> None:
+    model = _Model(_say("", "handoff", args='{"summary": "ok", "verdict": "APPROVE"}'))
+
+    outcome = pt.run_cases("s", _verdict_case(tmp_path, "^APPROVE$"), model, handoff=True)
+
+    assert outcome.result == "pass"
+    (call,) = outcome.details[0].tool_calls
+    assert (call.name, call.arguments) == ("handoff", {"summary": "ok", "verdict": "APPROVE"})
+    assert outcome.details[0].as_json()["toolCalls"] == [
+        {"name": "handoff", "arguments": {"summary": "ok", "verdict": "APPROVE"}}
+    ]
+
+
+def test_the_declared_verdict_wins_over_the_last_line_of_the_reply(tmp_path: Path) -> None:
+    model = _Model(_say("REQUEST-CHANGES", "handoff", args='{"verdict": "approve"}'))
+
+    assert pt.run_cases("s", _verdict_case(tmp_path, "^APPROVE$"), model).result == "pass"
+
+
+def test_a_verdict_is_read_from_the_last_marker_line_of_the_reply(tmp_path: Path) -> None:
+    model = _Model(_say("reasons\n**REQUEST-CHANGES**"), _say("APPROVE"))
+
+    cases = _verdict_case(tmp_path, "REQUEST")
+
+    assert pt.run_cases("s", cases, model).result == "pass"
+    failed = pt.run_cases("s", cases, model)
+    assert failed.result == "fail"
+    assert "does not match 'REQUEST'" in failed.details[0].assertions[0].reason
+
+
+def test_an_exchange_with_no_verdict_fails_a_verdict_assertion(tmp_path: Path) -> None:
+    model = _Model(_say("looks fine to me", "handoff", args='{"summary": "fine"}'))
+
+    outcome = pt.run_cases("s", _verdict_case(tmp_path, "APPROVE"), model, handoff=True)
+
+    assert outcome.result == "fail"
+    assert "no verdict" in (outcome.details[0].assertions[0].reason or "")
+
+
+def test_a_tool_calls_arguments_are_cut_at_2000_characters(tmp_path: Path) -> None:
+    long = "y" * 3000
+    model = _Model(_say("r", "handoff", args=f'{{"summary": "{long}", "n": 3}}'))
+
+    (case,) = pt.run_cases("s", _verdict_case(tmp_path, "x"), model).details
+
+    (call,) = case.tool_calls
+    assert call.arguments == {"summary": "y" * 2000, "n": "3"}
+
+
+def test_a_verdict_that_is_not_a_regular_expression_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(pt.PromptTestsError, match="verdict is not a regular expression"):
+        _verdict_case(tmp_path, "(")

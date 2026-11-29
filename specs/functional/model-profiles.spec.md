@@ -1,9 +1,9 @@
 # Model Policy Specification
 
-**Version**: 7.7.0
+**Version**: 7.8.0
 **Status**: Complete. A pipeline step's `model:` sits above the role policy for one hop and is
 never persisted (see "Where a member's model comes from" requirement 3).
-**Last Updated**: 2026-11-27
+**Last Updated**: 2026-11-29
 
 ## Purpose
 
@@ -514,7 +514,8 @@ directly — see "Provider catalog" below.
    7). A hop's instruction **MUST** be resolved with the class of the model that hop runs on.
 2. A role **MAY** declare a `floor`: a list of prompt references `<layer>/<name>` whose `tests`
    files a model must pass to run that role (role-archetypes.spec.md). `docket pod test
-   <layer>/<name> [--model <model>] [--pod <pod>] [--force]` **MUST** resolve the prompt for the
+   <layer>/<name> [--model <model>] [--pod <pod>] [--force]` (the layer is `identity`, `task`, `hop` or
+   `compaction`) **MUST** resolve the prompt for the
    model's class, run its `tests` file against the model through the same chat backend a hop uses
    (`client_for`), print one line per case, and exit `0` on `pass`, `1` on `fail` and `2` when the
    prompt has no `tests` file or no backend can be built for the model. Without `--model` the model
@@ -523,7 +524,9 @@ directly — see "Provider catalog" below.
    nothing else on stdout: `{"prompt": <ref>, "sha256": <hash>, "model": <model>, "result":
    "pass" | "fail", "recorded": <bool>, "cases": [...]}`, each case `{"name", "result", "assertions":
    [{"kind", "value", "result", "reason"}], "outputTokens", "reply", "toolCalls", "error"}` where
-   `reply` is the first 2,000 characters of the reply text, `toolCalls` the names of its tool calls,
+   `reply` is the first 2,000 characters of the reply text, `toolCalls` its tool calls as `{"name",
+   "arguments"}` (`arguments` a mapping of each argument's name to its value, a string cut at 2,000
+   characters and any other value as its JSON text cut the same way),
    `reason` null for an assertion that held and `error` null unless the model call failed. A run
    that reads a record (requirement 3) calls no model, so its document has `"recorded": true` and
    `"cases": null`. The exit codes are the same with and without `--json`.

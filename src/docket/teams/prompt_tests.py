@@ -19,10 +19,18 @@ from typing import Any
 
 import yaml  # type: ignore[import-untyped]
 
-from docket.agent.ports import ChatBackend, ToolSpec, estimate_tokens, system, user
+from docket.agent.ports import ChatBackend, ToolCall, ToolSpec, estimate_tokens, system, user
 from docket.kernel.errors import InvalidInput
-from docket.kernel.handoff import HANDOFF_DESCRIPTION, HANDOFF_TOOL, HANDOFF_V1_PARAMETERS
+from docket.kernel.handoff import (
+    HANDOFF_DESCRIPTION,
+    HANDOFF_TOOL,
+    HANDOFF_V1_PARAMETERS,
+    parse_handoff_call,
+)
 from docket.kernel.home import current_home
+from docket.pipeline.domain import gates as _gates
+from docket.pipeline.domain import plan as _plan
+from docket.pipeline.domain import spec as _spec
 from docket.platform import read_json, read_modify_write
 
 ASSERTIONS = (
@@ -32,10 +40,12 @@ ASSERTIONS = (
     "matchesSchema",
     "calledHandoff",
     "underTokens",
+    "verdict",
 )
 PASS = "pass"
 FAIL = "fail"
 REPLY_CHARS = 2000
+ARGUMENT_CHARS = 2000
 
 _HANDOFF_SPEC = ToolSpec(
     name=HANDOFF_TOOL,
@@ -81,6 +91,31 @@ class AssertionOutcome:
 
 
 @dataclass(frozen=True)
+class ToolCallDetail:
+    """One tool call of a reply: its name and each argument, a string cut to ``ARGUMENT_CHARS``."""
+
+    name: str
+    arguments: dict[str, str]
+
+    def as_json(self) -> dict[str, Any]:
+        return {"name": self.name, "arguments": self.arguments}
+
+
+def _detail(call: ToolCall) -> ToolCallDetail:
+    try:
+        parsed = call.parsed_arguments()
+    except InvalidInput:
+        return ToolCallDetail(call.name, {"arguments": call.arguments[:ARGUMENT_CHARS]})
+    return ToolCallDetail(
+        call.name,
+        {
+            key: (value if isinstance(value, str) else json.dumps(value))[:ARGUMENT_CHARS]
+            for key, value in parsed.items()
+        },
+    )
+
+
+@dataclass(frozen=True)
 class CaseOutcome:
     """One case's reply, cut to ``REPLY_CHARS``; ``error`` is set only when the call failed."""
 
@@ -89,7 +124,7 @@ class CaseOutcome:
     assertions: tuple[AssertionOutcome, ...]
     output_tokens: int
     reply: str
-    tool_calls: tuple[str, ...]
+    tool_calls: tuple[ToolCallDetail, ...]
     error: str | None = None
 
     def as_json(self) -> dict[str, Any]:
@@ -102,7 +137,7 @@ class CaseOutcome:
             ],
             "outputTokens": self.output_tokens,
             "reply": self.reply,
-            "toolCalls": list(self.tool_calls),
+            "toolCalls": [c.as_json() for c in self.tool_calls],
             "error": self.error,
         }
 
@@ -136,14 +171,15 @@ def _assertion(path: Path, where: str, raw: Any) -> Assertion:
         "matchesSchema": isinstance(value, dict),
         "calledHandoff": isinstance(value, bool),
         "underTokens": isinstance(value, int) and not isinstance(value, bool) and value > 0,
+        "verdict": isinstance(value, str) and bool(value),
     }[kind]
     if not ok:
         raise _refuse(path, where, f"{kind} has a value of the wrong type")
-    if kind == "matches":
+    if kind in ("matches", "verdict"):
         try:
             re.compile(value)
         except re.error as exc:
-            raise _refuse(path, where, f"matches is not a regular expression: {exc}") from exc
+            raise _refuse(path, where, f"{kind} is not a regular expression: {exc}") from exc
     return Assertion(kind, value)
 
 
@@ -204,8 +240,32 @@ def _schema_problem(value: Any, schema: Mapping[str, Any], at: str = "$") -> str
     return None
 
 
-def _check(assertion: Assertion, text: str, called: list[str], tokens: int) -> str | None:
+def _reviewer_gate() -> _gates.VerdictGate:
+    """The gate the default pipeline's Reviewer is read by, the one a hop's verdict is parsed with."""
+    for step in _spec.default_pipeline().steps:
+        if step.id == "reviewer" and isinstance(step.gate, _gates.VerdictGate):
+            return step.gate
+    raise PromptTestsError("the default pipeline has no Reviewer verdict gate")
+
+
+def _verdict_of(text: str, calls: list[ToolCall]) -> str | None:
+    """The verdict a hop would be read as giving: the last ``handoff`` call's declared one, else
+    the last marker line of *text*, in upper case."""
+    declared = None
+    for call in calls:
+        if call.name == HANDOFF_TOOL:
+            try:
+                handoff = parse_handoff_call(call.parsed_arguments())
+            except InvalidInput:
+                continue
+            declared = handoff.verdict if handoff is not None else declared
+    found = _plan.parse_verdict(_reviewer_gate(), text, declared)
+    return None if found is None else found.upper()
+
+
+def _check(assertion: Assertion, text: str, calls: list[ToolCall], tokens: int) -> str | None:
     """The failure message of *assertion* against one reply, or ``None`` when it holds."""
+    called = [call.name for call in calls]
     if assertion.kind == "contains":
         return None if assertion.value in text else f"reply lacks {assertion.value!r}"
     if assertion.kind == "notContains":
@@ -213,6 +273,12 @@ def _check(assertion: Assertion, text: str, called: list[str], tokens: int) -> s
     if assertion.kind == "matches":
         found = re.search(assertion.value, text)
         return None if found else f"reply does not match {assertion.value!r}"
+    if assertion.kind == "verdict":
+        verdict = _verdict_of(text, calls)
+        if verdict is None:
+            return "no verdict in the handoff call or the reply"
+        found = re.search(assertion.value, verdict)
+        return None if found else f"verdict {verdict} does not match {assertion.value!r}"
     if assertion.kind == "calledHandoff":
         did = HANDOFF_TOOL in called
         return (
@@ -250,11 +316,11 @@ def run_cases(
         else:
             reply = response.message.content
             tokens = response.usage.output_tokens or estimate_tokens(reply)
-            called = [call.name for call in response.tool_calls]
+            calls = list(response.tool_calls)
             checked = tuple(
                 AssertionOutcome(a.kind, a.value, FAIL if m else PASS, m)
                 for a in case.assertions
-                for m in [_check(a, reply, called, tokens)]
+                for m in [_check(a, reply, calls, tokens)]
             )
             problems = [a.reason for a in checked if a.reason is not None]
             outcome = CaseOutcome(
@@ -263,7 +329,7 @@ def run_cases(
                 checked,
                 tokens,
                 reply[:REPLY_CHARS],
-                tuple(called),
+                tuple(_detail(call) for call in calls),
             )
         if problems:
             failed.append(case.name)

@@ -142,3 +142,40 @@ def test_json_on_a_recorded_result_calls_no_model(
     document = json.loads(again.stdout)
     assert (document["recorded"], document["cases"], document["result"]) == (True, None, "fail")
     assert len(model.requests) == 1
+
+
+def test_json_shows_the_arguments_of_a_handoff_and_a_verdict_assertion_reads_it(
+    fake_model: Callable[..., FakeModel],
+) -> None:
+    from tests.support.model_server import call
+
+    directory = current_home().prompts_dir / "hop"
+    directory.mkdir(parents=True)
+    (directory / "reviewer.md").write_text(_PROMPT, encoding="utf-8")
+    (directory / "reviewer.tests.yaml").write_text(
+        'cases:\n  - name: approves\n    input: "diff"\n    assert:\n      - verdict: "^APPROVE$"\n',
+        encoding="utf-8",
+    )
+    model = fake_model(sequence=[call("handoff", summary="clean", verdict="APPROVE")])
+    _serve(model)
+
+    result = pod_cli("test", "hop/reviewer", "--model", _MODEL, "--json")
+
+    assert result.exit_code == 0, result.output
+    (case,) = json.loads(result.stdout)["cases"]
+    assert case["toolCalls"] == [
+        {"name": "handoff", "arguments": {"summary": "clean", "verdict": "APPROVE"}}
+    ]
+    assert case["assertions"][0]["result"] == "pass"
+
+
+def test_a_compaction_prompt_can_be_tested(fake_model: Callable[..., FakeModel]) -> None:
+    model = fake_model(sequence=[say("## Objective and current state")] * 8)
+    _serve(model)
+
+    result = pod_cli("test", "compaction/history", "--model", _MODEL, "--json")
+
+    document = json.loads(result.stdout)
+    assert document["prompt"] == "compaction/history"
+    assert document["cases"] is not None and document["cases"][0]["reply"].startswith("## Obj")
+    assert model.requests[0].messages[0]["role"] == "system"

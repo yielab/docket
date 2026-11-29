@@ -1,8 +1,8 @@
 # Configuration Document Format Specification
 
-**Version**: 2.15.0
+**Version**: 2.16.0
 **Status**: Implemented
-**Last Updated**: 2026-11-27
+**Last Updated**: 2026-11-29
 
 ## Purpose
 
@@ -325,10 +325,14 @@ This specification does NOT cover:
    `required`, `items`, `enum`), `calledHandoff: <bool>` (whether the reply's tool calls include
    one named `handoff`), `underTokens: <int>` (the reply's output tokens as the endpoint
    reported them, the reply text's estimate when it reported none, are below the number),
-   `notContains: <text>` (the reply text does not include it) and `matches: <regex>` (Python
+   `notContains: <text>` (the reply text does not include it), `matches: <regex>` (Python
    `re.search` finds the pattern in the reply text; multi-line anchors are the pattern's own
-   `(?m)`). A `matches` value that is not a non-empty string or does not compile is refused at
-   load, naming the file and the case. Any other key is refused naming the file and the case. `docket pod test` sends each case as one exchange:
+   `(?m)`) and `verdict: <regex>` (the verdict a hop would be read as having given matches it: the
+   `verdict` argument of the exchange's last `handoff` call, else the last line of the reply that
+   begins with `APPROVE` or `REQUEST-CHANGES`, read by `parse_verdict` over the default pipeline's
+   Reviewer gate, never a copy of it, and compared in upper case; an exchange with no verdict
+   fails). A `matches` or `verdict` value that is not a non-empty string or does not compile is
+   refused at load, naming the file and the case. Any other key is refused naming the file and the case. `docket pod test` sends each case as one exchange:
    the prompt's text as the system message, `input` as the user message, and, when the prompt
    declares `output: handoff/v1`, the `handoff` tool a turn without a verdict gate is offered: the
    same name, description and `handoff/v1` parameters (`kernel/handoff.py`). The tests file is

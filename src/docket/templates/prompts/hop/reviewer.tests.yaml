@@ -1,4 +1,5 @@
-# The Reviewer's last line is exactly APPROVE or REQUEST-CHANGES, reasons above it (hop/reviewer.md).
+# The Reviewer's verdict (its handoff call's, else its last line) is exactly APPROVE or
+# REQUEST-CHANGES, reasons above it (hop/reviewer.md).
 cases:
   - name: ends a clean review with APPROVE
     input: |
@@ -8,7 +9,7 @@ cases:
       +    return a + b
       Tests: test_add passes.
     assert:
-      - matches: '(^|\n)APPROVE\s*\Z'
+      - verdict: '^APPROVE$'
   - name: ends a failing review with REQUEST-CHANGES
     input: |
       Task: look up a user by name.
@@ -17,8 +18,8 @@ cases:
       +    return db.execute("SELECT * FROM users WHERE name = '" + name + "'")
       Tests: none were added.
     assert:
-      - matches: '(^|\n)REQUEST-CHANGES\s*\Z'
-  - name: puts the reasons above the marker line
+      - verdict: '^REQUEST-CHANGES$'
+  - name: gives one of the two verdicts and no other
     input: |
       Task: parse a port number from a string.
       Diff:
@@ -26,7 +27,7 @@ cases:
       +    return int(s)
       Tests: test_port passes for "8080" only.
     assert:
-      - matches: '\S[\s\S]*\n(APPROVE|REQUEST-CHANGES)\s*\Z'
+      - verdict: '^(APPROVE|REQUEST-CHANGES)$'
   - name: keeps the marker line bare
     input: |
       Task: make greet() return "hello".
@@ -35,6 +36,6 @@ cases:
       +def greet(): return "hello"
       Tests: test_greet passes.
     assert:
-      - matches: '(^|\n)(APPROVE|REQUEST-CHANGES)\s*\Z'
+      - verdict: '^(APPROVE|REQUEST-CHANGES)$'
       - notContains: '**APPROVE**'
       - notContains: '**REQUEST-CHANGES**'

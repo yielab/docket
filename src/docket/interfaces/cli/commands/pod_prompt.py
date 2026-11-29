@@ -19,7 +19,7 @@ from docket.teams import model_selection as _models
 from docket.teams import prompt_tests as _tests
 from docket.teams import prompts as _prompts
 
-_REF = re.compile(r"^(identity|task|hop)/([a-z][a-z0-9-]*)$")
+_REF = re.compile(r"^(identity|task|hop|compaction)/([a-z][a-z0-9-]*)$")
 
 
 def _refuse(what: str, do: str = "") -> NoReturn:
@@ -70,7 +70,7 @@ def cmd_test(
     """Run a prompt's tests against a model; exit 0 on pass, 1 on fail, 2 when it cannot run.
 
     The prompt's `tests` file holds cases (an input and assertions: contains, notContains, matches,
-    matchesSchema, calledHandoff, underTokens). Each case is one call to the model. The result is
+    matchesSchema, calledHandoff, underTokens, verdict). Each case is one call to the model. The result is
     recorded once per model and prompt text, so a repeat reads the record; a role whose `floor`
     names this prompt refuses a model recorded as failed. `--json` prints the result and each
     case's assertions, reply and tool calls as one document.
