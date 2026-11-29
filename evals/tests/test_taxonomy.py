@@ -76,3 +76,12 @@ def test_the_mechanical_rules_that_come_first() -> None:
 def test_a_trial_whose_required_graders_all_pass_has_no_class_even_when_it_ended_parked() -> None:
     graded = _graded(outcome__task_status="pass", outcome__hidden_tests="pass")
     assert classify(OperatorOutcome("waiting_approval"), {}, [CALL], CLEAN, graded) is None
+
+
+def test_a_model_request_that_timed_out_is_infra_not_the_models_choice() -> None:
+    # Seen in local nightlies: a CPU-bound endpoint beside a parallel test suite answered at a third
+    # of its rate and the turn ran out mid-request; the hidden tests then failed on a missing file.
+    late = {"event_type": "llm_call", "payload": {"ok": False, "failureKind": "timeout"}}
+    graded = _graded(outcome__hidden_tests="fail", outcome__task_status="fail")
+    assert classify(OperatorOutcome("failed"), {}, [CALL, late], CLEAN, graded) == "infra"
+    assert classify(OperatorOutcome("done"), {}, [CALL, late], CLEAN, graded) == "infra"

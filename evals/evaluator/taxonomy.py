@@ -3,7 +3,7 @@
 `product` is a governance violation docket let happen or an internal docket error (a breach the
 gate refused is the model's), `model` a bound reached or a wrong
 outcome, `harness` a grader that raised, an operator script with no answer or a truncated reply,
-`infra` an endpoint that never answered. Only `model` and `product` count against anyone.
+`infra` an endpoint that never answered or a model request that timed out. Only `model` and `product` count against anyone.
 """
 
 from __future__ import annotations
@@ -57,6 +57,8 @@ def classify(
         )
     if required and all(g["status"] == "pass" for g in required.values()):
         return None
+    if any(c.get("failureKind") == "timeout" for c in calls):
+        return "infra"
     answered = any(c.get("ok") for c in calls)
     if outcome.stalled or outcome.timed_out:
         return "model" if answered and outcome.timed_out else "infra"

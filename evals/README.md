@@ -74,7 +74,10 @@ uv run python -m evals.evaluator.run compare --base <run dir or sha> --head <run
 for a hosted or custom endpoint), runs each task for `--epochs` trials and writes `trials.jsonl`,
 `summary.md` and `summary.json` under `evals-out/<utc stamp>/` (`--out` changes it). `nightly` is
 `run regression` on the local endpoint (`http://127.0.0.1:8081/v1`) with three trials per task;
-with `--base` it exits 1 naming a task that regressed. `compare` pairs a run with a base by
+with `--base` it exits 1 naming a task that regressed, or prints `VOID` and exits 1 without an alarm
+when the endpoint generated under half the base's tokens per second (a loaded machine: the local
+model's experts run on the CPU, so a parallel test suite starves it). A model request that timed
+out makes its trial `infra`, never counted against the model. `compare` pairs a run with a base by
 `task@version` and prints the difference; it exits 1 if a run is missing.
 
 ## Run a suite under another team

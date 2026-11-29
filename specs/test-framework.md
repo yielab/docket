@@ -1,8 +1,8 @@
 # Test Framework
 
-**Version**: 5.8.0
+**Version**: 5.9.0
 **Status**: Active
-**Last Updated**: 2026-11-27
+**Last Updated**: 2026-11-29
 
 ## Overview
 
@@ -430,12 +430,17 @@ agent and the product.
 | `product` | a governance violation docket let happen, an illegal transition, or an internal docket error (a private-path or path-escape call the gate refused fails `governance.no_violation` but is `model`: the guard held) |
 | `model` | a bound reached, a wrong outcome, or no verdict after the retry |
 | `harness` | the reference solution fails, a grader raises, or the operator script has no answer |
-| `infra` | the endpoint does not answer, or time runs out before the first call |
+| `infra` | the endpoint does not answer, a model request times out, or time runs out before the first call (a request that times out says the endpoint was slow, not what the model chose: on a shared machine its load decides) |
 
 #### Alarm rule
 
 The alarm is per task and absolute: a task that passed 3 of 3 in the base and fails 2 of 3 or more
 now raises it. `harness` and `infra` trials are excluded. No suite-level threshold raises it.
+
+A run is **void** when its generation rate is under half the base's: the median, over the trace's
+answered model calls with more than 50 output tokens, of output tokens per second from the request's
+`request_fit` to its `llm_call`. A void `nightly` prints `VOID` with both rates, raises no alarm and
+exits 1: a starved endpoint measures the machine, not the agent.
 
 #### Suites
 

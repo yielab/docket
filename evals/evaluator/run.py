@@ -39,9 +39,11 @@ from evals.evaluator.nightly import (
     NIGHTLY_EPOCHS,
     NIGHTLY_SUITE,
     alarms,
+    generation_rate,
     run_suite,
     stamped_out,
     unpaired,
+    void_line,
 )
 from evals.evaluator.online import HomeError, online_report
 from evals.evaluator.promote import DEFAULT_OUT, PromoteError, promote
@@ -333,8 +335,8 @@ def nightly(
     variant: VariantOption = DEFAULT_VARIANT,
     reviewer_model: ReviewerModelOption = "",
 ) -> None:
-    """Run `regression` on the local endpoint at this commit; exit 1 naming a task that regressed
-    or a base that ran another team variant."""
+    """Run `regression` on the local endpoint at this commit; exit 1 naming a task that regressed,
+    a base that ran another team variant, or a void run (under half the base's generation rate)."""
     base_records: list[dict[str, Any]] | None = None
     if base is not None:
         try:
@@ -369,6 +371,11 @@ def nightly(
     if base_records is None:
         typer.echo("no base given: nothing to alarm against")
         return
+    base_rate = generation_rate(resolve_run(base)) if base is not None else None
+    void = void_line(generation_rate(target), base_rate)
+    if void is not None:
+        typer.echo(void)
+        raise typer.Exit(1)
     for note in unpaired(head, base_records):
         typer.echo(note)
     raised = alarms(head, base_records)

@@ -6,6 +6,8 @@ functions over `trials.jsonl` records, so the alarm is tested without one.
 
 from __future__ import annotations
 
+import json
+import statistics
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -28,6 +30,8 @@ NIGHTLY_EPOCHS = 3
 DEFAULT_MAX_TOKENS = 8192
 BASE_MIN_TRIALS = 3
 ALARM_FAILS = 2
+RATE_MIN_TOKENS = 50
+VOID_RATIO = 0.5
 
 
 @dataclass(frozen=True)
@@ -94,6 +98,46 @@ def unpaired(head_records: Sequence[Record], base_records: Sequence[Record]) -> 
         else:
             notes.append(f"left out: {key} is not in the base")
     return notes
+
+
+def _stamp(event: Mapping[str, Any]) -> datetime:
+    return datetime.fromisoformat(str(event.get("ts_us") or event["ts"]))
+
+
+def _call_rates(trace: Path) -> list[float]:
+    """Output tokens per second of each answered call over *RATE_MIN_TOKENS*, timed from the
+    `request_fit` before it."""
+    rates: list[float] = []
+    asked: datetime | None = None
+    for line in trace.read_text(encoding="utf-8").splitlines():
+        event = json.loads(line)
+        kind = event.get("event_type")
+        if kind == "request_fit":
+            asked = _stamp(event)
+        elif kind == "llm_call" and asked is not None:
+            payload = event.get("payload", {})
+            seconds = (_stamp(event) - asked).total_seconds()
+            tokens = int(payload.get("outputTokens") or 0)
+            if payload.get("ok") and tokens > RATE_MIN_TOKENS and seconds > 0:
+                rates.append(tokens / seconds)
+            asked = None
+    return rates
+
+
+def generation_rate(run: Path) -> float | None:
+    """The run's median output tokens per second over its frozen traces, `None` with no sample."""
+    rates = [r for trace in sorted(run.glob("frozen/*/trace.jsonl")) for r in _call_rates(trace)]
+    return statistics.median(rates) if rates else None
+
+
+def void_line(head_rate: float | None, base_rate: float | None) -> str | None:
+    """`VOID ...` when the head generated under half the base's rate, else `None`."""
+    if head_rate is None or base_rate is None or head_rate >= VOID_RATIO * base_rate:
+        return None
+    return (
+        f"VOID the endpoint generated {head_rate:.1f} tokens/s against the base's {base_rate:.1f}:"
+        " this run measured a loaded machine, not the agent; no alarm is raised"
+    )
 
 
 def run_suite(

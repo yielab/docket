@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
-from evals.evaluator.nightly import alarms, unpaired
+from evals.evaluator.nightly import alarms, generation_rate, unpaired, void_line
 from evals.evaluator.run import app
 from evals.tests.conftest import CHECKED_POD, FIXED, TaskBuilder
 from evals.tests.lines import trial
@@ -426,3 +426,62 @@ def test_nightly_refuses_a_base_of_another_variant_before_running(
 
     assert done.exit_code == 1 and "solo-gate" in done.output and "team" in done.output
     assert not out.exists()
+
+
+def _frozen_trace(run: Path, label: str, calls: list[tuple[float, int]]) -> None:
+    """A frozen trace with one `request_fit` -> `llm_call` pair per (seconds, output tokens)."""
+    events = []
+    for seconds, tokens in calls:
+        events.append({"event_type": "request_fit", "ts_us": "2026-11-29T10:00:00.000000Z"})
+        stamp = f"2026-11-29T10:00:{seconds:09.6f}Z"
+        payload = {"ok": True, "outputTokens": tokens}
+        events.append({"event_type": "llm_call", "ts_us": stamp, "payload": payload})
+    trace = run / "frozen" / label / "trace.jsonl"
+    trace.parent.mkdir(parents=True, exist_ok=True)
+    trace.write_text("".join(json.dumps(e) + "\n" for e in events), encoding="utf-8")
+
+
+def test_the_generation_rate_is_the_median_over_answered_calls_of_more_than_fifty_tokens(
+    tmp_path: Path,
+) -> None:
+    _frozen_trace(tmp_path, "a-v1-e0", [(10.0, 150), (10.0, 100), (1.0, 40)])
+    _frozen_trace(tmp_path, "a-v1-e1", [(5.0, 100)])
+    assert generation_rate(tmp_path) == pytest.approx(15.0)
+    assert generation_rate(tmp_path / "missing") is None
+
+
+def test_a_run_under_half_the_bases_rate_is_void_and_one_above_is_not() -> None:
+    line = void_line(5.1, 16.1)
+    assert line is not None and line.startswith("VOID") and "5.1" in line and "16.1" in line
+    assert void_line(9.0, 16.1) is None
+    assert void_line(None, 16.1) is None and void_line(5.0, None) is None
+
+
+def test_a_void_nightly_raises_no_alarm_and_exits_one(
+    make_task: TaskBuilder, tmp_path: Path
+) -> None:
+    root = _tree(make_task)
+    base = write_run(tmp_path / "base", tasks({"fix-add@1": 3}))
+    _frozen_trace(base, "fix-add-v1-e0", [(0.000001, 10**9)])
+    out = tmp_path / "out"
+    script = {**_lazy_script(), "lead": [say("Plan: leave it. " + "word " * 100)]}
+    with FakeModel(script=script, repeat_last=True) as model:
+        done = runner.invoke(
+            app,
+            [
+                "nightly",
+                "--root",
+                str(root),
+                "--base",
+                str(base),
+                "--out",
+                str(out),
+                "--base-url",
+                model.base_url,
+                "--epochs",
+                "2",
+            ],
+        )
+
+    assert done.exit_code == 1, done.output
+    assert "VOID" in done.output and "ALARM" not in done.output
