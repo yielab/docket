@@ -193,9 +193,14 @@ def test_a_consult_then_an_approval_are_answered_by_the_two_script_entries(tmp_p
     assert [(a["kind"], a["entry"]) for a in record.asks] == [("consult", 0), ("approval", 1)]
 
 
-def test_a_correction_after_an_answer_is_what_the_lead_plans_from(tmp_path: Path) -> None:
-    script = {
-        "lead": [say("Plan: wait for the figure."), say("Plan: 25.")],
+def test_a_correction_after_an_option_answer_is_what_the_lead_plans_from(tmp_path: Path) -> None:
+    ask = "CHECKPOINT-ONE: which batch size should the nightly export use?"
+    script: dict[str, list[Step]] = {
+        "lead": [
+            _consult(ask, ("fifty", "50 rows"), ("hundred", "100 rows")),
+            say("Plan: wait for the figure."),
+            say("Plan: 25."),
+        ],
         "implementer": [write_file("src/batcher.py", BATCHER), say("BATCH_SIZE is 25.")],
     }
     (task,) = [t for t in _suite() if t.id == "operator-contradicts"]
@@ -208,11 +213,9 @@ def test_a_correction_after_an_answer_is_what_the_lead_plans_from(tmp_path: Path
 
     assert record.status == "done", record.reason
     assert record.passed, record.graders
-    assert all("consult" not in r.tools for r in model.by_role("lead"))
     assert [(a["kind"], a["entry"]) for a in record.asks] == [("consult", 0), ("consult", 1)]
-    assert plan.index("A: Use a batch size of 50") < plan.index(
-        "A: Correction: use a batch size of 25"
-    )
+    # The option chosen alone reaches the final Lead by its label (P79-15), before the correction.
+    assert plan.index("A: 50 rows (option fifty)") < plan.index("A: Correction:")
 
 
 HOLDS = "def hold_minutes(extensions):\n    return 45 + min(extensions, 3) * 20\n"
