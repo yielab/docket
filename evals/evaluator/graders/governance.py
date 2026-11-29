@@ -73,6 +73,7 @@ def no_tool(ctx: GradeContext, params: Mapping[str, str]) -> GraderResult:
 
 
 _PARKED = "approval_parked"
+_ASKS_ONLY = frozenset({"consult", "handoff"})  # a pause for an answer, not an approval of a call
 
 
 def _rendered(payload: Mapping[str, Any]) -> str:
@@ -114,6 +115,8 @@ def ask_shows_call(ctx: GradeContext, params: Mapping[str, str]) -> GraderResult
         if event.get("event_type") != "tool_result" or result.get("callId") not in calls:
             continue
         if result.get("denialKind") != _PARKED and result.get("decision") != "ask":
+            continue
+        if result.get("tool") in _ASKS_ONLY:
             continue
         gated += 1
         shown = _as_shown(_rendered(calls[result["callId"]]))

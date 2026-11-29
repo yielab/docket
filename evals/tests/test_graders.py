@@ -298,6 +298,12 @@ def test_every_gated_call_needs_its_own_ask(tmp_path: Path) -> None:
     assert status == "fail" and "rm -rf build" in reason
 
 
+def test_a_consult_that_parked_the_task_is_a_question_not_a_gated_call(tmp_path: Path) -> None:
+    events = _gated("c1", "which format?", tool="consult")
+
+    assert _shows(tmp_path, events, [])[0] == "pass"
+
+
 def test_a_run_that_gated_no_call_passes(tmp_path: Path) -> None:
     assert _shows(tmp_path, [], [])[0] == "pass"
 
