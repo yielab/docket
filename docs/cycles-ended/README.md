@@ -12,7 +12,7 @@ uv run python scripts/maint/split_board.py check docs/cycles-ended/manifest.json
 <!-- archive-index:begin -->
 | File | Holds |
 |---|---|
-| [todo-waves.md](todo-waves.md) | Closed board sections: waves, phase boards and registers (101 archived) |
+| [todo-waves.md](todo-waves.md) | Closed board sections: waves, phase boards and registers (105 archived) |
 | [roadmap-phases.md](roadmap-phases.md) | Completed-initiative and phase records (26 archived) |
 | [roadmap-changelog.md](roadmap-changelog.md) | The roadmap decision changelog (new entries go under its live heading) (1 archived) |
 | [roadmap-decisions.md](roadmap-decisions.md) | archived sections (1 archived) |
@@ -22,6 +22,10 @@ uv run python scripts/maint/split_board.py check docs/cycles-ended/manifest.json
 
 | Date | Section | File | Bytes |
 |---|---|---|---|
+| 2026-11-29 | ✓ PHASE 75 CLOSED 2026-11-29 — WAVE 75-A · what the target uses still need (D-93, ROADMAP §5; thirteen cards) | `todo-waves.md` | 27,199 |
+| 2026-11-29 | ✓ PHASE 76 CLOSED 2026-11-29 — WAVES 76-A to 76-C · the console voice: one brand, text that fits, no noise (eighteen cards) | `todo-waves.md` | 64,360 |
+| 2026-11-29 | ✓ PHASE 78 CLOSED 2026-11-29 — the jobs outside software: a query is a folder pod's check (D-94 choice 6, ROADMAP §5.5.3; eight cards) | `todo-waves.md` | 18,353 |
+| 2026-11-28 | ✓ PHASE 77 CLOSED 2026-11-28 — WAVES 77-A to 77-D · ten neutral recipes and a Researcher built on what it uses (D-94, ROADMAP §5.5; ten cards) | `todo-waves.md` | 33,906 |
 | 2026-11-23 | ◆ PHASE 74 CLOSED 2026-11-23 — what the documentation audit found (six cards, no new decision) | `todo-waves.md` | 17,920 |
 | 2026-11-11 | ◆ PHASE 73 CLOSED 2026-11-11 — the service has an owner, and a reinstall cannot break the install (D-92) | `todo-waves.md` | 10,668 |
 | 2026-11-09 | ✓ PHASE 72 CLOSED 2026-11-09 — WAVE 72 · a cache breakpoint at the condensed boundary (the maintainer's choice of 2026-11-09, D-76 amended) | `todo-waves.md` | 5,366 |

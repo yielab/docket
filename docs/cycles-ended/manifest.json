@@ -1030,5 +1030,37 @@
     "heading": "◆ PHASE 74 CLOSED 2026-11-23 — what the documentation audit found (six cards, no new decision)",
     "bytes": 17920,
     "sha256": "22b077284ab6170f920ad2702ec29500b8dc2421dbed1c585d4606dcbbbc849a"
+  },
+  {
+    "source": "TODO.md",
+    "dest": "docs/cycles-ended/todo-waves.md",
+    "level": 2,
+    "heading": "✓ PHASE 75 CLOSED 2026-11-29 — WAVE 75-A · what the target uses still need (D-93, ROADMAP §5; thirteen cards)",
+    "bytes": 27199,
+    "sha256": "5bb335c9355e4c7af8ff8b966d4a77ecfa82599709320f75cc5e21aab9c2fe4f"
+  },
+  {
+    "source": "TODO.md",
+    "dest": "docs/cycles-ended/todo-waves.md",
+    "level": 2,
+    "heading": "✓ PHASE 76 CLOSED 2026-11-29 — WAVES 76-A to 76-C · the console voice: one brand, text that fits, no noise (eighteen cards)",
+    "bytes": 64360,
+    "sha256": "f4ecd0a8176eed62207ae33f1a10100ff48937e0cf0520c72ec96c45a5f53ee3"
+  },
+  {
+    "source": "TODO.md",
+    "dest": "docs/cycles-ended/todo-waves.md",
+    "level": 2,
+    "heading": "✓ PHASE 77 CLOSED 2026-11-28 — WAVES 77-A to 77-D · ten neutral recipes and a Researcher built on what it uses (D-94, ROADMAP §5.5; ten cards)",
+    "bytes": 33906,
+    "sha256": "9b94f150750aeb96c7a7fbbf44932cf490bc71d468e12284c8b6dff9ef8136ed"
+  },
+  {
+    "source": "TODO.md",
+    "dest": "docs/cycles-ended/todo-waves.md",
+    "level": 2,
+    "heading": "✓ PHASE 78 CLOSED 2026-11-29 — the jobs outside software: a query is a folder pod's check (D-94 choice 6, ROADMAP §5.5.3; eight cards)",
+    "bytes": 18353,
+    "sha256": "df9782fd423c9780b7fdc29d652adfe58e88620bed79d83f06b4f5cc4cf920d3"
   }
 ]
