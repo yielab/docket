@@ -6,7 +6,6 @@ functions over `trials.jsonl` records, so the alarm is tested without one.
 
 from __future__ import annotations
 
-import json
 import statistics
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
@@ -16,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from evals.evaluator.metrics import Record, counted
+from evals.evaluator.rates import call_rates
 from evals.evaluator.report import read_trials, write_report
 from evals.evaluator.task import Task
 from evals.evaluator.trial import run_task
@@ -30,7 +30,7 @@ NIGHTLY_EPOCHS = 3
 DEFAULT_MAX_TOKENS = 8192
 BASE_MIN_TRIALS = 3
 ALARM_FAILS = 2
-RATE_MIN_TOKENS = 50
+LOCAL_TEMPERATURE = 0.7
 VOID_RATIO = 0.5
 
 
@@ -100,33 +100,9 @@ def unpaired(head_records: Sequence[Record], base_records: Sequence[Record]) -> 
     return notes
 
 
-def _stamp(event: Mapping[str, Any]) -> datetime:
-    return datetime.fromisoformat(str(event.get("ts_us") or event["ts"]))
-
-
-def _call_rates(trace: Path) -> list[float]:
-    """Output tokens per second of each answered call over *RATE_MIN_TOKENS*, timed from the
-    `request_fit` before it."""
-    rates: list[float] = []
-    asked: datetime | None = None
-    for line in trace.read_text(encoding="utf-8").splitlines():
-        event = json.loads(line)
-        kind = event.get("event_type")
-        if kind == "request_fit":
-            asked = _stamp(event)
-        elif kind == "llm_call" and asked is not None:
-            payload = event.get("payload", {})
-            seconds = (_stamp(event) - asked).total_seconds()
-            tokens = int(payload.get("outputTokens") or 0)
-            if payload.get("ok") and tokens > RATE_MIN_TOKENS and seconds > 0:
-                rates.append(tokens / seconds)
-            asked = None
-    return rates
-
-
 def generation_rate(run: Path) -> float | None:
     """The run's median output tokens per second over its frozen traces, `None` with no sample."""
-    rates = [r for trace in sorted(run.glob("frozen/*/trace.jsonl")) for r in _call_rates(trace)]
+    rates = [r for trace in sorted(run.glob("frozen/*/trace.jsonl")) for r in call_rates(trace)]
     return statistics.median(rates) if rates else None
 
 
@@ -154,6 +130,7 @@ def run_suite(
     base: str | None = None,
     variant: str = DEFAULT_VARIANT,
     reviewer_model: str = "",
+    temperature: float | None = None,
 ) -> list[dict[str, Any]]:
     """Run each task for *epochs* epochs under *variant* into `out/trials.jsonl`, write the summary
     beside it and return the run's records. A key reaches the trial only through *credential_env*."""
@@ -170,6 +147,7 @@ def run_suite(
             credential_env=credential_env,
             variant=variant,
             reviewer_model=reviewer_model,
+            temperature=temperature,
         )
     records = read_trials(out)
     write_report(out, records, base)

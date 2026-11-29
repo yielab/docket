@@ -25,6 +25,7 @@ from docket.kernel.home import Home, current_home, use_home
 from docket.kernel.ports import process_port
 from evals.evaluator.graders import GradeContext, grade, passed
 from evals.evaluator.operator import run_operator
+from evals.evaluator.rates import median_rate
 from evals.evaluator.task import Graders
 from evals.evaluator.taxonomy import classify
 from evals.evaluator.variant import DEFAULT_VARIANT, IMPLEMENTER
@@ -70,6 +71,7 @@ class TrialSpec:
     records: tuple[str, ...] = ()
     variant: str = DEFAULT_VARIANT
     reviewer_model: str = ""
+    temperature: float | None = None
 
 
 @dataclass
@@ -98,6 +100,9 @@ class TrialRecord:
     schema: int = SCHEMA
     variant: str = DEFAULT_VARIANT
     reviewer_model: str = ""
+    sampling: dict[str, float] = field(default_factory=dict)
+    rate: float | None = None
+    load: dict[str, float] = field(default_factory=dict)
 
 
 class _EnvCredentials:
@@ -162,8 +167,10 @@ def run_trial(
     out_dir.mkdir(parents=True, exist_ok=True)
     scratch = Path(tempfile.mkdtemp(prefix="trial-", dir=out_dir))
     started = time.monotonic()
+    load_start = _load()
     try:
         record = _run(spec, scratch, out_dir, secrets, started, graders)
+        record.load = {"start": load_start, "end": _load()}
     finally:
         if not keep_world:
             shutil.rmtree(scratch, ignore_errors=True)
@@ -192,6 +199,7 @@ def _run(
         pipeline=spec.pipeline,
         credential_env=spec.credential_env,
         reviewer_model=spec.reviewer_model,
+        temperature=spec.temperature,
     )
     for target in spec.apply:
         world.docket("pod", "update", target, "--pod", world.pod)
@@ -269,7 +277,14 @@ def _run(
         passed=passed(graded),
         variant=spec.variant,
         reviewer_model=spec.reviewer_model,
+        sampling={} if spec.temperature is None else {"temperature": spec.temperature},
+        rate=median_rate(frozen / "trace.jsonl"),
     )
+
+
+def _load() -> float:
+    """The machine's one-minute load average now."""
+    return round(os.getloadavg()[0], 2)
 
 
 def _export_records(world: TrialWorld, sets: tuple[str, ...], dest: Path) -> dict[str, str]:

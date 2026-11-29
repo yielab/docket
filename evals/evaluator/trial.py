@@ -26,6 +26,7 @@ def spec_for(
     credential_env: Mapping[str, str] | None = None,
     variant: str = DEFAULT_VARIANT,
     reviewer_model: str = "",
+    temperature: float | None = None,
 ) -> TrialSpec:
     """The trial of *task* by *model* on *provider* at *epoch* under *variant*; the task decides the rest."""
     spec = task.spec
@@ -72,6 +73,7 @@ def spec_for(
         records=tuple(spec.records),
         variant=variant,
         reviewer_model=reviewer_model,
+        temperature=temperature,
     )
 
 

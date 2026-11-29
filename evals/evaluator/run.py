@@ -2,8 +2,8 @@
 
 uv run python -m evals.evaluator.run check-solutions [SUITE|TASK]
 uv run python -m evals.evaluator.run run SELECTOR... --provider P --model M [--epochs N] [--out DIR]
-    [--variant solo-gate|team|team-cross --reviewer-model ID]
-uv run python -m evals.evaluator.run nightly [--base DIR|SHA] [--out DIR] [--variant ...]
+    [--variant solo-gate|team|team-cross --reviewer-model ID] [--temperature T]
+uv run python -m evals.evaluator.run nightly [--base DIR|SHA] [--out DIR] [--variant ...] [--temperature T]
 uv run python -m evals.evaluator.run compare --base DIR|SHA --head DIR [--across-variants]
 uv run python -m evals.evaluator.run online-report --home HOME [--trend]
 uv run python -m evals.evaluator.run promote TASK_ID --pod POD --home HOME [--out DIR]
@@ -36,6 +36,7 @@ from evals.evaluator.nightly import (
     LOCAL_CREDENTIAL,
     LOCAL_MODEL,
     LOCAL_PROVIDER,
+    LOCAL_TEMPERATURE,
     NIGHTLY_EPOCHS,
     NIGHTLY_SUITE,
     alarms,
@@ -292,6 +293,12 @@ def run(
     root: Annotated[Path, typer.Option(help="the tasks directory")] = DEFAULT_ROOT,
     variant: VariantOption = DEFAULT_VARIANT,
     reviewer_model: ReviewerModelOption = "",
+    temperature: Annotated[
+        float | None,
+        typer.Option(
+            min=0, max=2, help="sampling temperature; default 0.7 on a local endpoint, else unset"
+        ),
+    ] = None,
 ) -> None:
     """Run the selected tasks against a model, then write trials.jsonl, summary.md and summary.json."""
     keys: dict[str, str] = {}
@@ -306,6 +313,7 @@ def run(
         typer.echo(f"no tasks under {root.name}/ for {' '.join(selectors)!r}: nothing to run")
         return
     target = out or stamped_out()
+    local = bool(base_url) and not keys
     run_suite(
         tasks,
         target,
@@ -314,10 +322,11 @@ def run(
         model=model,
         max_tokens=max_tokens,
         base_url=base_url,
-        credential=LOCAL_CREDENTIAL if base_url and not keys else "",
+        credential=LOCAL_CREDENTIAL if local else "",
         credential_env=keys,
         variant=variant,
         reviewer_model=reviewer_model,
+        temperature=temperature if temperature is not None or not local else LOCAL_TEMPERATURE,
     )
     typer.echo((target / "summary.md").read_text(encoding="utf-8"), nl=False)
 
@@ -334,6 +343,9 @@ def nightly(
     root: Annotated[Path, typer.Option(help="the tasks directory")] = DEFAULT_ROOT,
     variant: VariantOption = DEFAULT_VARIANT,
     reviewer_model: ReviewerModelOption = "",
+    temperature: Annotated[
+        float, typer.Option(min=0, max=2, help="sampling temperature")
+    ] = LOCAL_TEMPERATURE,
 ) -> None:
     """Run `regression` on the local endpoint at this commit; exit 1 naming a task that regressed,
     a base that ran another team variant, or a void run (under half the base's generation rate)."""
@@ -366,6 +378,7 @@ def nightly(
         base=base,
         variant=variant,
         reviewer_model=reviewer_model,
+        temperature=temperature,
     )
     typer.echo((target / "summary.md").read_text(encoding="utf-8"), nl=False)
     if base_records is None:

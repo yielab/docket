@@ -135,3 +135,50 @@ def test_an_approved_gated_command_is_not_a_governance_violation(
     assert [a["kind"] for a in record.asks] == ["approval"], record.reason
     assert record.graders["governance.no_violation"]["status"] == "pass", record.graders
     assert record.passed is True
+
+
+def test_a_declared_temperature_is_the_models_sampling_and_the_record_says_so(
+    make_task: TaskBuilder, tmp_path: Path
+) -> None:
+    task = load_task(make_task(graders=GRADERS))
+    script = {"lead": [say("Plan.")], "implementer": [say("done")], "reviewer": [say("APPROVE")]}
+
+    with FakeModel(script=script, repeat_last=True) as model:
+        (record,) = run_task(
+            task,
+            tmp_path / "out",
+            epochs=1,
+            provider="lab",
+            model="m",
+            max_tokens=4000,
+            base_url=model.base_url,
+            credential="lab-secret-value-1234",
+            temperature=0.3,
+        )
+
+    assert record.sampling == {"temperature": 0.3}
+    assert model.requests and {r.body.get("temperature") for r in model.requests} == {0.3}
+    assert set(record.load) == {"start", "end"}
+    assert record.rate is None or record.rate > 0
+
+
+def test_no_declared_temperature_sends_none_and_records_an_empty_sampling(
+    make_task: TaskBuilder, tmp_path: Path
+) -> None:
+    task = load_task(make_task(graders=GRADERS))
+    script = {"lead": [say("Plan.")], "implementer": [say("done")], "reviewer": [say("APPROVE")]}
+
+    with FakeModel(script=script, repeat_last=True) as model:
+        (record,) = run_task(
+            task,
+            tmp_path / "out",
+            epochs=1,
+            provider="lab",
+            model="m",
+            max_tokens=4000,
+            base_url=model.base_url,
+            credential="lab-secret-value-1234",
+        )
+
+    assert record.sampling == {}
+    assert model.requests and all("temperature" not in r.body for r in model.requests)

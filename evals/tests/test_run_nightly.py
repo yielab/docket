@@ -11,6 +11,7 @@ import pytest
 from typer.testing import CliRunner
 
 from evals.evaluator.nightly import alarms, generation_rate, unpaired, void_line
+from evals.evaluator.rates import call_rates
 from evals.evaluator.run import app
 from evals.tests.conftest import CHECKED_POD, FIXED, TaskBuilder
 from evals.tests.lines import trial
@@ -237,6 +238,7 @@ TODAYS_RECORD_KEYS = {
     "task", "suite", "model", "docket_commit", "epoch", "prompt_hashes", "graders",
     "failure_class", "tokens", "wall_s", "asks", "denials", "trace_skeleton",
     "transcript_path", "verifier", "status", "reason", "passed", "schema",
+    "sampling", "rate", "load",
 }  # fmt: skip
 
 DONE = {"required": ["outcome.hidden_tests", {"outcome.task_status": {"status": "done"}}]}
@@ -485,3 +487,84 @@ def test_a_void_nightly_raises_no_alarm_and_exits_one(
 
     assert done.exit_code == 1, done.output
     assert "VOID" in done.output and "ALARM" not in done.output
+
+
+def _sampling_run(
+    make_task: TaskBuilder, tmp_path: Path, *flags: str
+) -> tuple[Any, dict[str, Any], FakeModel, str]:
+    root = _tree(lambda: make_task(graders=DONE))
+    out = tmp_path / "out"
+    with FakeModel(script=_fixing_script()) as model:
+        done, (record,) = _run_variant(root, out, model.base_url, *flags)
+    first = (out / "summary.md").read_text(encoding="utf-8").splitlines()[0]
+    assert done.exit_code == 0, done.output
+    return done, record, model, first
+
+
+def _sent(model: FakeModel) -> list[Any]:
+    return [r.body.get("temperature", "absent") for r in model.requests]
+
+
+def test_a_declared_temperature_reaches_every_request_and_the_record_and_the_verdict(
+    make_task: TaskBuilder, tmp_path: Path
+) -> None:
+    _, record, model, first = _sampling_run(make_task, tmp_path, "--temperature", "0.3")
+
+    assert record["sampling"] == {"temperature": 0.3}
+    assert model.requests and set(_sent(model)) == {0.3}
+    assert record["rate"] is None or record["rate"] > 0
+    assert set(record["load"]) == {"start", "end"}
+    assert all(isinstance(v, float) for v in record["load"].values())
+    assert " | temperature 0.3 | rate " in first
+    assert first.endswith(" tok/s") or first.endswith("rate n/a")
+
+
+def test_a_run_against_the_local_endpoint_defaults_to_a_temperature_of_0_7(
+    make_task: TaskBuilder, tmp_path: Path
+) -> None:
+    _, record, model, first = _sampling_run(make_task, tmp_path)
+
+    assert record["sampling"] == {"temperature": 0.7}
+    assert set(_sent(model)) == {0.7}
+    assert "temperature 0.7" in first
+
+
+def test_a_hosted_style_run_with_no_flag_sends_no_temperature(
+    make_task: TaskBuilder, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EVAL_TEST_KEY", "hosted-key-value-1234")
+    _, record, model, first = _sampling_run(
+        make_task, tmp_path, "--credential-env", "EVAL_TEST_KEY"
+    )
+
+    assert record["sampling"] == {}
+    assert model.requests and set(_sent(model)) == {"absent"}
+    assert "temperature unset" in first
+
+
+def test_nightly_takes_a_temperature_and_defaults_to_0_7(
+    make_task: TaskBuilder, tmp_path: Path
+) -> None:
+    root = _tree(make_task)
+    sent: list[Any] = []
+    for flags in ([], ["--temperature", "0.2"]):
+        with FakeModel(script=_lazy_script(), repeat_last=True) as model:
+            done = runner.invoke(
+                app,
+                [
+                    *("nightly", "--root", str(root), "--base-url", model.base_url),
+                    *("--epochs", "1", "--out", str(tmp_path / f"out{len(sent)}"), *flags),
+                ],
+            )
+        assert done.exit_code == 0, done.output
+        sent.append(set(_sent(model)))
+
+    assert sent == [{0.7}, {0.2}]
+
+
+def test_the_call_rates_of_a_trace_are_public_and_the_median_is_the_trials_rate(
+    tmp_path: Path,
+) -> None:
+    _frozen_trace(tmp_path, "a-v1-e0", [(10.0, 150), (10.0, 100), (1.0, 40)])
+
+    assert sorted(call_rates(tmp_path / "frozen" / "a-v1-e0" / "trace.jsonl")) == [10.0, 15.0]

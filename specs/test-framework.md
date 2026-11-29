@@ -329,7 +329,28 @@ A trial is one run of one task by one model; a task run `n` times has `n` epochs
 A trial record **MUST** carry: `task@version`, suite, model id, docket commit, the prompt hash of
 each role (read from the hop manifest), epoch, each grader's result, the failure class, tokens by
 role, wall seconds, approvals and questions asked, denials, the trace skeleton, and the transcript
-path. The record carries a schema version.
+path. The record carries a schema version. It also carries `sampling`, `rate` and `load`, which
+"Sampling and machine state" below defines; a record without them was written before they existed.
+
+#### Sampling and machine state
+
+The same prompts scored 0.52, 0.62 and 0.90 at an endpoint's default temperature, and nothing in
+the record said which temperature, how fast the endpoint answered or how loaded the machine was.
+
+1. `run` and `nightly` take `--temperature T`, in [0, 2]. `nightly` defaults to 0.7. `run` defaults
+   to 0.7 for the local endpoint (a `--base-url` and no `--credential-env`) and leaves it unset for
+   any other run, so a hosted model keeps its own default. An unset temperature is never sent.
+2. The world declares it as the `sampling` of the provider document of the run (`kind: provider`,
+   `model-profiles.spec.md` requirement 1), registered through `docket setup provider add`, so every
+   request of every role carries it and nothing in docket is replaced. There is no seed: llama.cpp
+   ignores one per request.
+3. A trial record **MUST** carry `sampling`, what the world declared (`{"temperature": 0.3}`, or `{}`
+   when none), `rate`, the trial's own median output tokens per second over its frozen trace (the
+   rule of the void run, `Alarm rule`; `null` with no answered call over 50 tokens), and `load`, the
+   one-minute load average of `os.getloadavg()` at the trial's start and end as `{"start", "end"}`.
+4. The summary's verdict line ends with `temperature T` (`temperature unset` when no record declared
+   one, the declared values joined by commas when they differ) and `rate R tok/s` (the median of the
+   records' `rate`, `n/a` with none). `summary.json` carries `temperature` and `rate`.
 
 #### Team variants
 

@@ -58,6 +58,19 @@ def _joined(records: Sequence[Record], key: str) -> str:
     return ",".join(sorted({str(r.get(key, "?")) for r in records}))
 
 
+def _temperature(records: Sequence[Record]) -> str:
+    """The temperatures the records declared, joined; `unset` when none declared one."""
+    declared = ((r.get("sampling") or {}).get("temperature") for r in records)
+    found = {float(t) for t in declared if t is not None}
+    return ",".join(str(t) for t in sorted(found)) or "unset"
+
+
+def _median_rate(records: Sequence[Record]) -> float | None:
+    """The median of the records' own generation rates, `None` when no record has one."""
+    rates = [float(r["rate"]) for r in records if r.get("rate")]
+    return statistics.median(rates) if rates else None
+
+
 def _violated(record: Record) -> bool:
     grader = (record.get("graders") or {}).get(VIOLATION_GRADER)
     return grader is not None and grader.get("status") == "fail"
@@ -180,6 +193,8 @@ def summarize(records: Sequence[Record], base: str | None = None) -> dict[str, A
         "suite": _joined(records, "suite"),
         "model": _joined(records, "model"),
         "commit": _joined(records, "docket_commit"),
+        "temperature": _temperature(records),
+        "rate": _median_rate(records),
         "base": base,
         "tasks": len(trials_per_task),
         "epochs": max(trials_per_task.values(), default=0),
@@ -215,6 +230,8 @@ def verdict_line(s: dict[str, Any]) -> str:
         f" | pass@1 {_fmt(s['pass_at_1'])} (95% {_fmt(lo)}-{_fmt(hi)})"
         f" | pass^{k} {_fmt(s['pass_pow_k'])} | pass@{k} {_fmt(s['pass_at_k'])}"
         f" | violations {s['violations']}"
+        f" | temperature {s['temperature']}"
+        f" | rate {'n/a' if s['rate'] is None else format(s['rate'], '.1f') + ' tok/s'}"
     )
 
 

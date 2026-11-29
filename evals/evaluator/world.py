@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import yaml  # type: ignore[import-untyped]
+
 from docket.tasks.domain.state import Status
 
 # pytest's importlib mode (pyproject) does not put the repository root on sys.path, and `tests` is
@@ -95,10 +97,11 @@ def build_world(
     credential_env: Mapping[str, str] | None = None,
     env: Mapping[str, str] | None = None,
     reviewer_model: str = "",
+    temperature: float | None = None,
 ) -> TrialWorld:
-    """A fresh world under *root*: *seed* committed as `repo/`, a *blueprint* pod, *model* on
-    *provider* for every role (the Reviewer on *reviewer_model* when given). A custom endpoint gives
-    *base_url* and a *credential*; *credential_env* reaches only the `provider add` call."""
+    """A fresh world under *root*: *seed* committed as `repo/`, a *blueprint* pod, *model* on *provider*
+    for every role (the Reviewer on *reviewer_model*). A custom endpoint gives *base_url* and a
+    *credential*; *credential_env* reaches only `provider add`; *temperature* is its `sampling`."""
     if max_tokens < MIN_MAX_TOKENS:
         raise ValueError(f"max_tokens must be at least {MIN_MAX_TOKENS}, got {max_tokens}")
     world = TrialWorld(root, seed, base_url=base_url, env=env)
@@ -108,7 +111,12 @@ def build_world(
     world.pod = POD
     _provision(world, blueprint, pipeline, isolation)
     _register_model(
-        world, provider, model, (base_url, credential), (max_tokens, context_window), credential_env
+        world,
+        provider,
+        model,
+        (base_url, credential),
+        (max_tokens, context_window),
+        (credential_env, temperature),
     )
     if reviewer_model:
         world.docket("setup", "model", "set", "reviewer", f"{provider}/{reviewer_model}")
@@ -171,16 +179,28 @@ def _register_model(
     model: str,
     endpoint: tuple[str, str],
     limits: tuple[int, int],
-    credential_env: Mapping[str, str] | None,
+    declared: tuple[Mapping[str, str] | None, float | None],
 ) -> None:
+    credential_env, temperature = declared
     command = provider_command(provider, model, endpoint, limits)
     saved = dict(world.env)
     world.env.update(credential_env or {})
     try:
         world.docket(*command)
+        if temperature is not None:
+            _declare_sampling(world, provider, temperature)
     finally:
         world.env.clear()
         world.env.update(saved)
     roles = world.docket("setup", "model", "list", "--json").json()["roles"]
     for key in ("default", *(str(r["role"]) for r in roles)):
         world.docket("setup", "model", "set", key, f"{provider}/{model}")
+
+
+def _declare_sampling(world: World, provider: str, temperature: float) -> None:
+    """Re-register *provider* with its `sampling` set, as `docket setup provider export` prints it."""
+    document = yaml.safe_load(world.docket("setup", "provider", "export", provider).out)
+    document["sampling"] = {**(document.get("sampling") or {}), "temperature": temperature}
+    path = world.root / "provider.yaml"
+    path.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
+    world.docket("setup", "provider", "add", str(path))
