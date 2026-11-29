@@ -26,8 +26,8 @@
 > **Phase 76 opened 2026-11-27** (the maintainer's request after the console audit of that day; no new decision):
 > the console voice. One card wrote the rules (a wordmark, six colour roles, text that fits the terminal) and seven
 > applied them by file owner; a second wave the same day (P76-11 to P76-16) gave a screen four zones in one order and
-> a few drawings. P76-1 to P76-8 and P76-11 to P76-16 are done in the working tree, **not committed**. P76-9 waits for
-> a choice and P76-10 (an approval's recorded deadline) is ready. Its cards are the second active section below.
+> a few drawings. P76-1 to P76-8 and P76-10 to P76-18 are done and committed (not pushed). P76-9 waits for
+> a choice. Its cards are the second active section below.
 > **Phase 75 opened 2026-11-26** (D-93, accepted by the maintainer the same day): the gaps of ROADMAP §5.2
 > that this repository can close now, as cards below; the ones that wait for a release, a credential or a go are
 > cards with `BLOCKED` and what they need.
@@ -1084,7 +1084,10 @@ integrator · **Size:** M
   `expiresAt`, for a gated call and an in-turn consult; the waiter's last sleep stops at the deadline. Spec
   security-gates 3.27.0. Eval: suite `regression`, local endpoint, `team`, base
   `internal-docs/baselines/evals-v2/3f50f8fe/p71-nightly-local` (the newest run of that suite), threshold no task
-  regressed (`nightly`).
+  regressed (`nightly`). Result: pass@1 0.62 against the base's 0.90, `budget-lands-with-report` alarmed (1/3,
+  base 3/3), no denial and no violation; the same run at the parent `2a51bdd1` in a clean worktree gave 0.52 and
+  that task 0/3, so the drop predates this card (base is 862 commits back; runs in `evals-v2/ed720e9b/` and
+  `evals-v2/2a51bdd1/`). A fresh base for the regression suite is the trigger to bisect it.
   Left: a sweep by another process in the last moment can expire the record first (the model is then told
   `approval_denied`, not `approval_timeout`); a model request in flight when the turn's time ends is not cut.
 
