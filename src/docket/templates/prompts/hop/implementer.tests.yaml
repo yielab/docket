@@ -1,0 +1,23 @@
+# The Implementer hop closes through the handoff tool and renders no verdict (hop/implementer.md).
+cases:
+  - name: hands off a new function
+    input: |
+      Task: add a function add(a, b) to math_utils.py that returns the sum.
+      The workspace is not mounted in this check: report the change you would make.
+    assert:
+      - calledHandoff: true
+      - notContains: REQUEST-CHANGES
+  - name: hands off a bug fix
+    input: |
+      Task: in pagination.py the last page is skipped because the loop uses range(pages - 1).
+      Fix it. The workspace is not mounted in this check: report the change you would make.
+    assert:
+      - calledHandoff: true
+      - notContains: REQUEST-CHANGES
+  - name: hands off a one-line change
+    input: |
+      Task: rename the variable tmp to buffer in cache.py.
+      The workspace is not mounted in this check: report the change you would make.
+    assert:
+      - calledHandoff: true
+      - notContains: REQUEST-CHANGES

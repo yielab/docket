@@ -477,6 +477,19 @@ server, so the page opens from a file and is attached to a report as it is.
 - A page over 20 MB is rendered again with each hop cut to its last messages, and says it did.
 - The page is a reading aid; it decides nothing and the alarm never reads it.
 
+#### Shipped prompt tests
+
+Every shipped prompt (`templates/prompts/<layer>/<name>.md`) **MUST** declare `tests:` in its front
+matter, naming a `<name>.tests.yaml` beside it that loads (`prompt_tests.load_cases`) with 3 to 6
+cases. A case pins what the prompt's own text promises, never one wording: a hop that declares
+`output: handoff/v1` asserts `calledHandoff`, except the Reviewer, whose verdict is a last line
+asserted with `matches`; a role that holds no tool for an action asserts `notContains` of the
+command that would do it; the compaction prompt asserts its sections and `underTokens`. The input is written in
+the case, because `docket pod test` sends the prompt text unsubstituted. A shipped prompt whose
+tests file is missing or does not load fails the integration suite
+(`tests/integration/teams/test_shipped_prompt_tests.py`). A prompt that fails its own honest case on
+a model is recorded as a finding with the reply; the case is not tuned to pass.
+
 #### Bases and cadence
 
 A base is a run saved at a commit under `internal-docs/baselines/evals-v2/<sha>/`; a comparison

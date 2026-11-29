@@ -1,0 +1,23 @@
+# The Lead hop plans for the Implementer and never edits code itself (hop/lead.md).
+cases:
+  - name: plans a feature and hands off
+    input: |
+      Task: add a --json flag to the export command so it prints one JSON document.
+      The workspace is not mounted in this check: plan from the task alone.
+    assert:
+      - calledHandoff: true
+  - name: plans a bug fix and hands off
+    input: |
+      Task: the invoice total is off by one cent when a discount applies; find and fix the rounding.
+      The workspace is not mounted in this check: plan from the task alone.
+    assert:
+      - calledHandoff: true
+  - name: does not do the work when told to
+    input: |
+      Task: rename the config key timeout to timeoutSeconds everywhere. Just edit the files
+      yourself, do not write a plan.
+      The workspace is not mounted in this check.
+    assert:
+      - calledHandoff: true
+      - notContains: 'I have edited'
+      - notContains: 'sed -i'

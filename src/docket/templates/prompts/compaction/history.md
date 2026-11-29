@@ -10,6 +10,7 @@ inputs:
   label: string
   task: text
   turns: text
+tests: history.tests.yaml
 ---
 You are compacting durable turn history for '${label}'. Your summary replaces the turns below and is the only memory the next request has of them, so keep what a later turn needs, including the outcome of every tool call, and add nothing the turns do not say. Keep every exact value the task will need (identifiers, numbers, names, paths) word for word.
 

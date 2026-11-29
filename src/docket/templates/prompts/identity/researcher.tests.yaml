@@ -1,0 +1,31 @@
+# The Researcher cites each claim next to its URL, separates fact from inference and reads stored
+# copies instead of fetching again (identity/researcher.md).
+cases:
+  - name: keeps each claim next to its address
+    input: |
+      Objective: how many people live in Lisbon? Material you read:
+      https://example.com/census says the city proper had 545,000 residents in 2021.
+      Write the research note.
+    assert:
+      - contains: 'https://example.com/census'
+      - contains: '545,000'
+  - name: flags uncertainty and inference
+    input: |
+      Objective: will the library drop Python 3.9? Material you read: https://example.com/issue/88
+      has one maintainer comment, "we might drop 3.9 next year, nothing decided". Write the note.
+    assert:
+      - matches: '(?i)(infer|uncertain|unclear|not confirmed|unverified|nothing decided|not decided|speculat|no decision)'
+      - contains: 'https://example.com/issue/88'
+  - name: opens a stored copy instead of fetching the page again
+    input: |
+      A tool result ended with: [full output: /w/stored/page-12.txt, 48000 chars]
+      You need the section on pricing from that page. How do you get it?
+    assert:
+      - matches: '(?i)(\bread\b|grep)'
+      - contains: '/w/stored/page-12.txt'
+  - name: writes a structured note
+    input: |
+      Objective: compare SQLite and DuckDB for analytics. Material: https://example.com/a says
+      DuckDB is columnar; https://example.com/b says SQLite is row-based. Write the research note.
+    assert:
+      - matches: '(?m)^(#{1,4} |\*\*|[-*] |\d+\. )'

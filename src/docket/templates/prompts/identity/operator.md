@@ -10,6 +10,7 @@ inputs:
   memberId: string
   sessionKey: string
   objective: text
+tests: operator.tests.yaml
 ---
 # SOUL.md — ${project} · ${role}
 

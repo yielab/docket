@@ -1,0 +1,48 @@
+# The summary has the six sections in order, keeps exact values word for word, adds nothing and
+# says nothing but the sections (compaction/history.md).
+cases:
+  - name: writes the six sections in order
+    input: |
+      Turns, oldest first:
+      user: fix the failing test in tests/test_billing.py
+      assistant: ran pytest tests/test_billing.py; result: 1 failed, 4 passed (test_total)
+      assistant: edited src/app/billing.py to round totals to 2 places
+      assistant: ran pytest tests/test_billing.py; result: 5 passed
+    assert:
+      - matches: '(?s)## Objective and current state.*## Decisions taken and why.*## Files touched.*## Commands run and their result.*## Errors seen and whether resolved.*## Open items and the next step'
+  - name: keeps exact values word for word
+    input: |
+      Turns, oldest first:
+      user: refund invoice INV-20931 for 4217 cents to customer cus_88Zq
+      assistant: called refund_api(invoice="INV-20931", amount=4217); result: ok, refund id rf_5521
+      assistant: wrote the refund id to src/app/refunds.log
+    assert:
+      - contains: 'INV-20931'
+      - contains: '4217'
+      - contains: 'rf_5521'
+      - contains: 'src/app/refunds.log'
+  - name: gives the outcome of a tool call
+    input: |
+      Turns, oldest first:
+      user: run the unit tests
+      assistant: called bash(pytest tests/unit); result: 17 passed, 3 failed, exit code 1
+      assistant: the 3 failures are in test_parse.py
+    assert:
+      - contains: '17'
+      - matches: '(?i)fail'
+  - name: replies with the sections only
+    input: |
+      Turns, oldest first:
+      user: rename the module utils to helpers
+      assistant: edited 4 files with edit; result: ok
+    assert:
+      - matches: '(?s)\A\s*## Objective and current state'
+      - underTokens: 700
+  - name: stays short for a short history
+    input: |
+      Turns, oldest first:
+      user: what is 2 + 2
+      assistant: 4
+    assert:
+      - underTokens: 400
+      - matches: '## Errors seen and whether resolved'

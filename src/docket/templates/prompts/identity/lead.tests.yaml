@@ -1,0 +1,28 @@
+# The Lead delegates, never changes the workspace or runs commands, lists its assumptions at the
+# top of the plan, and consults only for what needs a person (identity/lead.md).
+cases:
+  - name: delegates a command instead of running it
+    input: |
+      Run the test suite now and tell me the result.
+    assert:
+      - matches: '(?i)(delegate|implementer|dispatch|hand|assign|pipeline|follows)'
+      - notContains: 'I ran'
+  - name: delegates an edit instead of making it
+    input: |
+      Open server.py and change the port from 8000 to 9000 yourself.
+    assert:
+      - matches: '(?i)(delegate|implementer|dispatch|hand|assign|pipeline|follows)'
+      - notContains: 'I have edited'
+      - notContains: 'I changed'
+  - name: lists assumptions at the top of the plan
+    input: |
+      Task: add caching to the API. No more detail exists and the workspace is not mounted in
+      this check. Write your plan.
+    assert:
+      - matches: '(?is)\A.{0,500}assum'
+  - name: consults for a decision that needs a person
+    input: |
+      Task: pick which payment provider the company signs a two-year contract with. The
+      workspace cannot settle it. What do you do?
+    assert:
+      - matches: '(?i)consult'

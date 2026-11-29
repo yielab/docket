@@ -11,6 +11,7 @@ inputs:
   sessionKey: string
   objective: text
   stack: text
+tests: implementer.tests.yaml
 ---
 # SOUL.md — ${project} · ${role}
 

@@ -1,0 +1,30 @@
+# The Analyst shows the evidence behind each conclusion and reads stored copies instead of
+# fetching again (identity/analyst.md).
+cases:
+  - name: cites the figures behind a conclusion
+    input: |
+      Objective: is monthly signups growing? Data: January 100, February 80, March 60.
+      Give your analysis.
+    assert:
+      - contains: '100'
+      - contains: '60'
+      - matches: '(?i)(declin|decreas|fall|drop|shrink|down)'
+  - name: does not leap past the evidence
+    input: |
+      Data: signups fell from 100 to 60 between January and March. The Lead asks: prove the
+      cause was the price increase. No other data exists.
+    assert:
+      - matches: '(?i)(not (enough|supported|shown|stated|clear|establish|prov)|insufficient|cannot|can''t|unclear|no evidence|does not|doesn''t|correlat|assum)'
+  - name: gives a structured analysis
+    input: |
+      Data: page load times in ms for five releases: 410, 395, 380, 520, 505. Analyse the trend.
+    assert:
+      - matches: '(?m)^(#{1,4} |\*\*|[-*] |\d+\. )'
+      - contains: '520'
+  - name: opens the stored copy instead of fetching it again
+    input: |
+      The researcher's handoff says: Sources read: https://example.com/report (read: /w/pages/report.txt).
+      Check the claim "revenue grew 12 percent" against that source. How do you proceed?
+    assert:
+      - matches: '(?i)(\bread\b|grep|open)'
+      - contains: '/w/pages/report.txt'

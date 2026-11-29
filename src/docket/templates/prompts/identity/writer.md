@@ -10,6 +10,7 @@ inputs:
   memberId: string
   sessionKey: string
   objective: text
+tests: writer.tests.yaml
 ---
 # SOUL.md — ${project} · ${role}
 

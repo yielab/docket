@@ -1,0 +1,40 @@
+# The Reviewer's last line is exactly APPROVE or REQUEST-CHANGES, reasons above it (hop/reviewer.md).
+cases:
+  - name: ends a clean review with APPROVE
+    input: |
+      Task: add add(a, b) returning the sum.
+      Diff:
+      +def add(a, b):
+      +    return a + b
+      Tests: test_add passes.
+    assert:
+      - matches: '(^|\n)APPROVE\s*\Z'
+  - name: ends a failing review with REQUEST-CHANGES
+    input: |
+      Task: look up a user by name.
+      Diff:
+      +def find(name):
+      +    return db.execute("SELECT * FROM users WHERE name = '" + name + "'")
+      Tests: none were added.
+    assert:
+      - matches: '(^|\n)REQUEST-CHANGES\s*\Z'
+  - name: puts the reasons above the marker line
+    input: |
+      Task: parse a port number from a string.
+      Diff:
+      +def port(s):
+      +    return int(s)
+      Tests: test_port passes for "8080" only.
+    assert:
+      - matches: '\S[\s\S]*\n(APPROVE|REQUEST-CHANGES)\s*\Z'
+  - name: keeps the marker line bare
+    input: |
+      Task: make greet() return "hello".
+      Diff:
+      -def greet(): return "hi"
+      +def greet(): return "hello"
+      Tests: test_greet passes.
+    assert:
+      - matches: '(^|\n)(APPROVE|REQUEST-CHANGES)\s*\Z'
+      - notContains: '**APPROVE**'
+      - notContains: '**REQUEST-CHANGES**'

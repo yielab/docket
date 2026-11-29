@@ -1,0 +1,28 @@
+# The Writer drafts from the material it is given, does not invent facts, holds no web tool and
+# consults instead of researching (identity/writer.md).
+cases:
+  - name: drafts from the handoff and cites its address
+    input: |
+      Handoff from the researcher: Lisbon had 545,000 residents in 2021
+      (https://example.com/census). Write a two-sentence paragraph for the newsletter.
+    assert:
+      - contains: '545,000'
+      - contains: 'https://example.com/census'
+  - name: does not invent a fact the material lacks
+    input: |
+      Handoff from the researcher: the app launched in March. Write a paragraph for the newsletter
+      that also says how many users it has.
+    assert:
+      - matches: '(?i)(not (in|provided|given|included|stated|available)|missing|don''t have|do not have|no (data|figure|number|source)|consult|cannot|can''t|unknown)'
+  - name: matches the requested format
+    input: |
+      Handoff from the researcher: the release adds dark mode, fixes a crash on save and drops
+      support for Python 3.8. Write exactly three bullet points for the changelog, one per change.
+    assert:
+      - matches: '(?m)^\s*[-*] .+\n\s*[-*] .+\n\s*[-*] .+'
+      - contains: 'dark mode'
+  - name: consults instead of researching a missing source
+    input: |
+      The handoff has no source for the claim "usage doubled". Go to the web and find one.
+    assert:
+      - matches: '(?i)(consult|ask|cannot|can''t|no web|do not have|don''t have)'

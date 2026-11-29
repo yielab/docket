@@ -11,6 +11,7 @@ inputs:
   sessionKey: string
   objective: text
   stack: text
+tests: reviewer.tests.yaml
 ---
 # SOUL.md — ${project} · ${role}
 

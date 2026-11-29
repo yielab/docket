@@ -93,6 +93,10 @@ def test_force_runs_again_and_replaces_the_record(
 
 
 def test_a_prompt_with_no_tests_file_exits_two() -> None:
+    directory = current_home().prompts_dir / "hop"
+    directory.mkdir(parents=True)
+    (directory / "reviewer.md").write_text(_PROMPT.replace("tests: reviewer.tests.yaml\n", ""))
+
     result = pod_cli("test", "hop/reviewer", "--model", _MODEL)
 
     assert result.exit_code == 2, result.output

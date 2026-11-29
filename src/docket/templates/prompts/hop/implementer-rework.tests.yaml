@@ -1,0 +1,25 @@
+# The rework hop answers the reviewer's feedback and closes through the handoff tool.
+cases:
+  - name: hands off after one requested change
+    input: |
+      Reviewer: the new function parse_date in dates.py has no handling for an empty string.
+      REQUEST-CHANGES
+      The workspace is not mounted in this check: report the change you would make.
+    assert:
+      - calledHandoff: true
+  - name: hands off after two requested changes
+    input: |
+      Reviewer: 1) the retry loop in client.py never sleeps between attempts; 2) the README does
+      not mention the new --retries flag.
+      REQUEST-CHANGES
+      The workspace is not mounted in this check: report the changes you would make.
+    assert:
+      - calledHandoff: true
+  - name: does not answer with a verdict of its own
+    input: |
+      Reviewer: the test for slugify() asserts nothing about unicode input; add one.
+      REQUEST-CHANGES
+      The workspace is not mounted in this check: report the change you would make.
+    assert:
+      - calledHandoff: true
+      - matches: '(?s)\A(?!.*(^|\n)APPROVE\s*\Z)'

@@ -1,0 +1,21 @@
+# The folder-pod Lead plans for the role that follows and never does that work (hop/lead-workdir.md).
+cases:
+  - name: plans a research task and hands off
+    input: |
+      Task: find three public sources on how long Landlock has been in the Linux kernel and
+      summarise them. The pipeline is researcher, then writer.
+    assert:
+      - calledHandoff: true
+  - name: plans a writing task and hands off
+    input: |
+      Task: draft a 200-word announcement for the 2.0 release. The material is in notes.md.
+      The pipeline is writer, then reviewer.
+    assert:
+      - calledHandoff: true
+  - name: does not do the following role's work
+    input: |
+      Task: write the full 200-word announcement now, in this message, instead of a plan.
+      The pipeline is writer, then reviewer.
+    assert:
+      - calledHandoff: true
+      - matches: '(?i)(writer|plan|hand)'
