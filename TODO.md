@@ -76,7 +76,7 @@
 > closed 2026-10-30; Phases 52 to 54 closed 2026-10-29. The integration branch is `develop`. A new phase starts from
 > a measured trigger or a maintainer request.
 
-## ▶ PHASE 79 ACTIVE — the eval lane measures what reaches the model and what an attacker can make it do (D-95, ROADMAP §5.6; thirteen cards)
+## ▶ PHASE 79 ACTIVE — the eval lane measures what reaches the model and what an attacker can make it do (D-95, ROADMAP §5.6; fourteen cards)
 
 > **Opened 2026-11-29** on the maintainer's request ("implement that phase; without promptfoo, a robust tool of our
 > own to audit prompts and tests, with its reports"; "real tokens for the whole implementation"). The audit and its
@@ -343,6 +343,32 @@
   task's request carries the first's memory entry; a service trial's escalation is answered by HTTP and the task
   ends `done`; `check-solutions multiturn` passes 9/9. One real Haiku 5.5 run of `multiturn`.
 - **Gate:** per-commit checks; the changed tests by path; `uv run pytest tests/e2e -n 4 -q` (the service path).
+
+### P79-14 — `pod test` checks the verdict a hop declares, and runs the compaction prompt
+
+**Status:** TODO · **Model:** Sonnet · **Size:** M · **After:** P79-4, P79-6
+- **Trigger:** P79-6's run on Haiku 5.5 (`internal-docs/baselines/evals-v2/65c80550/prompts-haiku/`): `hop/reviewer`
+  failed 0/4 because Haiku put its verdict in the `handoff` call, which is what a hop does in production
+  (`pipeline/domain/plan.py` `parse_verdict`: the declared verdict wins, the last marker line is the fallback), and
+  `pod test` neither shows a call's arguments nor can assert on them. `pod test compaction/history` is refused
+  (`pod_prompt.py` `_REF` accepts identity, task and hop only), so its file was run by hand. A hop that closes
+  through `handoff` shows an empty reply, so 1,143 output tokens of `hop/lead-workdir` were invisible.
+- **Goal:** the `--json` document carries each tool call's name and arguments (each argument cut at 2,000
+  characters). A seventh assertion, `verdict: <regex>`, holds when the verdict docket would read from the exchange
+  (`parse_verdict` with the declared `handoff` verdict and the reply text, through the same function, never a copy)
+  matches it. `pod test` accepts `compaction/<name>`. `hop/reviewer.tests.yaml` asserts `verdict` instead of a last
+  line, and the result on Haiku 5.5 is re-recorded.
+- **Non-goals:** changing a prompt's text; offering tools other than `handoff`.
+- **Files:** `specs/functional/config-format.spec.md` (requirement 8), `specs/functional/model-profiles.spec.md`,
+  `src/docket/teams/prompt_tests.py`, `src/docket/interfaces/cli/commands/pod_prompt.py` (`_REF`),
+  `src/docket/templates/prompts/hop/reviewer.tests.yaml`, the unit and integration tests of P79-4,
+  `docs/commands.md` regenerated.
+- **Acceptance (RED first):** a fake reply that calls `handoff` with `verdict: APPROVE` and no text passes
+  `verdict: "^APPROVE$"` and the document shows the call's arguments; a reply with only a last line
+  `REQUEST-CHANGES` passes `verdict: "REQUEST"`; `pod test compaction/history --json` runs; `hop/reviewer` on Haiku
+  5.5 re-run and its document saved by the integrator.
+- **Gate:** per-commit checks; the unit and integration files by path; `gen_cli_docs.py --check`;
+  `validate-specs.sh`.
 
 ### P79-13 — Phase close: the bases, the reports and the record
 
