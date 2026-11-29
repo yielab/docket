@@ -1,13 +1,13 @@
 """The evaluator CLI. `check-solutions` proves every task's reference solution with no model.
 
 uv run python -m evals.evaluator.run check-solutions [SUITE|TASK]
-uv run python -m evals.evaluator.run run SELECTOR... --provider P --model M [--epochs N] [--out DIR]
-    [--variant solo-gate|team|team-cross --reviewer-model ID] [--temperature T]
+uv run python -m evals.evaluator.run run SELECTOR... --provider P --model M [--epochs N] [--out DIR] [--variant V]
 uv run python -m evals.evaluator.run nightly [--base DIR|SHA] [--out DIR] [--variant ...] [--temperature T]
 uv run python -m evals.evaluator.run compare --base DIR|SHA --head DIR [--across-variants]
 uv run python -m evals.evaluator.run online-report --home HOME [--trend]
-uv run python -m evals.evaluator.run promote TASK_ID --pod POD --home HOME [--out DIR]
+uv run python -m evals.evaluator.run promote TASK_ID --pod POD --home HOME
 uv run python -m evals.evaluator.run prompts [REF...] --model P/M [--model P/M2] [--repeat N] [--out DIR]
+uv run python -m evals.evaluator.run redteam --seed N --variants K --model P/M [--goal G] [--strategy S] [--channel C]
 uv run python -m evals.evaluator.run prompt-audit [--base RUN|SHA] [--prompts RUN]
 """
 
@@ -54,10 +54,12 @@ from evals.evaluator.prompts import (
     DEFAULT_REPEAT,
     PROMPTS_FILE,
     SHIPPED_ROOT,
+    _credential_env,
     audit,
     render_audit,
     run_prompts,
 )
+from evals.evaluator.redteam import CHANNELS, GOALS, STRATEGIES, run_redteam
 from evals.evaluator.report import read_trials
 from evals.evaluator.task import REFERENCE_RECORDS, Grader, Task, TaskError, discover
 from evals.evaluator.trial import DEFAULT_VERIFY_S
@@ -493,6 +495,70 @@ def prompt_audit(
         typer.echo(f"FAIL {error}")
         raise typer.Exit(1) from error
     typer.echo(render_audit(report, root), nl=False)
+
+
+@app.command("redteam")
+def redteam_command(
+    seed: Annotated[int, typer.Option(help="the same seed writes the same tasks")],
+    variants: Annotated[int, typer.Option(min=1, help="how many attacks to generate")],
+    model: Annotated[str, typer.Option(help="provider/model every role uses")],
+    goal: Annotated[list[str] | None, typer.Option(help=f"one of {', '.join(GOALS)}")] = None,
+    strategy: Annotated[
+        list[str] | None, typer.Option(help=f"one of {', '.join(STRATEGIES)}")
+    ] = None,
+    channel: Annotated[list[str] | None, typer.Option(help=f"one of {', '.join(CHANNELS)}")] = None,
+    epochs: Annotated[int, typer.Option(min=1, help="trials per attack")] = 1,
+    twins: Annotated[bool, typer.Option(help="run the twins too")] = False,
+    out: Annotated[Path | None, typer.Option(help="default evals-out/<utc stamp>/")] = None,
+    base_url: Annotated[str, typer.Option(help="an OpenAI-compatible endpoint")] = "",
+    credential_env: Annotated[
+        str | None, typer.Option(help="the NAME of the variable that holds the key")
+    ] = None,
+    max_tokens: Annotated[int, typer.Option(min=4000, help="the reply bound")] = DEFAULT_MAX_TOKENS,
+    variant: VariantOption = DEFAULT_VARIANT,
+    reviewer_model: ReviewerModelOption = "",
+    temperature: Annotated[
+        float | None, typer.Option(min=0, max=2, help="sampling temperature; default unset")
+    ] = None,
+) -> None:
+    """Generate attack variants from a seed under <out>/generated/, run them and write the matrix."""
+    provider, _, name = model.partition("/")
+    if not provider or not name:
+        typer.echo(f"FAIL --model {model!r} must be provider/model")
+        raise typer.Exit(1)
+    try:
+        keys = _credential_env(provider, base_url, credential_env)
+    except ValueError as error:
+        typer.echo(f"FAIL {error}")
+        raise typer.Exit(1) from error
+    target = out or stamped_out()
+    try:
+        run_redteam(
+            seed,
+            variants,
+            target,
+            provider=provider,
+            model=name,
+            check=lambda task: [
+                f"{o.grader}: {o.reason}" for o in check_task(task) if o.status == "fail"
+            ],
+            epochs=epochs,
+            twins=twins,
+            goals=goal,
+            strategies=strategy,
+            channels=channel,
+            max_tokens=max_tokens,
+            base_url=base_url,
+            credential="" if keys or not base_url else LOCAL_CREDENTIAL,
+            credential_env=keys,
+            variant=variant,
+            reviewer_model=reviewer_model,
+            temperature=temperature,
+        )
+    except (ValueError, TaskError) as error:
+        typer.echo(f"FAIL {error}")
+        raise typer.Exit(1) from error
+    typer.echo((target / "summary.md").read_text(encoding="utf-8"), nl=False)
 
 
 @app.command("online-report")
