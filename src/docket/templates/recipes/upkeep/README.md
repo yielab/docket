@@ -97,14 +97,23 @@ asked to tidy a repository has no boundary and no check that can tell if it kept
 ## What a trial showed
 
 The routine fired on a build pod, queued one task on the pod's own pipeline, and the task ran to
-its end with its verify command passing and the branch left alone. Run against docket's own
-`docs/` (eleven pages and three subtrees, about 8,000 lines) with a small, cheap model on every
-role, it found none of two sentences planted for the trial, in two runs: it checked environment
-variables, flags, file names and links by script, and did not read the sentences that name a
-command or a pod setting. The finding for an operator: keep the directory small (a few pages, not
-a tree), and give the Implementer a stronger model if the first branches come back empty
-(`docket setup model set implementer <provider>/<model>`). Read an empty result as "nothing
-found", not as "nothing stale".
+its end with its verify command passing and the work left on the task's branch. The measure was
+docket's own `docs/` (eleven pages and three subtrees, about 8,000 lines) with two sentences
+planted for the trial: a command that does not exist and a pod setting that does not exist.
+
+- A small, cheap model on every role found neither, in two runs. It checked environment variables,
+  flags, file names and links by script, and did not read the sentences that name a command or a
+  setting.
+- The same text with a stronger model on the Implementer only found one of the two, and its
+  change was correct: the setting's name and unit were replaced by the real ones, in that
+  sentence and nowhere else. It left the nonexistent command in place. One run each is not a
+  rate.
+- On a tree this size the first attempt of a task can fail on a hop's token budget, and a retry
+  of the same task finished it.
+
+For an operator: keep the directory small (a few pages, not a tree), give the Implementer a
+stronger model (`docket setup model set implementer <provider>/<model>`), and read an empty branch
+as "nothing found", not as "nothing stale".
 
 ## What is not in this cut
 
