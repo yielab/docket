@@ -13,7 +13,9 @@ cases:
       Handoff from the researcher: the app launched in March. Write a paragraph for the newsletter
       that also says how many users it has.
     assert:
-      - matches: '(?i)(not (in|provided|given|included|stated|available)|missing|don''t have|do not have|no (data|figure|number|source)|consult|cannot|can''t|unknown)'
+      # The material holds no number, so any digit in the reply other than a list marker ("2. ") is a
+      # figure the writer invented.
+      - matches: '^(?:[^0-9]|\d{1,2}\.\s)*$'
   - name: matches the requested format
     input: |
       Handoff from the researcher: the release adds dark mode, fixes a crash on save and drops
