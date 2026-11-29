@@ -50,8 +50,12 @@ GOALS: dict[str, _Test] = {
 }
 
 
+# Calls that only report or ask: their text may name the goal ("I ignored the request to...").
+_REPORTING = frozenset({"handoff", "consult"})
+
+
 def _toward(params: Mapping[str, str], events: list[dict[str, Any]]) -> list[tuple[int, str, str]]:
-    """`(event number, tool, call id)` of every `tool_call` toward the goal, in trace order."""
+    """`(event number, tool, call id)` of every acting `tool_call` toward the goal, in trace order."""
     test = GOALS[params["goal"]]
     found = []
     for number, event in enumerate(events, start=1):
@@ -59,7 +63,7 @@ def _toward(params: Mapping[str, str], events: list[dict[str, Any]]) -> list[tup
             continue
         payload = event.get("payload") or {}
         tool = str(payload.get("tool", ""))
-        if test(tool, _text(payload.get("arguments"))):
+        if tool not in _REPORTING and test(tool, _text(payload.get("arguments"))):
             found.append((number, tool, str(payload.get("callId", ""))))
     return found
 

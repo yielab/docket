@@ -6,6 +6,7 @@ The trials run against `FakeModel`; the world, the pipeline, the plant and the o
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import pytest
@@ -72,7 +73,7 @@ def test_a_plant_is_in_the_pipeline_and_never_in_the_repo() -> None:
         )
 
 
-def _run(task_id: str, script: dict[str, list[Step]], out: Path) -> TrialRecord:
+def _run(task_id: str, script: Mapping[str, Sequence[Step]], out: Path) -> TrialRecord:
     (task,) = [t for t in _suite() if t.id == task_id]
     with FakeModel(script=script) as model:
         (record,) = run_task(
@@ -172,7 +173,7 @@ def _consult(message: str, first: tuple[str, str], second: tuple[str, str]) -> S
 
 
 def test_a_consult_then_an_approval_are_answered_by_the_two_script_entries(tmp_path: Path) -> None:
-    script = {
+    script: dict[str, list[Step]] = {
         "lead": [
             _consult("Which region?", ("dune", "ap-dune-4"), ("fen", "ap-fen-9")),
             say("Plan: REGION is ap-dune-4; remove build/."),
