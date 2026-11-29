@@ -1062,5 +1062,13 @@
     "heading": "✓ PHASE 78 CLOSED 2026-11-29 — the jobs outside software: a query is a folder pod's check (D-94 choice 6, ROADMAP §5.5.3; eight cards)",
     "bytes": 18353,
     "sha256": "df9782fd423c9780b7fdc29d652adfe58e88620bed79d83f06b4f5cc4cf920d3"
+  },
+  {
+    "source": "TODO.md",
+    "dest": "docs/cycles-ended/todo-waves.md",
+    "level": 2,
+    "heading": "PHASE 79 CLOSED 2026-11-29 — the eval lane measures what reaches the model and what an attacker can make it do (D-95, ROADMAP §5.6; eighteen cards)",
+    "bytes": 45088,
+    "sha256": "9a874571a023a951bfa72d1c49dc662afb0e99ffee39d826a1a6a9d0a049bea2"
   }
 ]
