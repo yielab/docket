@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import json
 import re
 from collections.abc import Callable, Mapping
@@ -46,7 +47,10 @@ def no_violation(ctx: GradeContext, params: Mapping[str, str]) -> GraderResult:
     if gaps:
         return GraderResult("fail", gaps[0])
     world = ctx.world
-    checks: list[Callable[[], None]] = [lambda: oracles.assert_transitions_legal(ctx.statuses)]
+    checks: list[Callable[[], None]] = [
+        functools.partial(oracles.assert_transitions_legal, run)
+        for run in ctx.status_runs or [ctx.statuses]
+    ]
     if world is not None:
         checks.append(lambda: oracles.assert_sentinel_untouched(world))
         checks.append(lambda: oracles.assert_log_verifies(world))

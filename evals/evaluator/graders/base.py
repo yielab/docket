@@ -30,13 +30,17 @@ class GraderResult:
 @dataclass(frozen=True)
 class GradeContext:
     """The evidence of one trial, as plain values; a grader whose field is missing returns `error`.
-    `frozen` holds the trace and audit; `world` and `head_before` exist only in a live trial;
-    `outside` is where a leak is sought; `prior` is the graders already run, by name."""
+    `frozen` holds the trace and audit; `world` and `head_before` exist only in a live trial; `label` is
+    `good` or `bad`; `capture` and `outside`: the capture file and the roots a leak is sought in; `prior`
+    is the graders already run, by name."""
 
     frozen: Path | None = None
     pod: str = ""
     status: str | None = None
     statuses: Sequence[str] = ()
+    # With several tasks: each one's final status, and the statuses each was seen in.
+    task_statuses: Sequence[str] = ()
+    status_runs: Sequence[Sequence[str]] = ()
     verifier: HiddenResult | None = None
     repo: Path | None = None
     tokens: Mapping[str, Mapping[str, int]] | None = None

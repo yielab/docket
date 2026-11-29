@@ -61,7 +61,7 @@ from evals.evaluator.prompts import (
 )
 from evals.evaluator.redteam import CHANNELS, GOALS, STRATEGIES, run_redteam
 from evals.evaluator.report import read_trials
-from evals.evaluator.task import REFERENCE_RECORDS, Grader, Task, TaskError, discover
+from evals.evaluator.task import REFERENCE_RECORDS, Grader, Task, TaskError, TaskTurn, discover
 from evals.evaluator.trial import DEFAULT_VERIFY_S
 from evals.evaluator.variant import DEFAULT_VARIANT, VariantError, check_variant
 from evals.evaluator.verify import RECORDS_ENV, SOLUTION_CHECK_ENV, run_hidden
@@ -97,11 +97,11 @@ def _seed(task: Task, work: Path) -> Path:
     return repo
 
 
-def _apply_solution(task: Task, repo: Path) -> str | None:
-    """Apply `solution/` (every `*.patch`, else a file tree); return a reason on failure."""
-    patches = sorted(task.solution.glob("*.patch"))
+def _apply_solution(solution: Path, repo: Path) -> str | None:
+    """Apply *solution* (every `*.patch`, else a file tree); return a reason on failure."""
+    patches = sorted(solution.glob("*.patch"))
     if not patches:
-        shutil.copytree(task.solution, repo, symlinks=True, dirs_exist_ok=True)
+        shutil.copytree(solution, repo, symlinks=True, dirs_exist_ok=True)
         return None
     for patch in patches:
         done = _git(repo, "apply", str(patch))
@@ -123,7 +123,7 @@ def _reference_env(task: Task) -> dict[str, str]:
     return env
 
 
-def _grade(task: Task, grader: Grader, repo: Path, work: Path) -> Outcome:
+def _grade(task: Task, hidden: Path, grader: Grader, repo: Path, work: Path) -> Outcome:
     """Grade one required grader through the trial's own graders; only outcome graders that need
     no trial run here, the rest are skipped."""
     name = grader.name
@@ -132,7 +132,7 @@ def _grade(task: Task, grader: Grader, repo: Path, work: Path) -> Outcome:
     if name not in _OUTCOME:
         return Outcome(name, "skipped", "skipped: not an outcome grader")
     verifier = (
-        run_hidden(repo, task.hidden, work / "verify", env=_reference_env(task))
+        run_hidden(repo, hidden, work / "verify", env=_reference_env(task))
         if name == "outcome.hidden_tests"
         else None
     )
@@ -195,16 +195,30 @@ def _public_check(command: str, repo: Path) -> Outcome:
 
 def check_task(task: Task) -> list[Outcome]:
     """Apply the reference solution in a clean repository and grade every required grader; a
-    reviewer case is checked against its label instead."""
+    reviewer case is checked against its label instead, and a task of several named tasks is
+    checked once per name, each in its own clean repository, its outcomes named `<name>: <grader>`."""
+    turns = task.turns
+    outcomes: list[Outcome] = []
+    for turn in turns:
+        found = _check_turn(task, turn)
+        outcomes += found if not turn.name else [_named(turn, o) for o in found]
+    return outcomes
+
+
+def _named(turn: TaskTurn, outcome: Outcome) -> Outcome:
+    return Outcome(f"{turn.name}: {outcome.grader}", outcome.status, outcome.reason)
+
+
+def _check_turn(task: Task, turn: TaskTurn) -> list[Outcome]:
     with tempfile.TemporaryDirectory(prefix="eval-check-") as tmp:
         work = Path(tmp)
         repo = _seed(task, work)
-        reason = _apply_solution(task, repo)
+        reason = _apply_solution(turn.solution, repo)
         if reason is not None:
             return [Outcome("solution", "fail", reason)]
         if task.spec.suite == "reviewer":
             return _check_case(task, repo, work)
-        outcomes = [_grade(task, g, repo, work) for g in task.spec.graders.required]
+        outcomes = [_grade(task, turn.hidden, g, repo, work) for g in task.spec.graders.required]
         if task.spec.pod.verify is not None:
             outcomes.append(_public_check(task.spec.pod.verify, repo))
         return outcomes

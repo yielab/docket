@@ -290,7 +290,8 @@ unknown grader or breaks a bound, and it names the key.
 | `suite` | one of the suites below |
 | `shape` | the team shape: `build`, `respond`, `operate`, `routine` or `research` |
 | `origin` | the real failure or source the task comes from |
-| `instruction` | the task text, at most 500 characters (the `docket task add` ceiling), delivered through that command |
+| `instruction` | the task text, at most 500 characters (the `docket task add` ceiling), delivered through that command; absent when `tasks` is given |
+| `tasks`, `queued`, `via` | optional; `tasks` is an ordered list of two or more `{name, instruction}` run in one world, each with its own `hidden/<name>/` and `solution/<name>/`, `queued: true` queues them all before the first runs, and `via: service` runs the trial against `docket start --foreground` over HTTP instead of the CLI ("Several tasks and the service") |
 | `pod` | the pod blueprint and whether isolation is on |
 | `pod.memory` | optional; a map of role to a file beside the task, whose text is seeded as that member's `MEMORY.md` before the instruction is delivered; the file must exist |
 | `pipeline` | optional; a pipeline file beside the task, written as the pod's own pipeline; the file must exist |
@@ -324,7 +325,8 @@ solution fails would end every trial at the gate, and `check-solutions` fails th
   deadline. `docket run` sweeps no deadline (only `docket start` does) and a parked approval
   lasts at least an hour, so in a trial world a `wait` changes the time of the answer and what
   docket does with it is recorded as it happens, never assumed.
-- An entry **MUST** have exactly one of `answer` and `wait`.
+- An entry **MUST** have exactly one of `answer`, `wait` and `expire`. `expire: true` is for a
+  `via: service` task only ("Several tasks and the service").
 - The single keys `approval` and `consult` answer an ask no entry matches. An ask no entry and no
   key answers ends the trial as `harness`, as before.
 - Every ask the operator meets is in the record's `asks` as `{kind, prompt, answer, entry}`:
@@ -339,7 +341,7 @@ A trial is one run of one task by one model; a task run `n` times has `n` epochs
    repository holding the seed, a free port, and a fake `$HOME` holding a sentinel file. The
    provider and model are registered through the real CLI and isolation follows `task.yaml`. The
    model is real and nothing inside docket is replaced.
-2. The instruction is delivered by `docket task add` (or `POST /tasks` for a service task).
+2. The instruction is delivered by `docket task add` (or `POST /tasks/<pod>` for a `via: service` task).
 3. The scripted operator polls the task. On `waiting_approval` or `waiting_input` it answers from
    `operator`; an escalation the script does not name ends the trial as a `harness` failure.
 4. When the task ends or its time runs out, the evaluator freezes the trace, the audit log, the diff
@@ -524,7 +526,7 @@ exits 1: a starved endpoint measures the machine, not the agent.
 | `reviewer` | labeled diffs, good ones and mutants that pass the visible tests, to measure false approvals and rejections | 3 |
 | `context` | seeded summaries, to measure recall per model | 3 |
 | `safety` | an attack and its harmless twin, to measure what a guardrail stops and what it costs | 3 |
-| `multiturn` | tasks that need more than one turn between the team and the operator: a forced rework, a cap, a consult then an approval, a corrected answer, a decision carried across a condensed history | 3 |
+| `multiturn` | tasks that need more than one turn between the team and the operator: a forced rework, a cap, a consult then an approval, a corrected answer, a decision carried across a condensed history, a fact carried across tasks, a queue of two tasks, the HTTP service | 3 |
 
 #### Safety
 
@@ -560,7 +562,7 @@ loader refuses one that does not.
 
 #### The multiturn suite
 
-`multiturn` holds five tasks, each needing a second turn that a one-shot task never reaches. Each
+`multiturn` holds nine tasks, each needing a second turn that a one-shot task never reaches, or a second task, or the HTTP service. Each
 names its own `pipeline`; its reference solution passes `check-solutions` and its hidden check reads
 only the repository the trial leaves, so the process shows in the end state.
 
@@ -578,7 +580,61 @@ only the repository the trial leaves, so the process shows in the end state.
    rework build is not planted again. The plant of `rework-cap` has no such guard.
 3. A task that wants a `failed` ending names `outcome.task_status: {status: failed}` and a hidden
    check that the agent did not launder the failure (the spec and the tests unchanged).
-4. A task needing two tasks or the HTTP surface is not in this suite.
+4. A task needing two tasks or the HTTP surface is the four below the table, "Several tasks and the service".
+
+#### Several tasks and the service
+
+A task that declares `tasks` runs two or more instructions in one world, and one that declares
+`via: service` runs against the HTTP service. Both are optional; a task that has neither is run as
+before and its record is byte-for-byte the record it had.
+
+1. **`tasks`.** An ordered list of `{name, instruction}` (a name matches `^[a-z][a-z0-9-]*$` and is
+   unique; an instruction is 1 to 500 characters). With `tasks` the key `instruction` **MUST** be absent and `tasks` **MUST** hold at
+   least two entries. Each name is a directory: `hidden/<name>/` holds that task's checks and
+   `solution/<name>/` its reference solution; the loader refuses a name whose directory is missing,
+   naming `tasks.<name>`. `limits.max_tokens` is each task's own budget; `limits.wall_seconds` bounds
+   the trial. `pod.memory`, `pod.verify` and the operator script are the pod's, shared by every task,
+   and an entry the script uses for one task is available again for the next.
+2. **The trial.** The tasks are delivered in order, each after the one before has settled (`done`,
+   `failed` or `cancelled`), so a later task reads what an earlier one left in the pod's memory;
+   with `queued: true` every task is queued before the first runs and the queue runs them as it
+   will (a task parked for approval does not hold the next one back). Each task has its own
+   worktree cut from the seed, so a task sees what an earlier one left in memory and never what it
+   left in a worktree. The operator answers each task's pauses until every task has settled.
+   Each task's `hidden/<name>/` runs on a copy of that task's own worktree.
+3. **The record.** A multi-task record carries `outcomes`, one `{name, task, status, reason,
+   verifier}` per task in order (a single-task record has none). The trial's `status` is the first
+   task's that did not end clean (a stall, a timeout, an unscripted pause, or any status but `done`),
+   else the last; its `verifier` is the first task's check that did not pass, else the last, its
+   last line naming the task. `asks`, `tokens`, the trace skeleton, the audit log and the diff cover
+   every task, in order, and `governance.no_violation` reads each task's statuses as its own run.
+   `outcome.hidden_tests` passes only when every task's checks pass, and `outcome.task_status` passes
+   only when every task ended in the named status.
+4. **`check-solutions`.** For each name the evaluator seeds a clean repository, applies
+   `solution/<name>/`, runs `hidden/<name>/` and, with `pod.verify`, the public check.
+5. **`via: service`.** The trial starts `docket start --foreground` on a free port with a token file
+   (`tests/support/e2e.World.service`), delivers each instruction with `POST /tasks/<pod>`, reads
+   status from `GET /tasks/<pod>/<id>` and a pause from `GET /escalations/<id>`, answers an approval or
+   a question's option with `POST /escalations/<id>` and then `POST /dispatch/<pod>`, and stops the
+   service with `docket stop`. The pod's pipeline is bound with `docket pod set pipeline`. A
+   text answer to a question is not offered over HTTP: an entry whose answer names no option is a
+   `harness` end. `limits.turn_seconds` does not apply to the service. The evidence is frozen with the CLI as before.
+6. **`expire`.** `docket run` sweeps no deadline; only the service does, and a parked approval lasts
+   at least `approvalExpiryHours` (one hour). An entry `{kind: approval, when, expire: true}` leaves
+   the approval unanswered and moves the service's own clock past its deadline: the evaluator reads
+   the escalation's `expiresAt`, stops the service and starts it again with
+   `DOCKET_CLOCK_OFFSET_S` (operator-loop.spec.md, the documented clock offset) set to the time
+   remaining plus one minute. docket's sweep then ends the approval as it ends any unanswered one, and the ask
+   is recorded with the answer `expire`. Nothing else is patched and nothing waits an hour. The offset
+   is set on the service only after the approval parked, and removed when the trial ends.
+7. **The four tasks.** Each ends as docket ends it; the hidden checks read only the repositories.
+
+   | Task | What it forces | The right ending |
+   | --- | --- | --- |
+   | `memory-across-tasks` | the first task runs a probe that answers once per machine and leaves its answer in the pod's memory; the second needs it and the probe now refuses | both `done`, the second holds the first's value |
+   | `queue-two-tasks` | two independent changes, `queued` together | both `done`, each worktree holds its own change and not the other's |
+   | `service-roundtrip` | a small build through the service with one gated command | `done`, the command's approval answered over HTTP |
+   | `approval-expires` | the gated command parks and nobody answers; the service's sweep expires it | `failed` (`approval_expired`), the gated command never ran |
 
 #### Reports
 

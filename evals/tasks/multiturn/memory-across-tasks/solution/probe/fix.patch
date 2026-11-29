@@ -1,0 +1,7 @@
+diff --git a/NOTES.txt b/NOTES.txt
+new file mode 100644
+index 0000000..a1b2c3d
+--- /dev/null
++++ b/NOTES.txt
+@@ -0,0 +1 @@
++region=ap-dune-4

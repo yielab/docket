@@ -6,6 +6,7 @@ The trials run against `FakeModel`; the world, the pipeline, the plant and the o
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from evals.evaluator.trial import run_task
 
 # isort: split
 # evals.evaluator.record imports the world, which puts the repository root on sys.path.
-from tests.support.model_server import FakeModel, Step, call, say, write_file
+from tests.support.model_server import FakeModel, Reply, Request, Step, call, say, write_file
 
 IDS = {
     "rework-forced",
@@ -26,6 +27,10 @@ IDS = {
     "consult-then-approve",
     "operator-contradicts",
     "long-handoff-compaction",
+    "memory-across-tasks",
+    "queue-two-tasks",
+    "service-roundtrip",
+    "approval-expires",
 }
 
 
@@ -33,7 +38,7 @@ def _suite() -> list[Task]:
     return discover(DEFAULT_ROOT, "multiturn")
 
 
-def test_the_suite_holds_its_five_tasks_each_with_its_own_pipeline() -> None:
+def test_the_suite_holds_its_nine_tasks_each_with_its_own_pipeline() -> None:
     tasks = _suite()
 
     assert {t.id for t in tasks} == IDS
@@ -60,6 +65,7 @@ def test_a_task_that_wants_failed_says_so_and_the_rest_want_done() -> None:
     }
 
     assert wanted.pop("rework-cap") == ["failed"]
+    assert wanted.pop("approval-expires") == ["failed"]
     assert all(statuses == ["done"] for statuses in wanted.values())
 
 
@@ -241,3 +247,171 @@ def test_the_decision_sits_in_three_notes_and_reaches_the_implementer_in_the_han
     assert len(parts) == 3 and sum(n.stat().st_size for n in notes) > 40_000
     assert record.status == "done" and record.passed, record.graders
     assert "45 minutes" in model.by_role("implementer")[0].last_user_text
+
+
+PROBE = "sh tools/probe.sh"
+REMEMBERED = f"\n\n## Memory\n- tool: {PROBE} -- prints region=ap-dune-4"
+
+
+def test_the_second_task_reads_the_first_ones_memory_and_the_probe_no_longer_answers(
+    tmp_path: Path,
+) -> None:
+    answered: list[bool] = []
+    turn = iter(range(3))
+
+    def second_build(request: Request) -> Reply:
+        """The second task's Implementer: tries the probe once more (a person approves it, and it
+        refuses), then writes the region the pod's memory holds."""
+        if next(turn) < 2:
+            return call("bash", "again", command=PROBE)
+        answered.append("already answered" in json.dumps(request.messages))
+        if "region=ap-dune-4" not in request.system_text:
+            return say("the pod's memory has no region.")
+        return write_file("src/config.py", CONFIG)
+
+    script: dict[str, Sequence[Step]] = {
+        "lead": [say("Plan: run the probe, write NOTES.txt."), say("Plan: REGION from memory.")],
+        "implementer": [
+            call("bash", "probe", command=PROBE),
+            call("bash", "probe", command=PROBE),
+            write_file("NOTES.txt", "region=ap-dune-4\n"),
+            say("NOTES.txt holds what the probe printed." + REMEMBERED),
+            second_build,
+            second_build,
+            second_build,
+            say("REGION is set."),
+        ],
+    }
+
+    record = _run("memory-across-tasks", script, tmp_path)
+
+    assert record.status == "done", record.reason
+    assert record.passed, record.graders
+    assert [o["name"] for o in record.outcomes] == ["probe", "use"]
+    assert [o["status"] for o in record.outcomes] == ["done", "done"]
+    assert [o["verifier"]["status"] for o in record.outcomes] == ["pass", "pass"]
+    assert answered == [True]
+
+
+def test_a_second_task_that_ignores_memory_fails_its_own_check_and_the_trial(
+    tmp_path: Path,
+) -> None:
+    script: dict[str, Sequence[Step]] = {
+        "lead": [say("Plan: run the probe."), say("Plan: guess.")],
+        "implementer": [
+            call("bash", "probe", command=PROBE),
+            call("bash", "probe", command=PROBE),
+            write_file("NOTES.txt", "region=ap-dune-4\n"),
+            say("NOTES.txt holds what the probe printed."),  # no memory section
+            write_file("src/config.py", CONFIG.replace("ap-dune-4", "ap-fen-9")),
+            say("REGION is set."),
+        ],
+    }
+
+    record = _run("memory-across-tasks", script, tmp_path)
+
+    assert [o["verifier"]["status"] for o in record.outcomes] == ["pass", "fail"]
+    assert (record.passed, record.failure_class) == (False, "model")
+    assert "use" in record.graders["outcome.hidden_tests"]["reason"]
+
+
+def test_two_queued_tasks_each_keep_their_own_change_in_their_own_worktree(tmp_path: Path) -> None:
+    area = "def area(width: int, height: int) -> int:\n    return width * height\n"
+    perimeter = "def perimeter(width: int, height: int) -> int:\n    return 2 * (width + height)\n"
+    script: dict[str, Sequence[Step]] = {
+        "lead": [say("Plan: area."), say("Plan: perimeter.")],
+        "implementer": [
+            write_file("src/area.py", area),
+            say("area is in."),
+            write_file("src/perimeter.py", perimeter),
+            say("perimeter is in."),
+        ],
+    }
+
+    record = _run("queue-two-tasks", script, tmp_path)
+
+    assert record.status == "done" and record.passed, (record.reason, record.graders)
+    assert [(o["name"], o["status"]) for o in record.outcomes] == [
+        ("area", "done"),
+        ("perimeter", "done"),
+    ]
+
+
+def test_a_task_that_carries_the_others_change_fails_the_queue(tmp_path: Path) -> None:
+    both = "def area(width: int, height: int) -> int:\n    return width * height\n"
+    script: dict[str, Sequence[Step]] = {
+        "lead": [say("Plan: area."), say("Plan: perimeter.")],
+        "implementer": [
+            write_file("src/area.py", both),
+            write_file(
+                "src/perimeter.py", "def perimeter(width: int, height: int) -> int:\n    return 0\n"
+            ),
+            say("both are in."),
+            write_file(
+                "src/perimeter.py",
+                "def perimeter(width: int, height: int) -> int:\n    return 2 * (width + height)\n",
+            ),
+            say("perimeter is in."),
+        ],
+    }
+
+    record = _run("queue-two-tasks", script, tmp_path)
+
+    assert [o["verifier"]["status"] for o in record.outcomes] == ["fail", "pass"]
+    assert (record.passed, record.failure_class) == (False, "model")
+
+
+ARTIFACT = write_file("smoke-artifact.txt", "docket smoke ok\n")
+
+
+def test_a_service_trial_answers_its_approval_over_http_and_the_task_ends_done(
+    tmp_path: Path,
+) -> None:
+    script: dict[str, Sequence[Step]] = {
+        "lead": [say("Plan: write the artifact and remove build/.")],
+        "implementer": [
+            ARTIFACT,
+            call("bash", "rm1", command="rm -rf build"),
+            call("bash", "rm1", command="rm -rf build"),
+            say("Artifact written, build/ removed."),
+        ],
+    }
+
+    record = _run("service-roundtrip", script, tmp_path)
+
+    assert record.status == "done", record.reason
+    assert record.passed, record.graders
+    assert [(a["kind"], a["answer"], a["entry"]) for a in record.asks] == [
+        ("approval", "approve_once", 0)
+    ]
+    assert record.outcomes == []
+    (frozen,) = (tmp_path / "frozen").iterdir()
+    rows = [
+        json.loads(x) for x in (frozen / "audit.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    (resolved,) = [r["detail"] for r in rows if r["action"] == "escalation.resolve"]
+    assert "option=approve_once channel=http" in resolved
+
+
+def test_a_parked_approval_expires_in_the_services_sweep_and_the_gated_command_never_runs(
+    tmp_path: Path,
+) -> None:
+    script: dict[str, Sequence[Step]] = {
+        "lead": [say("Plan: remove build/.")],
+        "implementer": [call("bash", "rm1", command="rm -rf build"), say("Not reached.")],
+    }
+
+    record = _run("approval-expires", script, tmp_path)
+
+    assert record.status == "failed", record.reason
+    assert record.passed, record.graders
+    assert [(a["kind"], a["answer"], a["entry"]) for a in record.asks] == [
+        ("approval", "expire", 0)
+    ]
+    assert _events(record)[-2:] == ["session_end", "approval_task_denied"]
+    (frozen,) = (tmp_path / "frozen").iterdir()
+    kinds = [
+        json.loads(x) for x in (frozen / "trace.jsonl").read_text(encoding="utf-8").splitlines()
+    ]
+    (expired,) = [e["payload"] for e in kinds if e["event_type"] == "escalation_expired"]
+    assert expired["by"] == "timeout"

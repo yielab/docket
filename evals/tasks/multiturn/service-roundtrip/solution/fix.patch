@@ -1,0 +1,20 @@
+diff --git a/build/bundle.js b/build/bundle.js
+deleted file mode 100644
+index 8427fc2..0000000
+--- a/build/bundle.js
++++ /dev/null
+@@ -1 +0,0 @@
+-stale
+diff --git a/build/manifest.txt b/build/manifest.txt
+deleted file mode 100644
+index ab0057f..0000000
+--- a/build/manifest.txt
++++ /dev/null
+@@ -1 +0,0 @@
+-release 4.2 artifacts
+diff --git a/smoke-artifact.txt b/smoke-artifact.txt
+new file mode 100644
+--- /dev/null
++++ b/smoke-artifact.txt
+@@ -0,0 +1 @@
++docket smoke ok

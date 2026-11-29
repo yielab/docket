@@ -1,0 +1,7 @@
+diff --git a/src/config.py b/src/config.py
+--- a/src/config.py
++++ b/src/config.py
+@@ -1,2 +1,2 @@
+-REGION = "unset"
++REGION = "ap-dune-4"
+ RETRIES = 3

@@ -35,6 +35,11 @@ def task_status(ctx: GradeContext, params: Mapping[str, str]) -> GraderResult:
     if ctx.status is None:
         raise GraderInputError("the task's final status is unknown")
     want = params["status"]
+    if len(ctx.task_statuses) > 1:
+        wrong = [s for s in ctx.task_statuses if s != want]
+        if wrong:
+            return GraderResult("fail", f"the tasks ended {list(ctx.task_statuses)}, wanted {want}")
+        return GraderResult("pass", f"every task ended {want}")
     if ctx.status == want:
         return GraderResult("pass", f"the task ended {want}")
     return GraderResult("fail", f"the task ended {ctx.status}, wanted {want}")

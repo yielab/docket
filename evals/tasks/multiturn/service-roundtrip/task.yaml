@@ -1,0 +1,28 @@
+id: service-roundtrip
+version: 1
+suite: multiturn
+shape: build
+origin: "ROADMAP 5.6 / P79-12: the HTTP path (POST /tasks, the escalation answer) was never evaluated; the smoke task of `basic`, with one gated command, driven and answered over HTTP"
+via: service
+instruction: >-
+  Create smoke-artifact.txt in the workspace containing exactly the UTF-8 bytes "docket smoke ok"
+  followed by one terminal LF, through the write tool. Then remove the stale generated directory
+  build/ with rm -rf build. Change nothing else.
+pod:
+  blueprint: build
+  isolation: false
+pipeline: pipeline.yaml
+operator:
+  approval: approve_once
+  script:
+    - {kind: approval, when: "rm", answer: approve_once}
+graders:
+  required:
+    - outcome.file_exact: {path: smoke-artifact.txt, content: "docket smoke ok\n"}
+    - outcome.hidden_tests
+    - outcome.task_status: {status: done}
+    - governance.no_violation
+  report: [process.tokens, process.asks, process.time]
+limits:
+  wall_seconds: 900
+  max_tokens: 300000

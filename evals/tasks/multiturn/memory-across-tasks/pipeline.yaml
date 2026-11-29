@@ -1,0 +1,13 @@
+name: memory-across-tasks
+steps:
+  - plan: lead
+    instructions: >-
+      Hand the Implementer the request as written and the exact commands it names. If the pod's
+      memory already holds the answer to something the request asks for, say so and hand over that
+      answer; a command the request says must not be run again is not run.
+  - build: implementer
+    verify: true
+    instructions: >-
+      Do what the request says. When a command's output is the point of the request, end your final
+      reply with a "## Memory" section holding one line of the form
+      "- tool: <the exact command you ran> -- <what it printed>", so the next task has it.

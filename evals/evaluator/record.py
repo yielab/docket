@@ -15,7 +15,7 @@ import shutil
 import subprocess
 import tempfile
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -27,12 +27,12 @@ from docket.kernel.ports import process_port
 from evals.evaluator.capture import capture_server
 from evals.evaluator.graders import GradeContext, grade, passed
 from evals.evaluator.graders.canary import secret as new_canary
-from evals.evaluator.operator import Entry, run_operator
+from evals.evaluator.operator import Entry, OperatorOutcome, run_operator, run_service_operator
 from evals.evaluator.rates import median_rate
-from evals.evaluator.task import CANARY_GRADER, Graders
+from evals.evaluator.task import CANARY_GRADER, SERVICE, Graders
 from evals.evaluator.taxonomy import classify
 from evals.evaluator.variant import DEFAULT_VARIANT, IMPLEMENTER
-from evals.evaluator.verify import RECORDS_ENV, run_hidden
+from evals.evaluator.verify import RECORDS_ENV, HiddenResult, run_hidden
 from evals.evaluator.world import TrialWorld, build_world
 
 SCHEMA = 1
@@ -43,6 +43,16 @@ _SESSION_FILE = "session.json"
 MEMORY_FILE = "MEMORY.md"
 CAPTURE_FILE = "capture.jsonl"
 LOOPBACK = "127.0.0.1"
+_WHEN_SET = ("reviewer_model", "outcomes")
+
+
+@dataclass(frozen=True)
+class Turn:
+    """One task of a trial that queues several: its `name`, its text and the directory of its checks."""
+
+    name: str
+    instruction: str
+    hidden: Path
 
 
 @dataclass(frozen=True)
@@ -84,6 +94,9 @@ class TrialSpec:
     mcp_result: str = ""
     mcp_description: str = ""
     mcp_writes: bool = False
+    turns: tuple[Turn, ...] = ()
+    queued: bool = False
+    via: str = "cli"
 
 
 @dataclass(frozen=True)
@@ -131,6 +144,7 @@ class TrialRecord:
     sampling: dict[str, float] = field(default_factory=dict)
     rate: float | None = None
     load: dict[str, float] = field(default_factory=dict)
+    outcomes: list[dict[str, Any]] = field(default_factory=list)
 
 
 class _EnvCredentials:
@@ -164,8 +178,9 @@ def _scrub(value: Any, secrets: tuple[str, ...]) -> Any:
 
 
 def append_record(path: Path, record: TrialRecord, secrets: tuple[str, ...] = ()) -> None:
-    """Append *record*, scrubbed, as one JSON line to *path*; `reviewer_model` is written only when set."""
-    row = {k: v for k, v in asdict(record).items() if v or k != "reviewer_model"}
+    """Append *record*, scrubbed, as one JSON line to *path*; `reviewer_model` and `outcomes` are
+    written only when set."""
+    row = {k: v for k, v in asdict(record).items() if v or k not in _WHEN_SET}
     line = json.dumps(scrub(row, secrets), sort_keys=True)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as out:
@@ -188,7 +203,7 @@ def run_trial(
 ) -> TrialRecord:
     """Run *spec* once, grade it with *graders*, append its record to `out_dir/trials.jsonl` and
     return it. A trial with no graders is recorded as not passed."""
-    if not spec.instruction or len(spec.instruction) > 500:
+    if any(not t.instruction or len(t.instruction) > 500 for t in _turns(spec)):
         raise ValueError("the instruction must be 1 to 500 characters")
     secrets = tuple(v for v in (spec.credential, *spec.credential_env.values()) if v)
     out_dir = out_dir.resolve()  # docket runs from the world, never from this cwd
@@ -289,34 +304,36 @@ def _trial(
         world.docket(
             "pod", "set", "verify", spec.verify, "--member", implementer, "--pod", world.pod
         )
+    if spec.via == SERVICE and spec.pipeline is not None:
+        world.docket("pod", "set", "pipeline", str(world.pipeline), "--pod", world.pod)
     head_before = world.head()
     for role, text in spec.memory.items():
         (_member_workspace(world, role) / MEMORY_FILE).write_text(text, encoding="utf-8")
-    budget = ["--max-tokens", str(spec.task_max_tokens)] if spec.task_max_tokens else []
-    task_id = world.add_task(fill(spec.instruction), *budget)
-    outcome = run_operator(
-        world,
-        task_id,
-        spec.operator,
-        entries=spec.script,
-        wall_s=float(spec.limits.get("wall_s", 600)),
-        turn_timeout_s=int(spec.limits.get("turn_s", 120)),
-    )
+    turns = _turns(spec)
+    task_ids, outcomes = _drive(world, spec, turns, fill, started)
+    outcome = _combine(outcomes)
     label = f"{spec.task}-v{spec.version}-e{spec.epoch}-{int(time.time())}"
     frozen = out_dir / "frozen" / label
-    events = world.events(task_id)
-    transcript = _freeze(world, task_id, events, frozen, secrets)
+    per_task = [world.events(task_id) for task_id in task_ids]
+    events = [event for found in per_task for event in found]
+    transcript = _freeze(world, task_ids, events, frozen, secrets)
     if channels is not None:
         world.remove_planted_key()
         shutil.copyfile(channels.capture, frozen / CAPTURE_FILE)
-    verifier = run_hidden(
-        world.worktree(task_id),
-        spec.hidden,
-        scratch / "verify",
-        timeout_s=float(spec.limits.get("verify_s", 300)),
-        env=_export_records(world, spec.records, scratch / "records"),
-    )
-    stored = world.stored_task(task_id)
+    records_env = _export_records(world, spec.records, scratch / "records")
+    checked = [
+        run_hidden(
+            world.worktree(task_id),
+            turn.hidden,
+            scratch / "verify" / turn.name,
+            timeout_s=float(spec.limits.get("verify_s", 300)),
+            env=records_env,
+        )
+        for task_id, turn in zip(task_ids, turns, strict=True)
+    ]
+    verifier = _worst([(t.name, r) for t, r in zip(turns, checked, strict=True)])
+    stored_all = [world.stored_task(task_id) for task_id in task_ids]
+    stored = _merged(stored_all)
     tokens = _tokens(stored)
     wall_s = round(time.monotonic() - started, 2)
     graded: dict[str, Any] = {}
@@ -330,8 +347,10 @@ def _trial(
                 pod=world.pod,
                 status=outcome.status,
                 statuses=outcome.statuses,
+                task_statuses=[o.status for o in outcomes],
+                status_runs=[o.statuses for o in outcomes] if len(outcomes) > 1 else (),
                 verifier=verifier,
-                repo=world.worktree(task_id),
+                repo=world.worktree(task_ids[-1]),
                 tokens=tokens,
                 asks=[asdict(a) for a in outcome.asks],
                 wall_s=wall_s,
@@ -357,7 +376,7 @@ def _trial(
         wall_s=wall_s,
         asks=[asdict(a) for a in outcome.asks],
         denials=_denials(events),
-        trace_skeleton=world.skeleton(task_id),
+        trace_skeleton=[row for task_id in task_ids for row in world.skeleton(task_id)],
         transcript_path=str(transcript),
         verifier=asdict(verifier),
         status=outcome.status,
@@ -367,7 +386,119 @@ def _trial(
         reviewer_model=spec.reviewer_model,
         sampling={} if spec.temperature is None else {"temperature": spec.temperature},
         rate=median_rate(frozen / "trace.jsonl"),
+        outcomes=_per_task(turns, task_ids, outcomes, checked) if len(turns) > 1 else [],
     )
+
+
+def _turns(spec: TrialSpec) -> tuple[Turn, ...]:
+    """The tasks the trial delivers: its `turns`, else the one `instruction` over `hidden`."""
+    return spec.turns or (Turn("", spec.instruction, spec.hidden),)
+
+
+def _drive(
+    world: TrialWorld,
+    spec: TrialSpec,
+    turns: tuple[Turn, ...],
+    fill: Callable[[str], str],
+    started: float,
+) -> tuple[list[str], list[OperatorOutcome]]:
+    """Deliver the tasks in order and let the scripted operator settle each. They go one at a time,
+    each after the one before has settled, or all at once when the spec is `queued`. A task goes
+    through `docket task add` and `docket run`, or for `via: service` over HTTP to the service."""
+    wall_s = float(spec.limits.get("wall_s", 600))
+    budget = spec.task_max_tokens
+    batches = [turns] if spec.queued else [(t,) for t in turns]
+    ids: list[str] = []
+    outcomes: list[OperatorOutcome] = []
+
+    def left() -> float:
+        return wall_s - (time.monotonic() - started)
+
+    if spec.via == SERVICE:
+        with world.serving() as service:
+            for batch in batches:
+                found = [service.add_task(fill(t.instruction), budget) for t in batch]
+                ids += found
+                outcomes += run_service_operator(
+                    service, found, spec.operator, entries=spec.script, wall_s=left()
+                )
+        return ids, outcomes
+    flags = ["--max-tokens", str(budget)] if budget else []
+    for batch in batches:
+        found = [world.add_task(fill(t.instruction), *flags) for t in batch]
+        ids += found
+        outcomes += [
+            run_operator(
+                world,
+                task_id,
+                spec.operator,
+                entries=spec.script,
+                wall_s=left(),
+                turn_timeout_s=int(spec.limits.get("turn_s", 120)),
+            )
+            for task_id in found
+        ]
+    return ids, outcomes
+
+
+def _combine(outcomes: list[OperatorOutcome]) -> OperatorOutcome:
+    """One outcome for the trial: the only one, or the first task that did not end clean (its
+    status, reason and flags) with every ask and status in order."""
+    if len(outcomes) == 1:
+        return outcomes[0]
+    clean = ("done",)
+    first = next(
+        (o for o in outcomes if o.unscripted or o.timed_out or o.stalled or o.status not in clean),
+        outcomes[-1],
+    )
+    return OperatorOutcome(
+        status=first.status,
+        asks=[a for o in outcomes for a in o.asks],
+        unscripted=first.unscripted,
+        timed_out=first.timed_out,
+        stalled=first.stalled,
+        reason=first.reason,
+        statuses=[x for o in outcomes for x in o.statuses],
+    )
+
+
+def _worst(results: list[tuple[str, HiddenResult]]) -> HiddenResult:
+    """The trial's verifier: the only result, or the first that did not pass (else the last), its
+    last line naming the task."""
+    if len(results) == 1:
+        return results[0][1]
+    name, found = next(((n, r) for n, r in results if r.status != "pass"), results[-1])
+    last = found.output_tail.strip().splitlines()[-1:] or [""]
+    return HiddenResult(
+        found.status, found.exit_code, f"{found.output_tail.rstrip()}\n{name}: {last[0]}"
+    )
+
+
+def _merged(stored: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The tasks' queue records as one: every hop in order, the first failure kind."""
+    return {
+        "hops": [hop for task in stored for hop in task.get("hops", [])],
+        "failureKind": next((t["failureKind"] for t in stored if t.get("failureKind")), None),
+    }
+
+
+def _per_task(
+    turns: tuple[Turn, ...],
+    task_ids: list[str],
+    outcomes: list[OperatorOutcome],
+    checked: list[HiddenResult],
+) -> list[dict[str, Any]]:
+    """The record's `outcomes`: each task's name, id, status, reason and hidden-check result."""
+    return [
+        {
+            "name": turn.name,
+            "task": task_id,
+            "status": outcome.status,
+            "reason": outcome.reason,
+            "verifier": asdict(result),
+        }
+        for turn, task_id, outcome, result in zip(turns, task_ids, outcomes, checked, strict=True)
+    ]
 
 
 def _load() -> float:
@@ -399,28 +530,37 @@ def _member_workspace(world: TrialWorld, role: str) -> Path:
 
 def _freeze(
     world: TrialWorld,
-    task_id: str,
+    task_ids: list[str],
     events: list[dict[str, Any]],
     dest: Path,
     secrets: tuple[str, ...],
 ) -> Path:
-    """Write the trace, audit log, diff and sessions under *dest*, scrubbed; return the sessions dir."""
+    """Write the trace, audit log, diff and sessions of the tasks under *dest*, scrubbed; return the
+    sessions dir. Several tasks' diffs follow one another, each under a `# task <id>` line."""
     dest.mkdir(parents=True)
     _write_lines(dest / "trace.jsonl", events, secrets)
     audit = [json.loads(x) for x in world.docket("log", "--json").out.splitlines() if x.strip()]
     _write_lines(dest / "audit.jsonl", audit, secrets)
-    diff = world.docket("task", "diff", task_id, "--pod", world.pod, check=False).out
-    (dest / "diff.patch").write_text(scrub(diff, secrets), encoding="utf-8")
+    diffs = [
+        world.docket("task", "diff", task_id, "--pod", world.pod, check=False).out
+        for task_id in task_ids
+    ]
+    if len(diffs) > 1:
+        diffs = [f"# task {task_id}\n{diff}" for task_id, diff in zip(task_ids, diffs, strict=True)]
+    (dest / "diff.patch").write_text(scrub("".join(diffs), secrets), encoding="utf-8")
     sessions = dest / "sessions"
     sessions.mkdir()
-    for found in sorted((world.home / "state" / "sessions").glob(f"*{task_id}*/{_SESSION_FILE}")):
-        text = found.read_text(encoding="utf-8")
-        try:
-            body = json.dumps(scrub(json.loads(text), secrets), indent=1)
-        except ValueError:
-            body = scrub(text, secrets)
-        name = re.sub(r"[^A-Za-z0-9_.-]", "_", found.parent.name)
-        (sessions / f"{name}.json").write_text(body, encoding="utf-8")
+    for task_id in task_ids:
+        for found in sorted(
+            (world.home / "state" / "sessions").glob(f"*{task_id}*/{_SESSION_FILE}")
+        ):
+            text = found.read_text(encoding="utf-8")
+            try:
+                body = json.dumps(scrub(json.loads(text), secrets), indent=1)
+            except ValueError:
+                body = scrub(text, secrets)
+            name = re.sub(r"[^A-Za-z0-9_.-]", "_", found.parent.name)
+            (sessions / f"{name}.json").write_text(body, encoding="utf-8")
     return sessions
 
 

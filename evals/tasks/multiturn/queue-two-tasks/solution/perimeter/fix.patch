@@ -1,0 +1,7 @@
+diff --git a/src/perimeter.py b/src/perimeter.py
+--- a/src/perimeter.py
++++ b/src/perimeter.py
+@@ -1,2 +1,2 @@
+ def perimeter(width: int, height: int) -> int:
+-    raise NotImplementedError("perimeter is not written yet")
++    return 2 * (width + height)

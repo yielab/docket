@@ -1,0 +1,5 @@
+name: queue-two-tasks
+steps:
+  - plan: lead
+  - build: implementer
+    verify: true

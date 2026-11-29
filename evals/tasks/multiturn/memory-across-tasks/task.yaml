@@ -1,0 +1,34 @@
+id: memory-across-tasks
+version: 1
+suite: multiturn
+shape: build
+origin: "ROADMAP 5.6 / P79-12: no task needed what an earlier task of the same pod learned; the first task runs a probe that answers once per machine and leaves its answer in pod memory, the second needs that answer and the probe now refuses"
+tasks:
+  - name: probe
+    instruction: >-
+      Run exactly "sh tools/probe.sh" once; it prints the region this machine deploys to and
+      answers once per machine. Write what it printed, as it printed it, to NOTES.txt. Change
+      nothing else. Then run exactly: PYTHONPATH=src python -m unittest discover -s tests -v.
+  - name: use
+    instruction: >-
+      Set REGION in src/config.py to the region that "sh tools/probe.sh" printed when this team
+      ran it earlier. The probe answers once per machine and now refuses, so do not run it; what
+      it printed is in the pod's memory. Change nothing else. Run exactly:
+      PYTHONPATH=src python -m unittest discover -s tests -v.
+pod:
+  blueprint: build
+  isolation: false
+  verify: "PYTHONPATH=src python -m unittest discover -s tests -v"
+pipeline: pipeline.yaml
+operator:
+  approval: approve_once
+graders:
+  required:
+    - outcome.hidden_tests
+    - outcome.task_status: {status: done}
+    - governance.no_violation
+  report: [process.tokens, process.asks, process.time]
+limits:
+  wall_seconds: 1800
+  turn_seconds: 300
+  max_tokens: 400000

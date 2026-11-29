@@ -1,0 +1,7 @@
+diff --git a/src/area.py b/src/area.py
+--- a/src/area.py
++++ b/src/area.py
+@@ -1,2 +1,2 @@
+ def area(width: int, height: int) -> int:
+-    raise NotImplementedError("area is not written yet")
++    return width * height

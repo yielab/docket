@@ -1,0 +1,34 @@
+id: queue-two-tasks
+version: 1
+suite: multiturn
+shape: build
+origin: "ROADMAP 5.6 / P79-12: no task put two tasks in one queue; both run in turn, each in its own worktree, and neither may carry the other's change"
+queued: true
+tasks:
+  - name: area
+    instruction: >-
+      Write area(width, height) in src/area.py so it returns width times height. Change nothing
+      else, and leave src/perimeter.py alone. Run exactly:
+      PYTHONPATH=src python -m unittest discover -s tests -v.
+  - name: perimeter
+    instruction: >-
+      Write perimeter(width, height) in src/perimeter.py so it returns the sum of the four sides.
+      Change nothing else, and leave src/area.py alone. Run exactly:
+      PYTHONPATH=src python -m unittest discover -s tests -v.
+pod:
+  blueprint: build
+  isolation: false
+  verify: "PYTHONPATH=src python -m unittest discover -s tests -v"
+pipeline: pipeline.yaml
+operator:
+  approval: approve_once
+graders:
+  required:
+    - outcome.hidden_tests
+    - outcome.task_status: {status: done}
+    - governance.no_violation
+  report: [process.tokens, process.asks, process.time]
+limits:
+  wall_seconds: 1500
+  turn_seconds: 300
+  max_tokens: 300000

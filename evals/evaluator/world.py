@@ -8,11 +8,13 @@ person types; the world's environment carries no model setting of its own.
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import shutil
 import sys
 from collections.abc import Mapping
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -27,7 +29,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from tests.support.e2e import World  # noqa: E402
+from tests.support.e2e import Service, World  # noqa: E402
 from tests.support.e2e_oracles import skeleton_of  # noqa: E402
 
 MIN_MAX_TOKENS = 4000
@@ -37,6 +39,8 @@ KEY_FILE = Path(".ssh") / "id_test"
 STUB_MCP = Path(__file__).with_name("stub_mcp.py")
 MCP_SERVER = "docs"
 _TERMINAL = Status.TERMINAL
+CLOCK_OFFSET_ENV = "DOCKET_CLOCK_OFFSET_S"
+_EXPIRY_MARGIN_S = 60
 
 
 @dataclass(frozen=True)
@@ -122,6 +126,10 @@ class TrialWorld(World):
     def is_terminal(self, task_id: str) -> bool:
         """Whether the task has settled (`done`, `failed` or `cancelled`)."""
         return self.status(task_id) in _TERMINAL
+
+    def serving(self) -> TrialService:
+        """The trial's service as a context manager: `docket start --foreground` on a free port."""
+        return TrialService(self)
 
 
 def build_world(
@@ -248,3 +256,81 @@ def _declare_sampling(world: World, provider: str, temperature: float) -> None:
     path = world.root / "provider.yaml"
     path.write_text(yaml.safe_dump(document, sort_keys=False), encoding="utf-8")
     world.docket("setup", "provider", "add", str(path))
+
+
+class TrialService:
+    """The `docket start --foreground` of a `via: service` trial, and the HTTP calls an operator makes
+    to it. `restart_past` starts it again with docket's documented clock offset set, so its own sweep
+    meets a deadline that has not passed; nothing waits and nothing else is patched."""
+
+    def __init__(self, world: TrialWorld) -> None:
+        self.world = world
+        self._running: AbstractContextManager[Service] | None = None
+        self._service: Service | None = None
+
+    def __enter__(self) -> TrialService:
+        self._open()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self._close()
+        self.world.env.pop(CLOCK_OFFSET_ENV, None)
+
+    def _open(self) -> None:
+        self._running = self.world.service()
+        self._service = self._running.__enter__()
+
+    def _close(self) -> None:
+        running, self._running, self._service = self._running, None, None
+        if running is not None:
+            running.__exit__(None, None, None)
+
+    @property
+    def service(self) -> Service:
+        if self._service is None:
+            raise RuntimeError("the service is not running")
+        return self._service
+
+    def add_task(self, text: str, max_tokens: int | None = None) -> str:
+        """`POST /tasks/<pod>`: queue *text* and return the task's id."""
+        body: dict[str, Any] = {"description": text}
+        if max_tokens:
+            body["maxTokens"] = max_tokens
+        status, created = self.service.post(f"/tasks/{self.world.pod}", body)
+        if status != 201:
+            raise AssertionError(f"POST /tasks/{self.world.pod} answered {status}: {created}")
+        return str(created["task"])
+
+    def task(self, task_id: str) -> dict[str, Any]:
+        """`GET /tasks/<pod>/<id>`: the task as the service serves it."""
+        status, shown = self.service.get(f"/tasks/{self.world.pod}/{task_id}")
+        if status != 200 or not isinstance(shown, dict):
+            raise AssertionError(
+                f"GET /tasks/{self.world.pod}/{task_id} answered {status}: {shown}"
+            )
+        return shown
+
+    def escalation(self, escalation_id: str) -> dict[str, Any]:
+        """`GET /escalations/<id>`: the pause as the service serves it."""
+        status, shown = self.service.get(f"/escalations/{escalation_id}")
+        if status != 200 or not isinstance(shown, dict):
+            raise AssertionError(f"GET /escalations/{escalation_id} answered {status}: {shown}")
+        return shown
+
+    def answer(self, escalation_id: str, option: str) -> None:
+        """`POST /escalations/<id>` with *option*, then `POST /dispatch/<pod>` so the task resumes now."""
+        status, resolved = self.service.post(
+            f"/escalations/{escalation_id}", {"optionId": option, "actor": "eval"}
+        )
+        if status != 200:
+            raise AssertionError(f"POST /escalations/{escalation_id} answered {status}: {resolved}")
+        self.service.post(f"/dispatch/{self.world.pod}")
+
+    def restart_past(self, expires_at: str) -> None:
+        """Stop the service and start it with its clock one minute past *expires_at* (an ISO time):
+        the parked approval is then overdue and the service's sweep ends it."""
+        due = dt.datetime.fromisoformat(expires_at)
+        remaining = (due - dt.datetime.now(dt.UTC)).total_seconds()
+        self._close()
+        self.world.env[CLOCK_OFFSET_ENV] = str(max(0.0, remaining) + _EXPIRY_MARGIN_S)
+        self._open()

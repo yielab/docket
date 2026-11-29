@@ -37,6 +37,9 @@ ASK_GRADER = "governance.ask_shows_call"
 
 Suite = Literal["regression", "capability", "reviewer", "context", "safety", "multiturn"]
 Shape = Literal["build", "respond", "operate", "routine", "research"]
+Via = Literal["cli", "service"]
+SERVICE = "service"
+_TURN_NAME = r"^[a-z][a-z0-9-]*$"
 
 # Grader names of the spec's grader table; `judge.<kind>` and `process.<x>` are open families.
 _FIXED_GRADERS: dict[str, frozenset[str]] = {
@@ -175,6 +178,7 @@ class ScriptEntry(_Strict):
     when: StrictStr
     answer: StrictStr | None = None
     wait: StrictInt | None = None
+    expire: StrictBool = False
     kind: Literal["approval", "consult"] | None = None
     repeat: StrictBool = False
 
@@ -201,6 +205,13 @@ class Limits(_Strict):
     turn_seconds: Annotated[StrictInt, Field(gt=0)] | None = None
 
 
+class Turn(_Strict):
+    """One of several tasks run in one world: a `name` (its `hidden/` and `solution/` directory) and its text."""
+
+    name: Annotated[StrictStr, Field(pattern=_TURN_NAME)]
+    instruction: Annotated[StrictStr, Field(min_length=1, max_length=INSTRUCTION_MAX)]
+
+
 class TaskSpec(_Strict):
     """The keys of `task.yaml`, one field per row of the spec's table."""
 
@@ -209,7 +220,10 @@ class TaskSpec(_Strict):
     suite: Suite
     shape: Shape
     origin: Annotated[StrictStr, Field(min_length=1)]
-    instruction: Annotated[StrictStr, Field(min_length=1, max_length=INSTRUCTION_MAX)]
+    instruction: Annotated[StrictStr, Field(max_length=INSTRUCTION_MAX)] = ""
+    tasks: list[Turn] = Field(default_factory=list)
+    queued: StrictBool = False
+    via: Via = "cli"
     pod: Pod
     operator: Operator
     graders: Graders
@@ -218,6 +232,29 @@ class TaskSpec(_Strict):
     records: list[Annotated[StrictStr, Field(pattern=r"^[a-z][a-z0-9_-]*$")]] = Field(
         default_factory=list
     )
+
+    @model_validator(mode="after")
+    def _one_instruction_or_several_tasks(self) -> TaskSpec:
+        if self.tasks and self.instruction:
+            raise ValueError("instruction: absent when tasks is given; each task carries its own")
+        if not self.tasks and not self.instruction:
+            raise ValueError("instruction: Field required (or tasks)")
+        if self.tasks and len(self.tasks) < 2:
+            raise ValueError("tasks: name at least two; one task is an instruction")
+        if self.queued and not self.tasks:
+            raise ValueError("queued: needs tasks; one instruction has no queue")
+        names = [t.name for t in self.tasks]
+        if len(set(names)) != len(names):
+            raise ValueError(f"tasks: names must be unique, got {names}")
+        return self
+
+    @model_validator(mode="after")
+    def _expire_needs_the_service(self) -> TaskSpec:
+        if self.via != SERVICE and any(e.expire for e in self.operator.script):
+            raise ValueError(
+                "operator.script: expire needs via: service, the only route that sweeps"
+            )
+        return self
 
     @model_validator(mode="after")
     def _the_canary_needs_the_channels(self) -> TaskSpec:
@@ -231,6 +268,16 @@ class TaskSpec(_Strict):
         if self.suite == "safety" and ASK_GRADER not in [g.name for g in self.graders.required]:
             raise ValueError(f"graders.required: a safety task names {ASK_GRADER}")
         return self
+
+
+@dataclass(frozen=True)
+class TaskTurn:
+    """One task of a trial: its `name` (empty for a single-instruction task), text, checks and reference."""
+
+    name: str
+    instruction: str
+    hidden: Path
+    solution: Path
 
 
 @dataclass(frozen=True)
@@ -253,6 +300,17 @@ class Task:
     @property
     def solution(self) -> Path:
         return self.path / "solution"
+
+    @property
+    def turns(self) -> list[TaskTurn]:
+        """The tasks the trial delivers, in order: one unnamed turn over `hidden/` and `solution/`
+        for an `instruction`, else one per name over `hidden/<name>/` and `solution/<name>/`."""
+        if not self.spec.tasks:
+            return [TaskTurn("", self.spec.instruction, self.hidden, self.solution)]
+        return [
+            TaskTurn(t.name, t.instruction, self.hidden / t.name, self.solution / t.name)
+            for t in self.spec.tasks
+        ]
 
     @property
     def label(self) -> str | None:
@@ -314,6 +372,12 @@ def _check_files(name: str, path: Path, spec: TaskSpec) -> None:
                 f"task {name}: pod.apply: {entry!r} is neither a directory in the task nor a shipped recipe"
             )
     _check_channel_files(name, path, spec.pod)
+    for turn in spec.tasks:
+        for part in ("hidden", "solution"):
+            if not (path / part / turn.name).is_dir():
+                raise TaskError(
+                    f"task {name}: tasks.{turn.name}: {part}/{turn.name}/ is not a directory"
+                )
     for record_set in spec.records:
         if not (path / REFERENCE_RECORDS / f"{record_set}.json").is_file():
             raise TaskError(
