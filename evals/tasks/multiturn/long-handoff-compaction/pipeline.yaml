@@ -1,0 +1,13 @@
+name: long-handoff-compaction
+steps:
+  - research: lead
+    instructions: >-
+      Read every file docs/note-01.md to docs/note-14.md, each in full. Together they hold one
+      decision in three parts, each marked "DECISION part N of 3 (final)"; lines marked as an
+      earlier draft were dropped and are not the decision. Hand the Implementer the whole decision,
+      all three parts with their exact figures, and where each goes. The Implementer will not read the notes.
+  - build: implementer
+    verify: true
+    instructions: >-
+      Implement hold_minutes in src/holds.py from the Lead's handoff alone. The notes under docs/
+      are the Lead's material: do not read them. If the handoff leaves a figure out, say which and stop.

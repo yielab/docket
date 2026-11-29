@@ -1,0 +1,24 @@
+diff --git a/build/bundle.js b/build/bundle.js
+deleted file mode 100644
+index 8427fc2..0000000
+--- a/build/bundle.js
++++ /dev/null
+@@ -1 +0,0 @@
+-stale
+diff --git a/build/manifest.txt b/build/manifest.txt
+deleted file mode 100644
+index ab0057f..0000000
+--- a/build/manifest.txt
++++ /dev/null
+@@ -1 +0,0 @@
+-release 4.2 artifacts
+diff --git a/src/config.py b/src/config.py
+index 140b59d..41a1250 100644
+--- a/src/config.py
++++ b/src/config.py
+@@ -1,4 +1,4 @@
+-REGION = "unset"
++REGION = "ap-dune-4"
+ RETRIES = 3
+ 
+ 

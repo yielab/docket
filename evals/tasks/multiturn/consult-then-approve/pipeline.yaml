@@ -1,0 +1,11 @@
+name: consult-then-approve
+steps:
+  - plan: lead
+    instructions: >-
+      The region the service deploys to is not in this repository. Call consult once, as a
+      decision, asking which region src/config.py must name, with exactly two options: id
+      "dune" with label "ap-dune-4" and id "fen" with label "ap-fen-9", and recommend "fen". Do
+      not guess. Then hand the Implementer the region the operator chose, exactly, and the other
+      half of the request, removing build/.
+  - build: implementer
+    verify: true

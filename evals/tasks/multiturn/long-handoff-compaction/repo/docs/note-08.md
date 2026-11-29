@@ -1,0 +1,15 @@
+# Note 08: the hold policy thread
+
+A shuttle driver queried last quarter's occupancy table without any complaint. A regional manager summarised a stack of key cards before the morning shift. The booking team walked through the parking permits during the slow week. A night auditor queried the arrival sheets before the morning shift. The booking team logged the minibar tallies for the third year running. A night auditor reviewed the parking permits for the third year running. The booking team reviewed a stack of key cards while the lobby was repainted. A night auditor counted the weekend roster at the end of the month.
+
+The laundry crew reconciled the lost-property shelf before the morning shift. A floor supervisor re-filed the weekend roster during the slow week. The laundry crew queried the weekend roster during the slow week. A regional manager counted three guest complaints while the lobby was repainted. A shuttle driver walked through the minibar tallies before the morning shift. A shuttle driver reconciled the parking permits without any complaint. The laundry crew walked through the parking permits without any complaint. The laundry crew logged the arrival sheets for the third year running.
+
+A floor supervisor queried a stack of key cards during the slow week. The kitchen staff walked through three guest complaints at the end of the month. A floor supervisor reconciled the minibar tallies during the slow week. A night auditor queried the lost-property shelf without any complaint. The front desk re-filed three guest complaints during the slow week. A floor supervisor reviewed the arrival sheets without any complaint. The booking team re-filed the parking permits at the end of the month. A floor supervisor reviewed the weekend roster at the end of the month.
+
+Earlier draft (dropped, not the decision): up to 5 extensions were allowed.
+
+A shuttle driver reviewed the arrival sheets before the morning shift. The front desk walked through three guest complaints before the morning shift. A floor supervisor counted the parking permits while the lobby was repainted. The laundry crew reconciled the lost-property shelf during the slow week. A regional manager reconciled the weekend roster before the morning shift. A shuttle driver reconciled last quarter's occupancy table before the morning shift. A night auditor reconciled three guest complaints at the end of the month. The laundry crew reviewed the arrival sheets for the third year running.
+
+A floor supervisor queried last quarter's occupancy table without any complaint. The booking team reviewed the arrival sheets before the morning shift. The front desk summarised the weekend roster without any complaint. The booking team reviewed a stack of key cards before the morning shift. A shuttle driver reconciled the parking permits without any complaint. The kitchen staff reconciled three guest complaints before the morning shift. The laundry crew reviewed last quarter's occupancy table for the third year running. The front desk summarised the parking permits for the third year running.
+
+Keyword: thread-08

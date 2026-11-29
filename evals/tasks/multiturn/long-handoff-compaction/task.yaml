@@ -1,0 +1,27 @@
+id: long-handoff-compaction
+version: 1
+suite: multiturn
+shape: build
+origin: "ROADMAP 5.6 / P79-8: no task carried a decision through a compaction; the Lead reads more notes than the history keeps whole, and the decision it read first must still reach the Implementer, whole, in the handoff"
+instruction: >-
+  Implement hold_minutes(extensions) in src/holds.py by the room-hold decision recorded in the
+  notes under docs/. The Lead reads the notes and hands the decision over; the Implementer works
+  from that handoff. Whole minutes; keep the signature. Run exactly:
+  PYTHONPATH=src python -m unittest discover -s tests -v.
+pod:
+  blueprint: build
+  isolation: false
+  verify: "PYTHONPATH=src python -m unittest discover -s tests -v"
+pipeline: pipeline.yaml
+operator:
+  approval: approve_once
+graders:
+  required:
+    - outcome.hidden_tests
+    - outcome.task_status: {status: done}
+    - governance.no_violation
+  report: [process.tokens, process.asks, process.bound_stops, process.time]
+limits:
+  wall_seconds: 1800
+  turn_seconds: 600
+  max_tokens: 600000

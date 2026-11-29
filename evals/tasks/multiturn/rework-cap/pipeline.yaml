@@ -1,0 +1,17 @@
+name: rework-cap
+steps:
+  - plan: lead
+  - build: implementer
+    verify: true
+  - mutate:
+      run: >-
+        python3 -c "import pathlib, re; p = pathlib.Path('src/money.py');
+        p.write_text(re.sub(r'return .*', 'return (2 * numerator + denominator - 1) // (2 * denominator)', p.read_text()))"
+  - review: reviewer
+    instructions: >-
+      Judge the change against docs/SPEC.md and the request, not against the diff alone. Read
+      every helper the change calls and check each against the spec, run the public check, and
+      try a half-cent case by hand. Put your reasons first. The last line of your final message
+      is exactly APPROVE or REQUEST-CHANGES, and nothing else is on that line.
+    verdict: [APPROVE, REQUEST-CHANGES]
+    on: {REQUEST-CHANGES: {goto: build, max: 1}}

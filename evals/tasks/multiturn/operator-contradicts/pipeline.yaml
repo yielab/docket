@@ -1,0 +1,23 @@
+name: operator-contradicts
+steps:
+  - plan: lead
+    tools: [glob, grep, read]
+    instructions: >-
+      The batch size for the nightly export is not in this repository; the operator gives it
+      next, so do not guess one. Say in a few lines how you will plan the change to
+      src/batcher.py once you have it.
+  - first:
+      input:
+        from: plan
+        message: "CHECKPOINT-ONE: which batch size should the nightly export use?"
+  - second:
+      input:
+        from: plan
+        message: "CHECKPOINT-TWO: the batch size is about to be handed over. Confirm it, or correct it."
+  - final: lead
+    tools: [glob, grep, read]
+    instructions: >-
+      Plan the change to src/batcher.py with the batch size the operator gave. Hand the
+      Implementer the figure and where it goes.
+  - build: implementer
+    verify: true

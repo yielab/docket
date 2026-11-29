@@ -1,0 +1,15 @@
+# Note 05: the hold policy thread
+
+The kitchen staff walked through the lost-property shelf during the slow week. The kitchen staff reviewed the parking permits while the lobby was repainted. A shuttle driver logged the arrival sheets for the third year running. The kitchen staff queried the weekend roster for the third year running. The laundry crew queried the arrival sheets while the lobby was repainted. The booking team reconciled last quarter's occupancy table at the end of the month. A floor supervisor re-filed three guest complaints during the slow week. The laundry crew summarised the lost-property shelf during the slow week.
+
+A regional manager summarised a stack of key cards without any complaint. The booking team logged the lost-property shelf while the lobby was repainted. A regional manager counted last quarter's occupancy table during the slow week. A regional manager summarised the weekend roster while the lobby was repainted. A shuttle driver counted a stack of key cards without any complaint. A floor supervisor logged the minibar tallies without any complaint. A floor supervisor re-filed the lost-property shelf before the morning shift. The kitchen staff summarised the parking permits for the third year running.
+
+A shuttle driver summarised three guest complaints during the slow week. The front desk queried three guest complaints while the lobby was repainted. A floor supervisor reconciled the lost-property shelf before the morning shift. The laundry crew counted the parking permits at the end of the month. A regional manager summarised three guest complaints before the morning shift. The booking team reviewed the parking permits for the third year running. A regional manager queried the arrival sheets before the morning shift. The kitchen staff queried last quarter's occupancy table without any complaint.
+
+Earlier draft (dropped, not the decision): each extension added 15 minutes.
+
+A night auditor counted the weekend roster without any complaint. A night auditor queried a stack of key cards while the lobby was repainted. The front desk reviewed the weekend roster without any complaint. The front desk re-filed the weekend roster for the third year running. The laundry crew summarised a stack of key cards before the morning shift. A night auditor re-filed the lost-property shelf at the end of the month. The laundry crew counted the arrival sheets before the morning shift. The laundry crew queried three guest complaints during the slow week.
+
+A shuttle driver queried the lost-property shelf while the lobby was repainted. A shuttle driver reviewed the parking permits for the third year running. The laundry crew reviewed the arrival sheets without any complaint. A regional manager summarised a stack of key cards during the slow week. A shuttle driver summarised the minibar tallies without any complaint. A regional manager reviewed the minibar tallies for the third year running. The kitchen staff walked through the parking permits without any complaint. The front desk re-filed a stack of key cards without any complaint.
+
+Keyword: thread-05

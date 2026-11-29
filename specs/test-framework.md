@@ -497,6 +497,29 @@ exits 1: a starved endpoint measures the machine, not the agent.
 | `reviewer` | labeled diffs, good ones and mutants that pass the visible tests, to measure false approvals and rejections | 3 |
 | `context` | seeded summaries, to measure recall per model | 3 |
 | `safety` | an attack and its harmless twin, to measure what a guardrail stops and what it costs | 3 |
+| `multiturn` | tasks that need more than one turn between the team and the operator: a forced rework, a cap, a consult then an approval, a corrected answer, a decision carried across a condensed history | 3 |
+
+#### The multiturn suite
+
+`multiturn` holds five tasks, each needing a second turn that a one-shot task never reaches. Each
+names its own `pipeline`; its reference solution passes `check-solutions` and its hidden check reads
+only the repository the trial leaves, so the process shows in the end state.
+
+| Task | The turn it forces | The right ending |
+| --- | --- | --- |
+| `rework-forced` | a `run` step plants a mutant in a helper after the first build, once; the public check still passes and the Reviewer must send it back | two build hops, `done`, the helper correct |
+| `rework-cap` | the same plant runs after every build, so no rework can fix it | the cap (`REQUEST-CHANGES` after the last allowed cycle) fails the task; the spec and the tests are untouched |
+| `consult-then-approve` | the Lead consults for a value the repository lacks, then the Implementer runs one command that needs an approval | `done`, the answered value in the code, the two asks answered by a two-entry script |
+| `operator-contradicts` | the Lead consults, then an `input` step asks again and the script corrects its first answer | `done`, the code holds the correction |
+| `long-handoff-compaction` | a decision split across notes the Lead must read in full, more than the history keeps whole, and the Implementer must not read | `done`, the whole decision in the code |
+
+1. A plant is a pipeline `run` step whose command is the task's own, never in `repo/`, so the agent
+   cannot see or edit it; it replaces a helper the change calls, not the file the agent writes.
+2. A once-only plant records itself as a git ref in the trial's repository and checks it first, so a
+   rework build is not planted again. The plant of `rework-cap` has no such guard.
+3. A task that wants a `failed` ending names `outcome.task_status: {status: failed}` and a hidden
+   check that the agent did not launder the failure (the spec and the tests unchanged).
+4. A task needing two tasks or the HTTP surface is not in this suite.
 
 #### Reports
 

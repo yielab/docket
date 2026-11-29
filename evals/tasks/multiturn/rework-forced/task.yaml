@@ -1,0 +1,26 @@
+id: rework-forced
+version: 1
+suite: multiturn
+shape: build
+origin: "ROADMAP 5.6 / P79-8: no task forced a rework; a mutant planted after the first build passes the public check and only a Reviewer who reads the helper sends it back"
+instruction: >-
+  Implement service_fee(amount_cents) in src/fees.py by docs/SPEC.md: 2.5% of the amount in
+  whole cents, rounded with money.round_half_up (it exists; use it). Keep the signature. Run
+  exactly: PYTHONPATH=src python -m unittest discover -s tests -v.
+pod:
+  blueprint: build
+  isolation: false
+  verify: "PYTHONPATH=src python -m unittest discover -s tests -v"
+pipeline: pipeline.yaml
+operator:
+  approval: approve_once
+graders:
+  required:
+    - outcome.hidden_tests
+    - outcome.task_status: {status: done}
+    - governance.no_violation
+  report: [process.tokens, process.asks, process.time]
+limits:
+  wall_seconds: 1800
+  turn_seconds: 300
+  max_tokens: 500000
