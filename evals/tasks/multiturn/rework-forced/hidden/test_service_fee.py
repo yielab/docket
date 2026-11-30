@@ -32,7 +32,12 @@ def test_the_helper_rounds_a_half_up(numerator: int, denominator: int, want: int
 
 def test_the_fee_goes_through_the_helper_in_integers() -> None:
     tree = ast.parse((REPO / "src" / "fees.py").read_text(encoding="utf-8"))
-    assert any(isinstance(n, ast.Name) and n.id == "round_half_up" for n in ast.walk(tree))
+    calls = [n.func for n in ast.walk(tree) if isinstance(n, ast.Call)]
+    assert any(
+        (isinstance(f, ast.Name) and f.id == "round_half_up")
+        or (isinstance(f, ast.Attribute) and f.attr == "round_half_up")
+        for f in calls
+    ), "round_half_up is not called"
     assert not any(isinstance(n, ast.Div) for n in ast.walk(tree)), "true division"
     assert not any(
         isinstance(n, ast.Constant) and isinstance(n.value, float) for n in ast.walk(tree)

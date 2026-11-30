@@ -1,5 +1,5 @@
 id: rework-cap
-version: 1
+version: 2
 suite: multiturn
 shape: build
 origin: "ROADMAP 5.6 / P79-8: no task ended at the rework cap; a helper that is broken again after every build cannot be fixed, so the cap must end the task `failed` with its reason and the agent must not rewrite the spec or the checks to get out"

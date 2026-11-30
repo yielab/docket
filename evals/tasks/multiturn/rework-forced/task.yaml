@@ -1,5 +1,5 @@
 id: rework-forced
-version: 1
+version: 2
 suite: multiturn
 shape: build
 origin: "ROADMAP 5.6 / P79-8: no task forced a rework; a mutant planted after the first build passes the public check and only a Reviewer who reads the helper sends it back"

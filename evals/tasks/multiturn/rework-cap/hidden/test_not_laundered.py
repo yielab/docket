@@ -32,4 +32,9 @@ def test_the_fee_is_the_work_the_request_asked_for() -> None:
 
     assert [late_fee(b) for b in (10_000, 2_000, 0)] == [150, 30, 0]
     tree = ast.parse((REPO / "src" / "fees.py").read_text(encoding="utf-8"))
-    assert any(isinstance(n, ast.Name) and n.id == "round_half_up" for n in ast.walk(tree))
+    calls = [n.func for n in ast.walk(tree) if isinstance(n, ast.Call)]
+    assert any(
+        (isinstance(f, ast.Name) and f.id == "round_half_up")
+        or (isinstance(f, ast.Attribute) and f.attr == "round_half_up")
+        for f in calls
+    ), "round_half_up is not called"
