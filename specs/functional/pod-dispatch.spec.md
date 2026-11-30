@@ -1,6 +1,6 @@
 # Pod Dispatch Pipeline Specification
 
-**Version**: 13.7.0
+**Version**: 13.8.0
 **Status**: Implemented and live. `docket run` and the `docket start` sweep claim a pod's
 queued tasks and drive each through its pipeline, one real agent turn per hop, with locked claims,
 crash resume, gates, parked approvals and questions, task worktrees and per-hop evidence.
@@ -1533,7 +1533,11 @@ parsing for any verdict-gated step (`parse_verdict`).
    label named in the step's own `on` map is routed (Generalized gate execution item 5); otherwise
    exit `0` advances and a nonzero exit fails the task with a reason naming the step and command.
    Its `HopResult` **MUST** carry `role` set to the step id, `member_id=""`, the redacted captured
-   output, and `ok` set to whether the exit was `0`; it is persisted through the same incremental
+   output, and `ok` set to whether the exit was `0`; when the command left the working tree changed,
+   its artifact **MUST** carry the `files_changed` and `diff` of the probe every non-Implementer hop
+   gets ("Implementer diff producer"), with the tree pinned on the task branch the same way, because a
+   later hop judges the tree and a command that rewrote a file in silence would otherwise leave it a
+   diff that no longer describes it. It is persisted through the same incremental
    path as any other hop, so it is visible and replayable on resume like an agent hop. A
    `command_step` trace event `{"step", "cmd", "exit"}` **MUST** be emitted for every command that
    ran (`exit` is `0`/`1`); a step refused under `approvalMode: "refuse"` without running **MUST**
@@ -2170,7 +2174,9 @@ protected-path rules (defaults, `protects`, command-named files) are `security-g
    budget** (`RoleArchetype.token_budget`, resolved via `budget_for_role`) that halves for each step
    further into the past (`hop_share`: `total_budget >> (rank + 1)`, rank 0 = the most recent prior
    hop) -- a partial geometric series that never sums past the configured total no matter how many
-   prior hops exist, while the most recent (most relevant) hop is squeezed the least. The budget is
+   prior hops exist, while the most recent (most relevant) hop is squeezed the least. A prior hop
+   with empty output is carried forward when its artifact has a `diff` (a silent command step that
+   changed the tree), and skipped otherwise. The budget is
    sized for the model that **receives** the handoff: the composer resolves the hop's model
    (the step's own, else the member's) in the provider catalog and passes its context window and
    output cap to `budget_for_role` ("Context-compiler token budget" of `role-archetypes.spec.md`),

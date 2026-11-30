@@ -67,6 +67,15 @@ steps:
       run: 'echo ran'
 """
 
+_SILENT_REWRITE_PIPELINE_YAML = """\
+name: silent-rewrite
+steps:
+  - lead: lead
+  - implementer: implementer
+  - mutate:
+      run: 'sed -i s/work/changed/ *.txt'
+"""
+
 _NO_IMPLEMENTER_PIPELINE_YAML = """\
 name: no-implementer
 steps:
@@ -512,3 +521,24 @@ def test_a_failed_pin_records_no_commit_and_an_empty_head(
         assert evidence["diffStat"] is None
         command = next(h for h in task.hops if h.role == "coordinates")
         assert command.output.strip() == (f"id={queued.id} base={evidence['baseCommit']} head=")
+
+
+def test_a_command_step_that_rewrote_a_file_carries_its_diff_and_pins_it(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    _init_repo(repo)
+    with _seed_pod(tmp_path, repo):
+        _bind_pipeline(_SILENT_REWRITE_PIPELINE_YAML)
+        _queue.enqueue_task_once("demo", "work", channel="cli")
+
+        (res,) = _sweep.dispatch_pod(
+            "demo", runner=_UncommittedRunner({"work.txt": "work\n"}), max_tasks=1
+        )
+
+        assert res.status == "done", res.reason
+        task = TaskRepository.for_pod("demo").list()[0]
+        mutate = next(h for h in task.hops if h.role == "mutate")
+        assert mutate.artifact.files_changed == ["work.txt"]
+        assert "+changed" in mutate.artifact.diff and "-work" in mutate.artifact.diff
+        record = task.worktree
+        assert _git(Path(record.dir), "status", "--porcelain") == ""
+        assert _git(repo, "show", f"{record.branch}:work.txt") == "changed"

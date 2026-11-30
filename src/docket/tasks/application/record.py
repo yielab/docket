@@ -398,6 +398,27 @@ def _written_files(ctx: UnitContext, role: str, first_ts: str, folder: str) -> l
     return list(paths)
 
 
+def probe_tree(
+    ctx: UnitContext, member_id: str, role: str, prior: list[HopResult]
+) -> tuple[list[str], str | None, dict[str, Any] | None, str]:
+    """``hop_diff_probe`` for a hop of this task: what the working tree holds after it, against the
+    latest prior diff (pod-dispatch.spec.md, "Implementer diff producer")."""
+    prior_diff = next(
+        (h.artifact.diff for h in reversed(prior) if h.artifact and h.artifact.diff), ""
+    )
+    wt = ctx.task.worktree
+    return hop_diff_probe(
+        member_id,
+        role,
+        task_id=ctx.task.id,
+        description=ctx.task.description,
+        objective=ctx.task.task.objective if ctx.task.task is not None else None,
+        worktree_dir=claimed_worktree_dir(ctx.task),
+        base_commit=wt.base_commit if wt is not None else "",
+        prior_diff=prior_diff,
+    )
+
+
 def build_hop_result(
     ctx: UnitContext,
     node: _orch.PlannedUnit,
@@ -433,20 +454,7 @@ def build_hop_result(
     diff = ""
     kept = _keeps_its_work(role, run_res)
     if hop_ok or kept:
-        prior_diff = next(
-            (h.artifact.diff for h in reversed(prior or []) if h.artifact and h.artifact.diff), ""
-        )
-        wt = ctx.task.worktree
-        files_changed, diff_ref, evidence, diff = hop_diff_probe(
-            member_id,
-            role,
-            task_id=ctx.task.id,
-            description=ctx.task.description,
-            objective=ctx.task.task.objective if ctx.task.task is not None else None,
-            worktree_dir=claimed_worktree_dir(ctx.task),
-            base_commit=wt.base_commit if wt is not None else "",
-            prior_diff=prior_diff,
-        )
+        files_changed, diff_ref, evidence, diff = probe_tree(ctx, member_id, role, prior or [])
     # A hop's raw text carrying a parseable TaskBrief (ADR 0016 §4) is never limited to
     # the Lead role by construction -- any hop's reply can end in one -- but is `None`
     # for the overwhelming majority that never emit one, `_handoff.parse_brief` failing

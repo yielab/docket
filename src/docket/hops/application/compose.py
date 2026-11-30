@@ -485,7 +485,9 @@ def _hop_message(
     # from the most recent hop (rank 0), so `context.hop_share` gives it the
     # biggest share.
     for i, h in enumerate(prior):
-        if not h.output or (h is rework_hop and gate_failed_hop is None):
+        # A silent command step that changed the tree has no output but carries its diff.
+        silent = not h.output and not (h.artifact is not None and h.artifact.diff)
+        if silent or (h is rework_hop and gate_failed_hop is None):
             continue
         rank = last_index - i
         hop_budget = _ctx.hop_share(rank, carryover_budget)

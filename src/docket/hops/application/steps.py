@@ -20,6 +20,7 @@ from docket.hops.gates.pre_hop import _gate_pre_hop_approval
 from docket.kernel import clock as _clock
 from docket.kernel import operator_contract as _oc
 from docket.kernel.errors import DispatchError, InvalidInput
+from docket.kernel.handoff import HandoffArtifact
 from docket.kernel.home import current_home
 from docket.kernel.records import RecordsError
 from docket.pipeline.domain import gates as _gates
@@ -27,7 +28,7 @@ from docket.pipeline.domain import plan as _orch
 from docket.pipeline.domain import spec as _pipeline
 from docket.pipeline.domain.records_check import check_report
 from docket.tasks.application import escalations as _escalations
-from docket.tasks.application.record import UnitContext, UnitOutcome, trace_locked
+from docket.tasks.application.record import UnitContext, UnitOutcome, probe_tree, trace_locked
 from docket.tasks.domain import state as _state
 from docket.tasks.domain.task import HopResult, TaskRecord, TaskRunRefusal
 from docket.teams import autonomy as _autonomy
@@ -361,7 +362,12 @@ def _run_command_step(
         "command_step",
         _json.dumps({"step": node.step_id, "cmd": cmd, "exit": 0 if passed else 1}),
     )
-    hop = HopResult(role=role, member_id="", ok=passed, output=redacted, step_id=node.step_id)
+    # A command that rewrote a file in silence must still show the next hop what it changed.
+    changed, _, _, diff = probe_tree(ctx, _pod.member_id(ctx.project, "lead"), role, prior)
+    artifact = HandoffArtifact(summary=redacted, files_changed=changed, diff=diff)
+    hop = HopResult(
+        role=role, member_id="", ok=passed, output=redacted, step_id=node.step_id, artifact=artifact
+    )
     if ctx.on_hop is not None:
         ctx.on_hop(hop)
     label = _command_outcome_label(raw_output, passed)

@@ -571,3 +571,29 @@ class TestOperatorAnswers:
         text = _compose._render_operator_answers([_answer(content={"answer": "ap-dune-4"})])
 
         assert text.endswith("A: ap-dune-4")
+
+
+class TestASilentCommandThatChangedTheTree:
+    """A command step with no output whose artifact carries a diff still reaches the next hop."""
+
+    def test_its_diff_is_carried_forward(self) -> None:
+        diff = "diff --git a/src/money.py b/src/money.py\n-    return a\n+    return b\n"
+        mutate = HopResult(
+            role="mutate",
+            output="",
+            artifact=_handoff.HandoffArtifact(
+                summary="", files_changed=["src/money.py"], diff=diff
+            ),
+        )
+
+        message, _ = _compose._hop_message(_TASK, "reviewer", [mutate])
+
+        assert "--- mutate output ---" in message
+        assert "+    return b" in message
+
+    def test_one_with_no_output_and_no_diff_is_skipped(self) -> None:
+        quiet = HopResult(role="probe", output="", artifact=_handoff.HandoffArtifact(summary=""))
+
+        message, _ = _compose._hop_message(_TASK, "reviewer", [quiet])
+
+        assert "--- probe output ---" not in message
