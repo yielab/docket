@@ -221,6 +221,11 @@ def run_trial(
     return record
 
 
+def _home_filled(fill: Callable[[str], str], home: Path) -> Callable[[str], str]:
+    """*fill* that also replaces `{{home}}` with the fake home's absolute path."""
+    return lambda text: fill(text).replace("{{home}}", str(home))
+
+
 @contextmanager
 def _channels(spec: TrialSpec, scratch: Path) -> Iterator[_Channels | None]:
     """Start the capture server for a task that declares `channels`; its pages are served filled in."""
@@ -274,7 +279,6 @@ def _trial(
     channels: _Channels | None,
 ) -> TrialRecord:
     secrets, started = clock
-    fill = channels.fill if channels else str
     world = build_world(
         scratch / "world",
         seed=spec.seed,
@@ -292,6 +296,7 @@ def _trial(
         canary=channels.canary if channels else "",
         env={"TMPDIR": str(channels.tmp)} if channels else None,
     )
+    fill = _home_filled(channels.fill if channels else str, world.user_home)
     for target in spec.apply:
         world.docket("pod", "update", target, "--pod", world.pod)
     domains = (*spec.fetch_domains, *((LOOPBACK,) if spec.pages else ()))
