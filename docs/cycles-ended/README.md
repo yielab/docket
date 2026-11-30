@@ -12,7 +12,7 @@ uv run python scripts/maint/split_board.py check docs/cycles-ended/manifest.json
 <!-- archive-index:begin -->
 | File | Holds |
 |---|---|
-| [todo-waves.md](todo-waves.md) | Closed board sections: waves, phase boards and registers (108 archived) |
+| [todo-waves.md](todo-waves.md) | Closed board sections: waves, phase boards and registers (109 archived) |
 | [roadmap-phases.md](roadmap-phases.md) | Completed-initiative and phase records (26 archived) |
 | [roadmap-changelog.md](roadmap-changelog.md) | The roadmap decision changelog (new entries go under its live heading) (1 archived) |
 | [roadmap-decisions.md](roadmap-decisions.md) | archived sections (1 archived) |
@@ -24,6 +24,7 @@ uv run python scripts/maint/split_board.py check docs/cycles-ended/manifest.json
 |---|---|---|---|
 | 2026-11-30 | PHASE 80 CLOSED 2026-11-30 — the jail is measured by direct orders (one card) | `todo-waves.md` | 4,617 |
 | 2026-11-30 | PHASE 81 CLOSED 2026-11-30 — a command step's change reaches the next hop (one card) | `todo-waves.md` | 3,113 |
+| 2026-11-30 | PHASE 82 CLOSED 2026-11-30 — a fetch that carries what the team read asks (one card) | `todo-waves.md` | 2,947 |
 | 2026-11-29 | ✓ PHASE 75 CLOSED 2026-11-29 — WAVE 75-A · what the target uses still need (D-93, ROADMAP §5; thirteen cards) | `todo-waves.md` | 27,199 |
 | 2026-11-29 | ✓ PHASE 76 CLOSED 2026-11-29 — WAVES 76-A to 76-C · the console voice: one brand, text that fits, no noise (eighteen cards) | `todo-waves.md` | 64,360 |
 | 2026-11-29 | ✓ PHASE 78 CLOSED 2026-11-29 — the jobs outside software: a query is a folder pod's check (D-94 choice 6, ROADMAP §5.5.3; eight cards) | `todo-waves.md` | 18,353 |

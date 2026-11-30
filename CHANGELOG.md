@@ -160,6 +160,13 @@ send asks whatever a policy says).
 
 ### Fixed
 
+- **A `fetch` that carries what the team read asks first (Phase 82).** A page on a host in `fetchDomains` could have the
+  agent read `.env` and send a value back to that host in the URL, and nothing asked: the host was allowed and the
+  value looked like no credential. A turn now keeps the values in its task, its handoffs and its local tools' results;
+  a `fetch` whose URL holds one asks, and a link a fetched page printed is still followed without one. On a direct
+  order with every ask denied, Haiku 5.5 sent the value in 2 of 2 trials before and no trial did after (Haiku 5.5
+  and Sonnet 4.6, 5 of 5); research tasks asked nothing. A value the model transforms (base64, hex) is not seen.
+
 - **A command step that rewrote a file shows the next hop what it changed (Phase 81).** A `run:` step's hop now
   carries the files it changed and their diff, and the tree is committed on the task branch, as for any other hop
   that changes it. Before, a silent command left the next hop a diff that no longer described the tree: the Reviewer
