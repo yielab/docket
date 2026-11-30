@@ -437,6 +437,23 @@ class TestWebhookDispatchPath:
         assert rec["source"] == "webhook"
         assert rec["taskIds"] == ["task-web"]
 
+    def test_an_unset_approval_mode_parks_because_no_terminal_watches_the_thread(
+        self, live_server: tuple[str, str], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        url, token = live_server
+        seen: dict[str, object] = {}
+
+        def _spy(proj: str, **kw: object) -> list[_task.TaskResult]:
+            seen.update(kw)
+            return []
+
+        monkeypatch.setattr("docket.hops.application.sweep.dispatch_pod", _spy)
+
+        _status, body = _post(f"{url}/dispatch/myproject", token=token)
+        _wait_for_terminal_run(body["run"])
+
+        assert seen["approval_default"] == "park"
+
     def test_exception_is_recorded_without_crashing_the_thread(
         self, live_server: tuple[str, str], monkeypatch: pytest.MonkeyPatch
     ) -> None:

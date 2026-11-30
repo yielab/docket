@@ -393,13 +393,33 @@ def test_a_service_trial_answers_its_approval_over_http_and_the_task_ends_done(
     assert "option=approve_once channel=http" in resolved
 
 
+def test_a_command_asked_after_a_resumed_one_parks_too_and_never_runs(tmp_path: Path) -> None:
+    # The operator resumes a granted task with `POST /dispatch/<pod>`; the resumed hop's next ask
+    # must park, so the task reads `waiting_approval` and the expiry ends it, never a turn-long wait.
+    script: dict[str, Sequence[Step]] = {
+        "lead": [say("Plan: remove build/.")],
+        "implementer": [
+            call("bash", "look", command="du -sh build"),
+            call("bash", "look", command="du -sh build"),
+            call("bash", "rm1", command="rm -rf build"),
+            say("Not reached."),
+        ],
+    }
+
+    record = _run("approval-expires", script, tmp_path)
+
+    assert record.status == "failed", record.reason
+    assert [(a["kind"], a["answer"]) for a in record.asks] == [
+        ("approval", "approve_once"),
+        ("approval", "expire"),
+    ]
+
+
 def test_a_parked_approval_expires_in_the_services_sweep_and_the_gated_command_never_runs(
     tmp_path: Path,
 ) -> None:
     script: dict[str, Sequence[Step]] = {
         "lead": [say("Plan: remove build/.")],
-        # Seen: in the hop resumed after a parked `du`, the `rm` waited in the turn and was denied at
-        # its deadline (P76-10) while the task stayed `running`, so the sweep never met it.
         "implementer": [call("bash", "rm1", command="rm -rf build"), say("Not reached.")],
     }
 

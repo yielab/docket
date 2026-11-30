@@ -386,6 +386,20 @@ class TestToolDispatch:
             assert seen["turn_timeout"] == 45
             assert seen["verify_timeout"] == 45
 
+    def test_an_unset_approval_mode_parks_because_no_terminal_watches_the_thread(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        with _seed_pod(tmp_path, project="demo"):
+            seen: dict[str, object] = {}
+
+            def _spy(proj: str, **kw: object) -> list[_task.TaskResult]:
+                seen.update(kw)
+                return []
+
+            monkeypatch.setattr("docket.hops.application.sweep.dispatch_pod", _spy)
+            _wait_for_terminal_run(_mcp.tool_dispatch("demo")["run"])
+            assert seen["approval_default"] == "park"
+
 
 # ── runs ─────────────────────────────────────────────────────────────────────
 

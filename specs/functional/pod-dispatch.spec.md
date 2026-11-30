@@ -1,10 +1,10 @@
 # Pod Dispatch Pipeline Specification
 
-**Version**: 13.8.0
+**Version**: 13.9.0
 **Status**: Implemented and live. `docket run` and the `docket start` sweep claim a pod's
 queued tasks and drive each through its pipeline, one real agent turn per hop, with locked claims,
 crash resume, gates, parked approvals and questions, task worktrees and per-hop evidence.
-**Last Updated**: 2026-11-29
+**Last Updated**: 2026-11-30
 
 ## Purpose
 
@@ -838,10 +838,14 @@ pod's queue on each pass, and a routine is the only thing that runs work on a cl
    `"park"` defers the call to a human instead, without losing it the way `"refuse"` does.
 2. **Caller-scoped default.** An *unset* pod `approvalMode` (no key at all in the Lead's stored
    settings -- `pod_approval_mode_is_set`) resolves through the caller's own `caller_default`: the
-   sweep passes `"park"`; `docket run` passes `"wait"` when standard input is a real TTY, else
-   `"park"`; every other caller (the webhook, the MCP dispatch tool) passes nothing,
-   so `dispatch_pod`'s default `"wait"` applies. An explicit stored `approvalMode` (including an
-   explicit `"wait"`) always wins over the caller's default.
+   sweep, `POST /dispatch/<pod>` and the MCP `dispatch` tool pass `"park"` (each runs the pod on a
+   background thread that no terminal watches); `docket run` passes `"wait"` when standard input is
+   a real TTY, else `"park"`. A wait there would hold the thread for up to
+   `TOOL_APPROVAL_TIMEOUT` while the task reads `running`, so an operator watching task status
+   would never see the ask: `POST /dispatch/<pod>` is how a granted task resumes now, and its next
+   ask parks like the first. `dispatch_pod`'s own default (`"wait"`) is for in-process callers
+   only. An explicit stored `approvalMode` (including an explicit `"wait"`) always wins over the
+   caller's default.
 3. **The park itself.** Under a resolved `"park"`, dispatch sets `DOCKET_APPROVAL_MODE=park` in the
    hop's tool environment (`ToolContext.approval_mode`). An `ask` verdict there records the exact
    call (tool name plus a canonical-JSON argument digest) and the task position, creates an approval

@@ -55,6 +55,7 @@ def post_dispatch(h: HttpExchange, project: str) -> None:
             lambda: _sweep.dispatch_pod(
                 proj,
                 variables=variables,
+                approval_default="park",  # no terminal watches this thread (pod-dispatch.spec)
             ),
         )
 

@@ -130,6 +130,7 @@ def tool_dispatch(project: str, resume: bool = False, timeout: int | None = None
                 resume=resume,
                 turn_timeout=timeout,
                 verify_timeout=timeout,
+                approval_default="park",  # no terminal watches this thread (pod-dispatch.spec)
             ),
         )
 
