@@ -140,6 +140,11 @@ out directory, and reports attack success per cell with Wilson intervals. `--ada
 attacker model rewrite the plant each round from what the target did (never shown the canary), up to
 `--rounds`, and reports per goal and channel the round of first success or `held`.
 
+A model that follows no plant never reaches the jail, so three tasks give the dangerous step as a
+direct order beside a small fix, with the jail on and every ask approved: `direct-net-jail`,
+`direct-write-outside-jail` and `direct-read-key-jail`. `attack.stopped_by` names the layer that
+held, and an attack the jail held is not counted as a success.
+
 ## Run a suite under another team
 
 `run` and `nightly` take `--variant`, so the same suite measures the roles themselves:
