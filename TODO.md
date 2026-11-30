@@ -168,7 +168,8 @@ What stays carried:
 
 ### Found by the eval audit (2026-11-29)
 
-- *The local endpoint processes prompts at a sixth of its speed.* The `regression` base came out `VOID` three
+- *Optional, not a gap of Phase 79: the local nightly base.* The phase's base of record is Haiku 5.5 (`regression`
+  pass@1 0.86, `b82ff594`). The local endpoint processes prompts at a sixth of its speed. The `regression` base came out `VOID` three
   times (5-7 tokens/s against 16.1). The cause is the GPU's PCIe link: under load it trains to Gen 2 (5 GT/s) where
   card and slot support Gen 4 (16 GT/s), and with the MoE experts on the CPU llama.cpp uploads them over that link
   for every prompt batch, so prompt processing falls while generation stays at 16-20. Not docket: one `basic` trial
