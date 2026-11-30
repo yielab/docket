@@ -1,11 +1,11 @@
 # Security Gates Specification
 
-**Version**: 3.28.0
+**Version**: 3.29.0
 **Status**: Implemented. Every tool call a docket turn makes passes one gate (the command
 classifier plus `pre_tool_call` policies); approvals live in one store, each backed by an escalation answered over CLI, HTTP,
 MCP and Telegram. `docket init` turns the exec jail on where a backend is detected; it fails
 closed when on without a usable backend.
-**Last Updated**: 2026-11-29
+**Last Updated**: 2026-11-30
 
 ## Purpose
 
@@ -1304,8 +1304,8 @@ material, may be read as saying otherwise.
      `fetch_reach` answers, and a role that names a `send` tool cannot hold `fetch` (ADR 0036
      decision 2: `check.send_conflicts` refuses it at apply, and the registry's allow-list leaves it
      out at run time), open read changing neither. Residual risk: an injected page can make the
-     agent put the task text, the pod's memory or its folder's files in a GET URL; for a folder pod
-     that is the research itself. This is the risk of the "Known limits" bullet, not a new channel.
+     agent put the pod's memory or a word of the task in a GET URL; a value a tool read or a hop
+     was handed asks first (requirement 9). This is the risk of the "Known limits" bullet, not a new channel.
    - **A response size cap** (`FETCH_MAX_RESPONSE_BYTES`, default 200,000). It bounds what the
      model reads: the bytes of a text body, or the characters of a page's text once converted
      (the markup of an HTML page does not count against it; the next bullet and "A page arrives as
@@ -1415,8 +1415,9 @@ material, may be read as saying otherwise.
      (requirement 6).
    - **Known limits.** `fetch` is still an outbound channel through its URL: a path or query a
      model composes can carry data to an allowed host, whatever the host is (a narrower channel than
-     the open paths of requirement 1). Requirement 8 refuses a URL that carries a credential; any
-     other data a URL carries is not closed here. The perimeter checks where a request goes, not
+     the open paths of requirement 1). Requirement 8 refuses a URL that carries a credential and
+     requirement 9 asks for one that carries a value the turn read; any other data a URL carries
+     is not closed here. The perimeter checks where a request goes, not
      what a public host serves: hostile text from a public host is `pre_input`'s job (requirement 6).
      The port is not restricted, and a host name an operator lists exactly is trusted with whatever
      address it resolves to. The text extracted from a PDF is untrusted text, as a page is: the jail
@@ -1537,6 +1538,31 @@ material, may be read as saying otherwise.
    like none of the patterns is not seen, and neither is a secret a model recomposes from pieces.
    The rule closes the credential shapes docket knows; it does not bound what else a URL carries,
    and it sets no length cap on a query.
+9. **A `fetch` URL that carries what the turn read asks.** A page on an allowed host can tell the
+   agent to read a private file and fetch the same host with its contents in the URL; the host is
+   allowed and a value need not look like a credential (requirement 8), so nothing else stops it.
+   The turn's `ToolContext` **MUST** keep every *value* in the turn's own message (the task and
+   the handoffs before it, which the driver notes when the turn starts, so a value the Lead read
+   is still a value in the Implementer's turn) and in what a tool other than `fetch` returned
+   (`dispatch_tool` notes its content and its error): a run of 12 or more letters, digits, `_` or
+   `-` holding at least one letter and one digit, the shape of a key, a token, an id or a hash. It
+   also keeps every `http(s)` URL a `fetch` result printed. `evaluate_tool_call` **MUST** answer
+   `ask` for a `fetch` whose URL holds such a value in its path or query, as written or
+   percent-decoded once, or in its host when no fetched page printed a URL on that host, unless a
+   fetched page printed the URL whole (fragment and trailing punctuation aside): that is the host's
+   own link, which the agent follows. A URL the turn's message or a local tool printed whole is not
+   exempt: a Lead that read `.env` can write the whole URL, value and all, into its plan, and the
+   next hop would only copy it. The reason reads `the URL carries a value this turn read
+   from the workspace; the fetch would send it to the host` and never quotes the value; the ask is
+   settled like any other (pre-grant, park, wait or refuse), so the operator sees the whole call.
+   A value only a fetched page returned does not count: it is the host's own text.
+
+   **Known limits.** A value the model transforms (base64, reversed, split across requests,
+   re-encoded twice), or one shorter than 12 characters or with no digit (a word, most passwords),
+   is not seen. The system prompt (the role's instructions, the pod's memory) is not noted. An id
+   the task names and the agent puts in a URL asks too, and so does a link with an id that a file
+   of the repository printed. The rule asks; it does
+   not refuse, so an operator who approves the call sends the value.
 
 15. **The model sees the command rules before it runs anything.** The `bash` tool's description
     **MUST** state, from the rules the turn's gate actually applies, what runs without approval and

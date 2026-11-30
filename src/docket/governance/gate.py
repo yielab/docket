@@ -39,11 +39,15 @@ from docket.kernel.gate import (
 from docket.kernel.home import current_home
 from docket.kernel.operator_contract import canonical_args_digest
 from docket.kernel.ports import git as _git
+from docket.kernel.turn_reads import FETCH_TOOL
 
 #: The file tools carry content, not an action: no high-risk class reads it.
 _FILE_TOOLS = frozenset({"write", "edit"})
 #: Kinds that act on nothing outside docket's own records: no high-risk class reads their calls.
 _INERT_KINDS = frozenset({"read", "record"})
+_CARRIES_REASON = (
+    "the URL carries a value this turn read from the workspace; the fetch would send it to the host"
+)
 #: How much of a model-supplied tool name an audit row keeps.
 _AUDITED_NAME_CHARS = 64
 _SEND_REASON = "this tool acts outside the machine; a person approves exactly what leaves"
@@ -100,6 +104,8 @@ def evaluate_tool_call(tool: GatedTool, args: dict[str, Any], ctx: GateContext) 
         reason = _high_risk_of_call(tool.name, args)
         if reason:
             command = ("ask", reason)
+    if tool.name == FETCH_TOOL and ctx.turn_reads.carried(str(args.get("url") or "")):
+        command = ("ask", _CARRIES_REASON)
 
     call = _policy.ToolCallFacts(
         tool=tool.name,

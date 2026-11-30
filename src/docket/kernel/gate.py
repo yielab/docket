@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
+from docket.kernel.turn_reads import TurnReads
+
 #: The built-in tool whose approval is the consultation itself (see ``governance.gate_rules``).
 CONSULT_TOOL = "consult"
 
@@ -95,6 +97,8 @@ class GateContext(Protocol):
     def rationale(self) -> str: ...
     @property
     def task_id(self) -> str: ...
+    @property
+    def turn_reads(self) -> TurnReads: ...
 
 
 @dataclass(frozen=True)

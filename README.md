@@ -105,7 +105,8 @@ its own; `/status.json` and `/metrics` feed your own board. Agents use only the 
 allows: read, search and edit files, shell commands (background processes stop when the turn ends),
 `fetch`, which reads a web page as text, and the MCP servers, record sets and declared services the
 pod names. A team that works in a folder reads any public host while the jail runs; every other team
-reads only the hosts you allow, and a private address is always refused. Web search is a declared
+reads only the hosts you allow, and a private address is always refused. A `fetch` whose URL
+carries a value the team read from the folder asks you first. Web search is a declared
 service too: `docket setup search searxng` gives a pod's researchers a local SearXNG to query.
 
 ## What a team can do

@@ -77,6 +77,7 @@ from docket.hops.application.handoff_tool import parse_values, register_closing_
 from docket.kernel.handoff import HANDOFF_TOOL
 from docket.kernel.home import current_home
 from docket.kernel.ports import process as _process
+from docket.kernel.turn_reads import TurnReads
 from docket.models.adapters import openai_http as _llm
 from docket.models.application.endpoint import resolve_profile
 from docket.observability import telemetry as _telemetry
@@ -261,11 +262,10 @@ class DocketDriver:
             read_window=read_window,
             env=tool_env,
             role=meta.role,
-            # trace_project (the pod, when a dispatch hop supplies one) is what an
-            # in-turn approval gate's trace event must file under. Absent that, resolve
-            # the calling agent's own pod, so a standalone pod-member turn still sees
-            # that pod's own policy files, not just the global set -- falling back to
-            # agent_id only for a non-pod agent.
+            # trace_project (the pod, when a dispatch hop supplies one) is what an in-turn
+            # approval gate's trace event must file under. Absent that, resolve the calling
+            # agent's own pod, so a standalone pod-member turn still sees that pod's own policy
+            # files, not just the global set -- falling back to agent_id only for a non-pod agent.
             project=resolved_project,
             sandbox="auto" if want_sandbox else "off",
             network=network_allowed,
@@ -278,6 +278,7 @@ class DocketDriver:
             consult_park=bool(trace_task_id),
             consult_mode=_consult_mode(agent_id, consult_mode_raw),
             task_id=trace_task_id or "",
+            turn_reads=TurnReads.of(message),
             step_id=tool_env.pop(DOCKET_HOP_STEP, ""),
             allow_commands=_resolve_allow_commands(agent_id),
             pregrants=pregrants,

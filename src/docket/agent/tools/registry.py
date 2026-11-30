@@ -36,6 +36,7 @@ from docket.kernel.gate import (
 from docket.kernel.records import RECORDS_ALL_ENTRY, RECORDS_TOOL_PREFIX
 from docket.kernel.tool_outcome import ToolOutcome as ToolOutcome
 from docket.kernel.tool_outcome import artifact_scope
+from docket.kernel.turn_reads import TurnReads
 
 ToolKind = Literal["read", "write", "exec", "send", "record"]
 
@@ -116,6 +117,8 @@ class ToolContext:
     task_id: str = ""
     # The pipeline step the hop runs ("" outside one); a service tool's idempotency key names it.
     step_id: str = ""
+    # What this turn's message and tool results held: a `fetch` URL carrying a value from them asks.
+    turn_reads: TurnReads = field(default_factory=TurnReads)
 
     @property
     def consult_decides(self) -> bool:
@@ -344,6 +347,7 @@ def dispatch_tool(call: ToolCall, ctx: ToolContext, registry: ToolRegistry) -> T
         tool_gate.audit_refusal(gate_call, ctx, outcome.refusal)
     else:
         tool_gate.record_executed(gate_call, ctx)
+    ctx.turn_reads.note(call.name, f"{outcome.content}\n{outcome.error}")
     result.executed = True
     result.ok = outcome.ok
     result.content = outcome.content
