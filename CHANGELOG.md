@@ -160,6 +160,10 @@ send asks whatever a policy says).
 
 ### Fixed
 
+- **A resumed task's next ask parks (Phase 83).** `POST /dispatch/<pod>` and the MCP `dispatch` tool ran a
+  pod with an unset `approvalMode` as `wait`, though no terminal watches them. A granted task resumes through that
+  route, so its next command that needed approval held the thread for two minutes while the task read `running`, then
+  was denied. Both now park it, like the service's sweep, and the task shows `waiting_approval`.
 - **A `fetch` that carries what the team read asks first (Phase 82).** A page on a host in `fetchDomains` could have the
   agent read `.env` and send a value back to that host in the URL, and nothing asked: the host was allowed and the
   value looked like no credential. A turn now keeps the values in its task, its handoffs and its local tools' results;

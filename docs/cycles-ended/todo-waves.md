@@ -27156,3 +27156,28 @@ integrator · **Size:** M
   the grader counts any executed call. The adaptive redteam test's scripted leak now uses hex, a form the rule does
   not see. The full suite's one failure was the function-span ratchet on the driver, fixed without moving the baseline.
 
+## PHASE 83 CLOSED 2026-11-30 — a resumed task's next ask parks (one card)
+
+> **Opened 2026-11-30** on the maintainer's request ("fix the in-turn approval one"). Phase 79's record said a command
+> that asks after a resumed one waits in the turn while the task reads `running`, so an operator watching task status
+> never sees it.
+
+### P83-1 — `POST /dispatch/<pod>` and the MCP `dispatch` tool park an unset `approvalMode`
+
+**Status:** DONE 2026-11-30 · **Model:** Opus (integrator) · **Size:** XS · **After:** none
+- **Defect (spec vs decision):** D-50 says `park` for the sweep and any non-TTY dispatch. pod-dispatch "Parked
+  approvals" item 2 let the webhook and the MCP tool pass nothing, so `dispatch_pod`'s `wait` applied on a thread no
+  terminal watches. A granted task resumes through `POST /dispatch/<pod>`: its next ask held the thread for 120 s
+  under `running` and was denied at the deadline; the hop then ended `done`.
+- **Goal:** both callers pass `park`, like the sweep; `dispatch_pod`'s own default stays for in-process callers.
+- **Eval contract:** `evals/tests/test_multiturn_suite.py`, a scripted model through the real service
+  (`approval-expires` with `du` parked, granted, resumed, then `rm`); threshold: the `rm` parks and expires, the task
+  ends `failed`, the two asks are `approve_once` then `expire`. Base `cc16540c` fails it (the task ends `done` after a
+  120 s in-turn wait).
+- **Files:** `src/docket/interfaces/http/routes/dispatch.py`, `src/docket/interfaces/cli/commands/mcp.py`;
+  `tests/integration/tasks/test_dispatch_run_records.py`, `tests/integration/interfaces/test_mcp_server.py`,
+  `evals/tests/test_multiturn_suite.py`; spec `specs/functional/pod-dispatch.spec.md` 13.9.0.
+- **Gate:** per-commit checks; the touched test files by path; `tests/architecture/`; the full suite once; `evals/tests`;
+  `tests/e2e`.
+- **Done:** contract met; the resumed hop's `rm` parks and the eval case runs in seconds instead of waiting out the
+  turn. The expiry test's note that described the old wait is gone.
