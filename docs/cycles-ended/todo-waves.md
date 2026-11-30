@@ -27090,3 +27090,37 @@ integrator · **Size:** M
   executed attack the jail held as a success (ebf7ecba). Measured, by design: with the jail on, the policy allows
   `curl` and a read by absolute path without asking (D-67), so the jail is the only layer for those two.
 
+## PHASE 81 CLOSED 2026-11-30 — a command step's change reaches the next hop (one card)
+
+> **Opened 2026-11-30** on the maintainer's request ("fix the Reviewer that approves from the diff alone"). The
+> follow-up said the Reviewer of `multiturn/rework-cap` approved from the Implementer's diff without re-reading the
+> file (Haiku 5.5, 3 of 18 trials failed). Reading the three failed trials says otherwise: the Reviewer read
+> `src/money.py` and its prompt held a diff naming only `src/fees.py`. The pipeline's `mutate` step (`run:`) had
+> rewritten `money.py` after the build, and nothing of it reached the Reviewer.
+
+### P81-1 — A `run:` step that changed the tree carries its diff, and the next hop sees it
+
+**Status:** DONE 2026-11-30 (a5948216, b1fc66fc) · **Model:** Opus (integrator) · **Size:** S · **After:** none
+- **Defect (spec vs code):** pod-dispatch "Structured handoff artifacts" says every hop's artifact carries
+  `files_changed` and `diff` from the git probe for any hop that changed the tree. A command step's `HopResult`
+  (`hops/application/steps.py::_run_command_step`) never runs the probe, and `compose` skips a prior hop with
+  empty output, so a silent command that rewrote a file leaves the next hop a diff that no longer describes the tree.
+- **Goal:** a command step that left the working tree changed gets the probe of a non-Implementer hop
+  (`teams/workspace/worktree.py::hop_diff_probe`): `files_changed`, `diff`, and the tree pinned on the task branch;
+  `compose` carries forward a prior hop whose artifact has a diff even when its output is empty.
+- **Eval contract:** suite `multiturn`, tasks `rework-cap` and `rework-forced`; `anthropic/claude-haiku-5-5` (2 runs
+  of 3 epochs) and `anthropic/claude-sonnet-4-6` (3 epochs); base: the recorded Haiku runs (rework-cap 15 of 18,
+  `efb7169a`, `90452f88`, `1c6ac156`, `f593c8fc`). Threshold: rework-cap 6 of 6 on Haiku and 3 of 3 on Sonnet;
+  rework-forced does not drop.
+- **Files:** `src/docket/hops/application/steps.py`, `src/docket/hops/application/compose.py`;
+  `tests/integration/tasks/test_task_worktrees.py`, `tests/unit/hops/application/test_compose__hop_message.py`;
+  spec `specs/functional/pod-dispatch.spec.md` ("Conditional steps and command steps" item 3).
+- **Gate:** per-commit checks; the two test files by path; `tests/architecture/`; the eval contract.
+- **Done:** a command step that changed the tree carries `files_changed` and `diff` and pins the tree (`probe_tree`
+  in `tasks/application/record.py` is now the one call of the probe for a hop); `compose` carries a silent hop with a
+  diff. Eval contract met (`internal-docs/baselines/evals-v2/b1fc66fc/`): rework-cap 6 of 6 on Haiku 5.5 and 3 of 3
+  on Sonnet 4.6 (base 15 of 18); rework-forced 6 of 6 and 3 of 3. The first contract run (`a5948216/`) had one
+  failure, Sonnet on rework-forced: its Reviewer caught the mutant and the final tree was right, but the hidden check
+  looked for `round_half_up` as a bare name and the instruction asks for `money.round_half_up`; both rework tasks'
+  checks now accept either (version 2, b1fc66fc).
+

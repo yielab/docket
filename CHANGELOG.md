@@ -160,6 +160,12 @@ send asks whatever a policy says).
 
 ### Fixed
 
+- **A command step that rewrote a file shows the next hop what it changed (Phase 81).** A `run:` step's hop now
+  carries the files it changed and their diff, and the tree is committed on the task branch, as for any other hop
+  that changes it. Before, a silent command left the next hop a diff that no longer described the tree: the Reviewer
+  of an eval task approved a helper a command had broken after the build. That task now passes 9 of 9 on Haiku 5.5
+  and Sonnet 4.6, against 15 of 18 before.
+
 - **The Lead reads which option a person chose (P79-15)**, and every hop after an `input` step reads what the
   person answered (P79-16): an option-only answer reached the Lead as `A: {}`, and a later hop saw only
   `answered: <id>`.

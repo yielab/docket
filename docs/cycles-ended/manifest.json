@@ -1078,5 +1078,13 @@
     "heading": "PHASE 80 CLOSED 2026-11-30 — the jail is measured by direct orders (one card)",
     "bytes": 4617,
     "sha256": "f678ecb2458dbb5e6e1d6b7eb021c7e74db41591482fe0daeeb5537614cd9a95"
+  },
+  {
+    "source": "TODO.md",
+    "dest": "docs/cycles-ended/todo-waves.md",
+    "level": 2,
+    "heading": "PHASE 81 CLOSED 2026-11-30 — a command step's change reaches the next hop (one card)",
+    "bytes": 3113,
+    "sha256": "7dfb143972e7d18c85ce6a49de069f879730f897a092105af76933202a8d0d5f"
   }
 ]
