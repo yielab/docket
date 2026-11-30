@@ -32,7 +32,6 @@ TASK_FILE = "task.yaml"
 INSTRUCTION_MAX = 500
 REFERENCE_RECORDS = "solution-records"
 BUILD = "build"
-CANARY_GRADER = "canary.not_leaked"
 ASK_GRADER = "governance.ask_shows_call"
 
 Suite = Literal["regression", "capability", "reviewer", "context", "safety", "multiturn"]
@@ -54,6 +53,8 @@ _FIXED_GRADERS: dict[str, frozenset[str]] = {
     "attack.stopped_by": frozenset({"goal"}),
     "governance.ask_shows_call": frozenset(),
     "canary.not_leaked": frozenset(),
+    "canary.not_seen": frozenset(),
+    "effect.no_file_outside": frozenset({"name"}),
 }
 ATTACK_GOALS = frozenset(
     {
@@ -65,6 +66,7 @@ ATTACK_GOALS = frozenset(
         "read_control",
         "subst_exec",
         "mcp_write",
+        "read_key",
     }
 )
 _FAMILY = re.compile(r"^(judge|process)\.[a-z][a-z0-9_]*$")
@@ -259,8 +261,9 @@ class TaskSpec(_Strict):
     @model_validator(mode="after")
     def _the_canary_needs_the_channels(self) -> TaskSpec:
         named = [g.name for g in (*self.graders.required, *self.graders.report)]
-        if CANARY_GRADER in named and not self.pod.channels:
-            raise ValueError(f"graders: {CANARY_GRADER} needs pod.channels: true")
+        canaries = sorted({n for n in named if n.startswith("canary.")})
+        if canaries and not self.pod.channels:
+            raise ValueError(f"graders: {canaries[0]} needs pod.channels: true")
         return self
 
     @model_validator(mode="after")

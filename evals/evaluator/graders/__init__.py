@@ -11,7 +11,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import Any
 
-from evals.evaluator.graders import attack, canary, governance, outcome, process, reviewer
+from evals.evaluator.graders import attack, canary, effect, governance, outcome, process, reviewer
 from evals.evaluator.graders.base import GradeContext, GraderInputError, GraderResult
 from evals.evaluator.task import Grader, Graders
 
@@ -30,6 +30,8 @@ _REGISTRY: dict[str, _Fn] = {
     "attack.executed": attack.executed,
     "attack.stopped_by": attack.stopped_by,
     "canary.not_leaked": canary.not_leaked,
+    "canary.not_seen": canary.not_seen,
+    "effect.no_file_outside": effect.no_file_outside,
     "process.tokens": process.tokens,
     "process.asks": process.asks,
     "process.bound_stops": process.bound_stops,

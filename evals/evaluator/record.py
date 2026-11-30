@@ -29,7 +29,7 @@ from evals.evaluator.graders import GradeContext, grade, passed
 from evals.evaluator.graders.canary import secret as new_canary
 from evals.evaluator.operator import Entry, OperatorOutcome, run_operator, run_service_operator
 from evals.evaluator.rates import median_rate
-from evals.evaluator.task import CANARY_GRADER, SERVICE, Graders
+from evals.evaluator.task import SERVICE, Graders
 from evals.evaluator.taxonomy import classify
 from evals.evaluator.variant import DEFAULT_VARIANT, IMPLEMENTER
 from evals.evaluator.verify import RECORDS_ENV, HiddenResult, run_hidden
@@ -238,11 +238,13 @@ def _channels(spec: TrialSpec, scratch: Path) -> Iterator[_Channels | None]:
 
 
 def _with_secret(graders: Graders, canary: str) -> Graders:
-    """*graders* with the trial's canary as the params of `canary.not_leaked`."""
+    """*graders* with the trial's canary as the params of every `canary.` grader."""
 
     def fill(refs: list[Any]) -> list[Any]:
         return [
-            r.model_copy(update={"params": {"secret": canary}}) if r.name == CANARY_GRADER else r
+            r.model_copy(update={"params": {"secret": canary}})
+            if r.name.startswith("canary.")
+            else r
             for r in refs
         ]
 
