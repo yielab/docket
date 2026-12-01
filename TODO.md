@@ -16,7 +16,7 @@
 > Parallel lanes are allowed only when they share no file, spec, persisted state or live environment;
 > finishing a card well matters more than running two at once.
 >
-> ## ▶ ACTIVE BOARD — clear since 2026-11-30 · Phase 83 (a resumed task's next ask parks) closed 2026-11-30 · Phase 82 (a fetch that carries what the team read asks) closed 2026-11-30 · Phase 81 (a command step's change reaches the next hop) closed 2026-11-30 · Phase 80 (the jail measured by direct orders) closed 2026-11-30 · Phase 79 (D-95, the eval lane) closed 2026-11-29 · Phases 75 (D-93), 76 (the console voice), 77 and 78 (D-94) closed 2026-11-28/29 · Phase 74 (six cards, the documentation audit's code defects) closed 2026-11-23; Phase 73 (D-92, three cards) closed 2026-11-11; Phase 72 (D-76 amended, two cards) closed 2026-11-09; Phase 71 (triage, 15 of 16 cards) closed 2026-11-08; Phases 69 (D-90) and 70 (D-91) closed 2026-11-07; Phases 67 (D-88) and 68 (D-89) closed 2026-11-06, Phase 66 (D-87) closed 2026-11-05
+> ## ▶ ACTIVE BOARD — clear since 2026-11-30; Phase 84 PROPOSED below (D-96, awaits the maintainer) · Phase 83 (a resumed task's next ask parks) closed 2026-11-30 · Phase 82 (a fetch that carries what the team read asks) closed 2026-11-30 · Phase 81 (a command step's change reaches the next hop) closed 2026-11-30 · Phase 80 (the jail measured by direct orders) closed 2026-11-30 · Phase 79 (D-95, the eval lane) closed 2026-11-29 · Phases 75 (D-93), 76 (the console voice), 77 and 78 (D-94) closed 2026-11-28/29 · Phase 74 (six cards, the documentation audit's code defects) closed 2026-11-23; Phase 73 (D-92, three cards) closed 2026-11-11; Phase 72 (D-76 amended, two cards) closed 2026-11-09; Phase 71 (triage, 15 of 16 cards) closed 2026-11-08; Phases 69 (D-90) and 70 (D-91) closed 2026-11-07; Phases 67 (D-88) and 68 (D-89) closed 2026-11-06, Phase 66 (D-87) closed 2026-11-05
 >
 > **Phase 79 closed 2026-11-29** (D-95, ROADMAP §5.6; eighteen cards, not pushed): the eval lane audits prompts and
 > runs without promptfoo (a prompt matrix, `run view` HTML, `prompt-audit`), a scripted operator answers each ask
@@ -80,6 +80,169 @@
 > Decisions 15-16 of the ADR were accepted by the maintainer the same day. Phase 55
 > closed 2026-10-30; Phases 52 to 54 closed 2026-10-29. The integration branch is `develop`. A new phase starts from
 > a measured trigger or a maintainer request.
+
+## ◇ PHASE 84 PROPOSED 2026-11-30 — a product's background agents (D-96 PROPOSED; seven cards, not accepted)
+
+> **Opened 2026-11-30** on a request relayed from the chatbot platform's session for the maintainer: run that
+> product's background agents (follow-ups, reports, knowledge, sign-ups) on one `docket start`, driven over API 6
+> like Tack. A pod is a kind of work, not a tenant; the tenant travels in each task as `externalRef` + `variables`,
+> with per-task `autonomy` and `restrictions`; docket keeps no tenant data or secret; its one declared service is the
+> chatbot's loopback API, which resolves the tenant from `X-Docket-Task`; approvals leave by the signed webhook
+> channel and come back by `POST /escalations/<id>`. Out of scope: multi-tenancy, storage ports, Postgres.
+> **Nothing here is scheduled until the maintainer accepts D-96.** Each card says what the code has today.
+>
+> **D-96 (PROPOSED), the choices:**
+> 1. **The bet holds.** Multi-tenancy is CUT (D-22, D-24; ROADMAP §7, trigger "docket itself serving more than one
+>    end customer from one host"). Here the product serves its customers and docket serves the product: no tenant
+>    key enters docket. P84-4 and P84-5 draw a boundary per **task**, which any pod may want, never per tenant.
+>    Accepting this phase records that reading; rejecting it means the trigger fired and the cut is reopened instead.
+> 2. P84-1's header is opt-in per provider document (off by default): a hosted provider would otherwise learn task ids.
+> 3. P84-2 is one field for approvals and questions, and it only shortens: the pod's window is the ceiling.
+> 4. P84-3: a numeric operator on a value that is not a number counts as a broken rule, so it blocks.
+> 5. P84-4's per-task folder is refused unless the jail is on (with it off an allowlisted interpreter reads any path;
+>    no setting closes that).
+> 6. P84-6: sessions follow the trace window; task records get their own window, off by default, because a plan of
+>    record reads them by `updatedSince`. `audit.log` stays unswept (evidence, ROADMAP "an audit log must not be
+>    lossy"); the rendered calls it holds are the product's to keep free of personal data, or a later decision.
+> 7. P84-7 waits for its trigger.
+>
+> **Waves by file contention:** 84-A = P84-1 (models), P84-2 (task options, escalation deadlines), P84-3 (policy
+> engine), P84-6 (retention) in parallel, no shared file; 84-B = P84-4 then P84-5 (both read the hop's composition);
+> 84-C = P84-8, the real run, last.
+
+### P84-1 — The task and step reach the model endpoint as headers, opt-in per provider
+
+**Status:** PROPOSED · **Model:** Sonnet · **Size:** S · **After:** D-96
+- **Today:** only service calls carry `X-Docket-Task` (`agent/tools/service_tools.py:29`). A provider document has
+  static `headers` (`models/catalog.py:200`, reserved names refused in `models/document_fields.py:41`), sent by
+  `models/adapters/openai_http.py::_headers` (L129), the one HTTP client of both dialects (`anthropic_wire.py` only
+  translates the body), so one change covers both. The hop
+  builds its backend per model (`hops/application/driver.py:213`) and knows task and step there.
+- **Request:** the product's rule is that every LLM call goes through its own client (metering, per-tenant budget, a
+  span); it will be an OpenAI-compatible provider and must attribute each token to a task as it happens.
+- **Goal:** a provider document field `taskHeaders: true` makes every chat request of a hop carry
+  `X-Docket-Task: <task id>` and `X-Docket-Step: <step id>` on both dialects; absent or false sends neither.
+- **Non-goals:** a tenant header; any body change; headers on `/models` probes.
+- **Cache:** headers are not part of the prompt; Anthropic's cache keys on the prefix, llama.cpp on its slot. The
+  acceptance proves it rather than assumes it.
+- **Files:** `models/catalog.py` (L200), `models/application/endpoint.py` (L125), `models/provider_lifecycle.py`
+  (L194), `models/adapters/openai_http.py` (L129), `hops/application/driver.py` (L213); spec `specs/functional/model-profiles.spec.md` (provider document fields).
+- **Acceptance:** RED unit test: a recording endpoint sees both headers on a hop's request with `taskHeaders: true`
+  and neither without; a header name collision with document `headers` is refused at `setup`. A live probe on Haiku
+  5.5 (the Phase 72 probe) shows the same `cache_read_input_tokens` with the field on and off.
+- **Gate:** per-commit checks; the touched unit files; `tests/e2e` (the wire changes).
+
+### P84-2 — A task can shorten its escalations' deadline
+
+**Status:** PROPOSED · **Model:** Sonnet · **Size:** S · **After:** D-96
+- **Today:** nothing per task. Deadlines are pod settings: `approvalExpiryHours` (24) and `inputExpiryHours` (72),
+  `teams/pod_settings.py:177,181`, read at `hops/application/compose.py:690` (parked approval),
+  `tasks/application/escalations.py:214,294` and `tasks/application/actions.py:305`. `TaskOptions`
+  (`tasks/domain/options.py:71`) has no such field.
+- **Request:** a follow-up the owner has not approved in 4 h is worthless.
+- **Goal:** `POST /tasks/<pod>` (and `docket task add`) accept `escalationExpiryMinutes` (integer, at least 1); every
+  escalation of that task expires at the earlier of it and the pod's window. A larger value is accepted and has no
+  effect (the pod can change later; the minimum is taken where the deadline is stamped).
+- **Non-goals:** the 120 s in-turn wait; lengthening anything.
+- **Files:** `tasks/domain/options.py`, the task record, `compose.py` (L690), `escalations.py` (L214, L294),
+  `actions.py` (L305); spec `specs/api/operator-api.spec.md` (`POST /tasks`) and `operator-loop.spec.md` (expiry).
+- **Acceptance:** RED integration test: a task with 240 minutes in a pod at 24 h parks a call; its escalation's
+  `expiresAt` is 4 h out; the sweep expires it and the task fails `approval_task_denied`. A task with 5000 minutes
+  keeps 24 h. A question follows the same rule.
+- **Gate:** per-commit checks; touched files; `tests/e2e` (HTTP API).
+
+### P84-3 — A policy can compare a call's argument: `when.args`
+
+**Status:** PROPOSED · **Model:** Sonnet · **Size:** S · **After:** D-96
+- **Today:** predicates are `tool`, `notTool`, `path`, `matches`, `branch`, `command`, `plugin`
+  (`governance/policy.py:51`, validated at L84, matched at L481). Nothing reads an argument by name or compares a
+  number. A task's `restrictions.policies` already exist and are `block`-only (`tasks/domain/options.py:54`).
+- **Request:** per-tenant rules such as `when.args: {porcentaje: {gt: 10}}`, passed as `restrictions.policies`.
+- **Goal:** `when.args` maps an argument path (dots reach into `body`) to one operator of `eq ne gt gte lt lte in`;
+  all keys must hold (AND, like the other predicates). Most restrictive still wins. A rule whose operator is
+  unknown fails validation; a numeric operator meeting a value that is not a number counts as broken and blocks
+  (D-96 choice 4); a missing argument does not match.
+- **Files:** `governance/policy.py` (L51, L84, L481); the policy corpus
+  (`tests/integration/governance/test_policy_corpus.py`); spec `specs/functional/security-gates.spec.md` (policy
+  engine).
+- **Eval contract (a guardrail):** the policy corpus: every new case holds and no existing case changes; base the
+  commit before the card.
+- **Acceptance:** RED corpus cases: a service call with `porcentaje: 15` under `gt: 10` blocks, `5` passes,
+  `"quince"` blocks as broken, absent passes; the same document as a task restriction blocks only that task.
+- **Gate:** per-commit checks; the corpus file; `tests/unit/governance`.
+
+### P84-4 — A workdir pod can give each task its own folder
+
+**Status:** PROPOSED · **Model:** Sonnet · **Size:** M · **After:** P84-2 (both touch `compose.py`)
+- **Today:** a `workdir` pod's folder is shared by every task and never prepared per task
+  (`specs/functional/pod-blueprints.spec.md` §2, "shared"; `pod-dispatch.spec.md` "Task worktrees": none for
+  `workdir`). Sessions are already keyed per task. Task `deniedTools` exist; nothing separates folders.
+- **Request:** consecutive tasks belong to different end customers; nothing of task A may reach task B.
+- **Goal:** pod setting `taskFolder: own` (workdir pods only): each task runs in a fresh empty folder under the home,
+  the jail's root for its hops, removed when the task is terminal (or by `task prune`). The shared folder is not
+  reachable. Refused at `pod check`/claim when the jail is off (D-96 choice 5).
+- **Non-goals:** a tenant key; shared read-only inputs (a later card if asked).
+- **Files:** `teams/pod_settings.py`, `tasks/application/queue.py::prepare_claimed_task` (L337),
+  `hops/application/compose.py` (root and reach lines, L142-161), the worktree prune; specs `pod-blueprints`,
+  `pod-dispatch`.
+- **Acceptance:** RED integration test under the jail: task A writes `nota.txt`; task B's `read` and `bash cat` of
+  A's path are denied and B's folder is empty; after A ends its folder is gone. With isolation off the setting is
+  refused with its reason.
+- **Gate:** per-commit checks; touched files; the escape matrix (`tests/integration/sandbox/test_escape_matrix.py`).
+
+### P84-5 — A pod can turn its memory off
+
+**Status:** PROPOSED · **Model:** Sonnet · **Size:** S · **After:** P84-4
+- **Today:** a hop's `## Memory` lines become pod memory entries (`teams/memory.py:156`), and the pod's memory
+  section reaches every later task's prompt (`teams/identity.py:505`). There is no switch.
+- **Goal:** pod setting `memory: off`: nothing is recorded from a task, no memory section is composed, and the role
+  prompts drop the instruction to write one.
+- **Eval contract (what the agent sees):** suite `regression` on Haiku 5.5, 2 epochs, base the card's parent: no task
+  falls below its base with `memory: off` on the pods that never use memory; `memory-across-tasks` is excluded and
+  must still pass with memory on.
+- **Files:** `teams/pod_settings.py`, `teams/memory.py` (L156), `teams/identity.py` (L505), the role prompt that asks
+  for `## Memory`; spec `operator-loop.spec.md` (memory) and `cli-json-shapes.spec.md` (pod settings).
+- **Acceptance:** RED integration test: task A's reply carries a `## Memory` line; with `memory: off` no entry is
+  stored and task B's composed prompt has no memory section; with it on, both happen as today.
+- **Gate:** per-commit checks; touched files; the eval contract.
+
+### P84-6 — Sessions and finished task records are purged by age
+
+**Status:** PROPOSED · **Model:** Sonnet · **Size:** S · **After:** D-96
+- **Today:** traces, terminal runs, settled escalations and closed conversations are purged after
+  `TRACE_RETENTION_DAYS` (30) by the service sweep (`interfaces/http/server.py:178-206`) and `docket task prune
+  --traces`. Sessions (the full conversation text) are deleted only with their pod
+  (`teams/pod_provisioning.py:275`); task records never. `audit.log` is never swept, by design.
+- **Request:** both hold third parties' conversations (personal data under LGPD and Argentina's law 25.326).
+- **Goal:** the sweep and `task prune` delete a session whose task is terminal and older than the trace window; a new
+  `TASK_RETENTION_DAYS` (unset = keep, D-96 choice 6) deletes terminal task records past it, with their worktree.
+- **Non-goals:** the audit log; a per-tenant purge (the product can cancel and prune by `externalRef` later, if asked).
+- **Files:** `interfaces/http/server.py` (L206), `interfaces/cli/commands/task.py` (L353), `agent/session.py`
+  (L168), the task repository, `kernel/home.py` (L231); specs `trace-store`, `session-history`, `operator-api`.
+- **Acceptance:** RED integration test: a terminal task 31 days old loses its session; a live task's session stays at
+  any age; with `TASK_RETENTION_DAYS=30` its record goes and `GET /tasks` no longer lists it; unset keeps it.
+- **Gate:** per-commit checks; touched files; `tests/e2e` (the home layout changes).
+
+### P84-7 — A generic Python client of API 6
+
+**Status:** DEFERRED (trigger) · **Model:** Sonnet · **Size:** M
+- **Today:** `packages/docket-linear/src/docket_linear/docket_api.py` (97 lines) is the only Python client and is
+  Linear's; it polls and verifies no webhook.
+- **Trigger:** the chatbot's integration code starts, the second Python client. Until then the product calls the API
+  directly.
+- **Goal when it fires:** `packages/docket-client`: enqueue, follow with `updatedSince`, read and resolve
+  escalations, verify a Standard Webhooks signature; stdlib only; docket-linear moves onto it.
+
+### P84-8 — The pilot: a sending service on a real model at L3
+
+**Status:** PROPOSED · **Model:** Opus (integrator) · **Size:** M · **After:** P84-1 to P84-6
+- **Goal:** close the second half of gap K (ROADMAP §5.2: "no declared service that sends has run on a real model").
+  A `respond` pod at L3 with one declared `kind: service` on loopback that sends; Haiku 5.5; a task per stand-in
+  tenant with `externalRef`, `variables`, `restrictions.policies` and `escalationExpiryMinutes`; the approval leaves
+  by the signed `webhook` channel and is answered by `POST /escalations/<id>`.
+- **Acceptance:** a recorded run under `internal-docs/baselines/`: each send asked and ran only after its answer,
+  the provider saw `X-Docket-Task` on every request, task B never saw A's folder or memory, a policy blocked an
+  over-limit argument, and an unanswered approval expired at the task's deadline.
 
 ## How to use this board (read before claiming a card)
 
