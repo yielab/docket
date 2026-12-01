@@ -26,6 +26,9 @@ from docket.platform import read_json, write_json
 from docket.tasks.application import queue as _queue
 
 SUBJECT = "docket.interfaces.cli.commands.service"
+# A fake systemctl stands in for the manager; on macOS docket asks launchd, so these runs would
+# reach the runner's real launchctl.
+pytestmark = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="the systemd path")
 
 _SYSTEMCTL = textwrap.dedent(
     f"""\

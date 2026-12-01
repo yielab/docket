@@ -8,10 +8,12 @@ the hop records is real git output, not a canned answer.
 from __future__ import annotations
 
 import hashlib
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import pytest
 from tests.support import home as _support_home
 from tests.support.approvals import answer_question
 from tests.support.git import git as _git
@@ -523,6 +525,7 @@ def test_a_failed_pin_records_no_commit_and_an_empty_head(
         assert command.output.strip() == (f"id={queued.id} base={evidence['baseCommit']} head=")
 
 
+@pytest.mark.skipif(sys.platform == "darwin", reason="BSD sed -i takes a suffix argument")
 def test_a_command_step_that_rewrote_a_file_carries_its_diff_and_pins_it(tmp_path: Path) -> None:
     repo = tmp_path / "repo"
     _init_repo(repo)
