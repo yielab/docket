@@ -868,9 +868,10 @@ that already own the files.
 - **The 32-writer audit tests fail on CI's macOS runner** (`test_audit_log.py::TestAtomicAuditTransition`, 2026-10-31 and
   2026-11-10; Linux and the local suite pass): writers serialize on the audit lock, whose timeout is 5 s
   (`governance/audit.py` `_AUDIT_LOCK_TIMEOUT`), and on that runner some waited longer, so their write returned `failed`
-  as specified (the audit is best-effort and never raises). The `macos` job is `continue-on-error`. Trigger: the job
-  made blocking, or a `failed` audit write seen outside the test; then decide whether a write under contention may
-  give up, since a missing entry is what the hash chain cannot show.
+  as specified (the audit is best-effort and never raises). Since 2026-12-01 the test waits up to 60 s for the lock
+  (it tests the chain, not the wait), so the `macos` job is green. What stays open is the product question. Trigger:
+  a `failed` audit write seen outside the test; then decide whether a write under contention may give up, since a
+  missing entry is what the hash chain cannot show.
 
 **Runtime and dispatch (from real runs).**
 

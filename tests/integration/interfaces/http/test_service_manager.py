@@ -1,12 +1,14 @@
-"""SUBJECT: interfaces.cli.commands.service -- `docket start` and `docket stop` against a service
-manager, the real CLI and the real service with a fake `systemctl` on PATH that records its calls
-and runs what the unit's ExecStart says."""
+"""SUBJECT: interfaces.cli.commands.service -- `docket start` and `docket stop` against the host's
+service manager, the real CLI and the real service with a fake `systemctl` (Linux) or `launchctl`
+(macOS) on PATH that records its calls and runs what the unit says."""
 
 from __future__ import annotations
 
 import contextlib
 import json
 import os
+import plistlib
+import shlex
 import signal
 import socket
 import subprocess
@@ -21,14 +23,14 @@ import pytest
 from tests.support.pods import build_pod
 from tests.support.service_process import read_until
 
+from docket.interfaces.cli.commands.service_unit import LAUNCH_LABEL, UNIT_NAME
 from docket.kernel.home import Home, use_home
 from docket.platform import read_json, write_json
 from docket.tasks.application import queue as _queue
 
 SUBJECT = "docket.interfaces.cli.commands.service"
-# A fake systemctl stands in for the manager; on macOS docket asks launchd, so these runs would
-# reach the runner's real launchctl.
-pytestmark = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="the systemd path")
+_DARWIN = sys.platform == "darwin"
+_DOMAIN = f"gui/{os.getuid()}"
 
 _SYSTEMCTL = textwrap.dedent(
     f"""\
@@ -65,6 +67,47 @@ _SYSTEMCTL = textwrap.dedent(
 )
 _LOGINCTL = f"#!{sys.executable}\nprint('Linger=no')\n"
 
+_LAUNCHCTL = textwrap.dedent(
+    f"""\
+    #!{sys.executable}
+    import json, os, plistlib, signal, subprocess, sys, time
+
+    state = os.environ["FAKE_MANAGER_DIR"]
+    argv = sys.argv[1:]
+    with open(state + "/calls.jsonl", "a") as calls:
+        calls.write(json.dumps(argv) + "\\n")
+
+    def running():
+        try:
+            pid = int(open(state + "/pid").read())
+            os.kill(pid, 0)
+            return pid
+        except (FileNotFoundError, ValueError, ProcessLookupError):
+            return None
+
+    if argv[:1] == ["bootstrap"]:
+        with open(argv[2], "rb") as handle:
+            agent = plistlib.load(handle)
+        env = {{**os.environ, **agent.get("EnvironmentVariables", {{}})}}
+        service = subprocess.Popen(
+            agent["ProgramArguments"], env=env, stdin=subprocess.DEVNULL, start_new_session=True,
+            stdout=open(agent["StandardOutPath"], "a"), stderr=subprocess.STDOUT,
+        )
+        open(state + "/pid", "w").write(str(service.pid))
+    if argv[:1] == ["bootout"]:
+        pid = running()
+        if pid is None:
+            sys.exit(3)
+        os.kill(pid, signal.SIGTERM)
+        for _ in range(300):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.1)
+    """
+)
+
 
 def _free_port() -> int:
     with socket.socket() as probe:
@@ -97,13 +140,56 @@ class _Machine:
             "FAKE_MANAGER_DIR": str(self.state),
             "PYTHONUNBUFFERED": "1",
         }
-        self.unit = root / ".config" / "systemd" / "user" / "docket-serve.service"
+        if _DARWIN:
+            self.unit = root / "Library" / "LaunchAgents" / f"{LAUNCH_LABEL}.plist"
+        else:
+            self.unit = root / ".config" / "systemd" / "user" / UNIT_NAME
         self.procs: list[subprocess.Popen[str]] = []
 
     def install_manager(self) -> None:
-        for name, text in (("systemctl", _SYSTEMCTL), ("loginctl", _LOGINCTL)):
+        programs = (
+            (("launchctl", _LAUNCHCTL),)
+            if _DARWIN
+            else (("systemctl", _SYSTEMCTL), ("loginctl", _LOGINCTL))
+        )
+        for name, text in programs:
             (self.bin / name).write_text(text)
             (self.bin / name).chmod(0o755)
+
+    def command(self) -> list[str]:
+        """The service command the unit hands the manager."""
+        if _DARWIN:
+            return list(plistlib.loads(self.unit.read_bytes())["ProgramArguments"])
+        line = next(x for x in self.unit.read_text().splitlines() if x.startswith("ExecStart="))
+        return shlex.split(line.removeprefix("ExecStart="))
+
+    def environment(self) -> dict[str, str]:
+        if _DARWIN:
+            return dict(plistlib.loads(self.unit.read_bytes())["EnvironmentVariables"])
+        pairs = [
+            shlex.split(x.removeprefix("Environment="))[0].partition("=")
+            for x in self.unit.read_text().splitlines()
+            if x.startswith("Environment=")
+        ]
+        return {key: value for key, _, value in pairs}
+
+    def start_calls(self) -> list[list[str]]:
+        if _DARWIN:
+            return [
+                ["bootout", f"{_DOMAIN}/{LAUNCH_LABEL}"],
+                ["bootstrap", _DOMAIN, str(self.unit)],
+            ]
+        return [["--user", "daemon-reload"], ["--user", "enable", "--now", UNIT_NAME]]
+
+    def stop_call(self) -> list[str]:
+        if _DARWIN:
+            return ["bootout", f"{_DOMAIN}/{LAUNCH_LABEL}"]
+        return ["--user", "disable", "--now", UNIT_NAME]
+
+    def log_line(self) -> str:
+        if _DARWIN:
+            return f"Log: {self.home}/logs/service.log"
+        return "Log: journalctl --user -u docket-serve -f"
 
     def calls(self) -> list[list[str]]:
         path = self.state / "calls.jsonl"
@@ -159,20 +245,23 @@ def test_start_hands_the_service_to_the_manager_and_stop_takes_it_back(
     started = machine.docket("start", "--port", str(port), "--interval", "3600")
 
     assert started.returncode == 0, started.stdout + started.stderr
-    assert machine.calls() == [
-        ["--user", "daemon-reload"],
-        ["--user", "enable", "--now", "docket-serve.service"],
+    assert machine.calls() == machine.start_calls()
+    assert machine.command()[-8:] == [
+        "start",
+        "--foreground",
+        "--port",
+        str(port),
+        "--interval",
+        "3600",
+        "--token-file",
+        f"{machine.home}/token",
     ]
-    unit = machine.unit.read_text()
-    assert (
-        f"start --foreground --port {port} --interval 3600 --token-file {machine.home}/token\n"
-    ) in unit
-    assert f"Environment=DOCKET_HOME={machine.home}\n" in unit
+    assert machine.environment()["DOCKET_HOME"] == str(machine.home)
     assert _answers(port)
     said = [line.split(" ", 1)[1] for line in started.stdout.strip().splitlines()]
     assert len(said) == 4
     assert said[0].startswith("docket is running (pid ") and said[0].endswith(f"port {port}).")
-    assert said[2] == "Log: journalctl --user -u docket-serve -f"
+    assert said[2] == machine.log_line()
     assert said[3] == "Turn it off with: docket stop"
     token = (machine.home / "token").read_text()
 
@@ -184,7 +273,7 @@ def test_start_hands_the_service_to_the_manager_and_stop_takes_it_back(
 
     assert stopped.returncode == 0, stopped.stdout + stopped.stderr
     assert "docket stopped." in stopped.stdout
-    assert machine.calls()[-1] == ["--user", "disable", "--now", "docket-serve.service"]
+    assert machine.calls()[-1] == machine.stop_call()
     assert not machine.unit.exists()
     assert not _answers(port)
     assert (machine.home / "token").read_text() == token
@@ -235,16 +324,21 @@ def test_the_options_given_to_start_come_back_after_a_stop_and_one_given_replace
     again = machine.docket("start")
 
     assert again.returncode == 0, again.stdout + again.stderr
-    assert f" --port {first} --interval 3600 --token-file {machine.home}/token\n" in (
-        machine.unit.read_text()
-    )
+    assert machine.command()[-6:] == [
+        "--port",
+        str(first),
+        "--interval",
+        "3600",
+        "--token-file",
+        f"{machine.home}/token",
+    ]
     assert _answers(first)
     assert machine.docket("stop").returncode == 0
 
     replaced = machine.docket("start", "--port", str(second))
 
     assert replaced.returncode == 0, replaced.stdout + replaced.stderr
-    assert f" --port {second} --interval 3600 --token-file " in machine.unit.read_text()
+    assert machine.command()[-6:-2] == ["--port", str(second), "--interval", "3600"]
     assert read_json(saved) == {"port": second, "interval": 3600}
     assert _answers(second) and not _answers(first)
 

@@ -127,6 +127,9 @@ class TestAtomicAuditTransition:
             return head
 
         monkeypatch.setattr(_audit, "_chain_head", delayed_head)
+        # The contract here is the chain, not the wait: 32 writers queue on the lock, and on a slow
+        # runner (CI's macOS) the last one waits past the 5 s production timeout and gives up.
+        monkeypatch.setattr(_audit, "_AUDIT_LOCK_TIMEOUT", 60)
         start = context.Barrier(self._WRITERS + 1)
         results: multiprocessing.queues.Queue[tuple[str, str]] = context.Queue()
         processes = [
