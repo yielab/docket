@@ -42,6 +42,8 @@ app = typer.Typer(
     name="docket",
     cls=DocketGroup,
     help=ui.TAGLINE,
+    # Typer before 0.21 passes its default unresolved, so later help paragraphs lose their gap.
+    rich_markup_mode="rich",
     add_completion=False,
     no_args_is_help=False,
     invoke_without_command=True,
