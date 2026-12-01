@@ -71,8 +71,9 @@ are D-66, [ADR 0030](docs/adr/0030-organize-by-context-and-refactor-by-tool.md).
   - workspace contract v5 drops the daily log docket never read;
   - the README leads with the teams configuration makes, beside the reader's own coding assistant.
 
-**Release:** `v0.2.0-beta.4` is the latest published release (2026-10-06). `VERSION` declares
-`0.3.0-beta.1` (API 6), the next release and untagged; everything since `v0.2.0-beta.4` is in `CHANGELOG.md`.
+**Release:** `v0.3.0-beta.1` (API 6) is the latest published release (2026-12-01, a pre-release cut from
+`be31004c`, CI green; the Homebrew formula pinned to its asset in `4f6d6232`). Its `CHANGELOG.md` section carries
+everything since `v0.2.0-beta.4`.
 Cutting a release is a maintainer action through `release.yml` (then
 `scripts/update-homebrew-sha.sh` and a fast-forward of `main` from `develop`), not a board card.
 Every release keeps a `-beta.N` suffix until the project drops its beta warning.
@@ -639,7 +640,8 @@ today:
   is published whatever it shows; public text promises L3.
 - **Waiting since 2026-11-26, from Phase 75:**
   1. The release window: `0.3.0-beta.1` here and Tack's next tag together, so the pair installs from
-     public releases (gaps A and B; P75-10 waits for the tag).
+     public releases (gaps A and B; P75-10 waits for the tag). **docket's half done 2026-12-01:**
+     `v0.3.0-beta.1` is published, so P75-10's trigger has fired; Tack's tag is Tack's.
   2. ~~The go for the remote runs of P75-8~~: given 2026-11-27, the runs are done (§5.2, gap H).
   3. ~~A Linear API key, free plan, for P75-9~~: given 2026-11-29, the run is done. Next: whether to
      create one OAuth app for the agent-sessions spike (§5.3).
@@ -678,8 +680,8 @@ today:
 - **Done 2026-11-04: Tack's runner speaks `operator-v2`.** It reads every approval and question as an
   escalation (`crates/tack-runner/src/harness/docket.rs` in Tack's repository) and recaptured its docket
   fixtures from this build (Tack `1215167a`, docket `2ce62d69`).
-- **A release.** The next release is `0.3.0-beta.1` (decided 2026-11-01), which `VERSION` already declares; the last
-  tag is `v0.2.0-beta.4`. Cutting it publishes the changes since then (API 6, `exec` deleted, one authored YAML form,
+- **Done 2026-12-01: a release.** `v0.3.0-beta.1` (decided 2026-11-01) is published; before it the last
+  tag was `v0.2.0-beta.4`. Cutting it publishes the changes since then (API 6, `exec` deleted, one authored YAML form,
   isolation by detection, the outward pods of Phases 55-56, the manager asks of Phase 57). The `[Unreleased]` entries
   of `CHANGELOG.md` fold into its section when it is cut, through `release.yml`.
 - **Decided 2026-10-30: a pod's records, ADR 0036 decisions 15-16** (accepted as written by the maintainer).

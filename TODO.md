@@ -326,8 +326,8 @@ P75-10 stays out of any phase until the tag. Found by those three runs:
 
 What stays carried:
 
-- *P75-10, a clean machine follows the README to a finished task.* Trigger: the `0.3.0-beta.1` tag (ROADMAP §7.1).
-  Acceptance as carded: two transcripts, a hosted and a local model, and every README step that did not work fixed.
+- *P75-10, a clean machine follows the README to a finished task.* Trigger: the `0.3.0-beta.1` tag (ROADMAP §7.1),
+  **fired 2026-12-01**. Acceptance as carded: two transcripts, a hosted and a local model, and every README step that did not work fixed.
 
 ### Found by the eval audit (2026-11-29)
 
@@ -453,7 +453,7 @@ What stays carried:
   unset mode reads as `none` (`teams/fleet.py` `get_network_mode`). A reader of `pod show` sees `network: open` on a
   pod whose jail has no network. Trigger: a rename of the value (`inherit`) is a settings-value change Tack reads in
   `pod-reach`; take it with the next operator-v2 change.
-- *Release artifacts lag develop:* the Homebrew formula, the quick start and `install.sh` on `develop` name a
+- *Closed 2026-12-01, the release was cut (`v0.3.0-beta.1`, formula pinned in `4f6d6232`).* *Release artifacts lag develop:* the Homebrew formula, the quick start and `install.sh` on `develop` name a
   `v0.3.0-beta.1` release that does not exist until the maintainer tags it (the newest tag is `v0.2.0-beta.4`), and
   Tack's `develop` requires 0.3.0-beta.1. Trigger: the release cut.
 - *A repository-scope identity prompt reaches a hop only through the pod overlay* (P74-2): `manifest.identity_layer`
