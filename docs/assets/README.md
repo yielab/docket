@@ -7,8 +7,8 @@ real run; there are no terminal screenshots and no invented output.
 | File | Purpose | Captured scene | Used in |
 | --- | --- | --- | --- |
 | `hero.gif` | A diagram, not captured output: the four pod shapes `docket` ships (`build`, `respond`, `operate`, `routine`), with the roles and gates of `specs/functional/pod-blueprints.spec.md`. A task walks each shape, one reviewer sends work back for rework, one step waits for a person, and a strip under all four shows the audit log growing | none (drawn by the renderer) | Docs index |
-| `isolation.png` | The Implementer's own workspace and git worktree, with `docket setup sandbox` showing isolation on (Landlock, network `none`) (the capture runs `docket setup sandbox on`); the operator's checkout holds only the exported team | `3-isolation` | Agent teams guide |
-| `governance.png` | The policy dry-run asks for a high-risk push; the Implementer's `bash` call parks the task as `waiting_approval` under the `prod-deploy` class, the audit logs `tool.ask`, the trace records the denial with `executed: false`, and the audit chain verifies | `4-gate` | Security guide |
+| `isolation.png` | The Implementer's own workspace and git worktree, with `docket setup sandbox` showing isolation on (Landlock, network `none`) (the capture runs `docket setup sandbox on`); the operator's checkout holds only the exported team | `3-isolation` | Quick start, Agent teams guide |
+| `governance.png` | The policy dry-run asks for a high-risk push; the Implementer's `bash` call parks the task as `waiting_approval` under the `prod-deploy` class, the audit logs `tool.ask`, the trace records the denial with `executed: false`, and the audit chain verifies | `4-gate` | Quick start, Security guide |
 
 The renderer uses the vendored `DejaVuSansMono.ttf` so glyphs and layout do not depend on host font
 packages. Its redistribution terms are retained in `DejaVu-FONT-LICENSE.txt`. The font is a source
@@ -24,8 +24,8 @@ and returns. A local model's output varies run to run, so copy what the new run
 actually printed into the scene lists in the renderer: elide with `⋯`, never reword or invent a
 line.
 
-The current scenes were captured against a local 16k-context model on 2026-11-28, with the sandbox
-on (Landlock, network `none`). The CLI prints its plain voice (`ok`,
+The current scenes were captured against a local 16k-context model with the sandbox on (Landlock,
+network `none`). The CLI prints its plain voice (`ok`,
 `->`, `!`) when piped, which is what a transcript is, so the scenes show those prefixes. When the
 local model parks a consultation before delegating, continue the capture in the same throwaway home
 by answering it (`docket inbox`, `docket task answer <id> --option <id>`, `docket run`); the scene

@@ -15,8 +15,9 @@ The words used here (pod, role, pipeline, hop, gate, escalation) are defined at 
 
 ### `docket setup` says the model endpoint is missing
 
-**You see:** the `model endpoint` row reads `missing`, for example
-`lead -> anthropic/claude-haiku-5-5: ANTHROPIC_API_KEY is required for the resolved endpoint`.
+**You see:** the `model endpoint` row starts with `x`, for example
+`x model endpoint  no key for anthropic (ANTHROPIC_API_KEY)`, and the report ends with
+`x Model endpoint missing. Run docket setup provider add <name>`.
 
 **Cause:** no provider is registered yet, so every role still follows the built-in role policy,
 which points at Anthropic.

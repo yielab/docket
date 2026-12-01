@@ -229,7 +229,9 @@ that is missing.
 **What it does not cover.** `read`, `write`, `edit`, `glob` and `grep` run inside docket and are
 confined to the workspace and codebase by path (a symlink out of those roots is refused), not by the
 jail. `fetch` runs inside docket and is **deny-by-default**: it reaches only the hosts a pod
-declares (`docket pod set fetchDomains <host,...>`). With isolation off, `bash` reaches the network
+declares (`docket pod set fetchDomains <host,...>`). The one exception is a folder pod with no list:
+while the jail runs, its `fetch` reads any public host (never a private address), and with the
+jail off it reads none. With isolation off, `bash` reaches the network
 through allowlisted interpreters and package managers, so `fetch` is the inspectable path but not
 the only one.
 

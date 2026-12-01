@@ -263,9 +263,10 @@ log is `journalctl --user -u docket-serve -f` on Linux and `~/.docket/logs/servi
 
 **What survives a crash.** Each task is claimed before its first hop and every hop is saved as it
 finishes, so a crash loses at most the hop that was running. The task that was running is later
-settled as `failed` with a stale claim; `docket run --resume` or `docket task retry <id>` continues
-it from the last saved hop and does not repeat the hops that finished. Neither happens by itself:
-you run one of them, and `docket inbox` shows the task under `Failed` until you do.
+settled as `failed` with a stale claim, and the service's next sweep continues it from the last
+saved hop without repeating the hops that finished. Without the service, `docket run --resume` or
+`docket task retry <id>` does the same, and `docket inbox` shows the task under `Failed` until you
+run one of them.
 
 **What does not survive.**
 

@@ -52,7 +52,7 @@ or local in a 32k window. The team is files in your repository.
 | From | How | Read |
 | --- | --- | --- |
 | The conversation you are in | A coding assistant reaches `docket start --mcp`: `delegate` queues the task, `inbox` shows what waits, `resolve` answers it. Or the Telegram bot: `/delegate`, `/status`, `/answer` | [Delegating](docs/DELEGATING.md) |
-| A board | A plan of record drives the HTTP API (API 6): Tack does, and `packages/docket-linear/` is a client that polls Linear (run once against a real workspace, 2026-11-29) | [Writing a client](docs/contracts/operator-v2/README.md) |
+| A board | A plan of record drives the HTTP API (API 6): Tack does, and `packages/docket-linear/` is a client that polls Linear (run once against a real workspace) | [Writing a client](docs/contracts/operator-v2/README.md) |
 | The terminal | `docket task add`, then `docket run`, or the background service works the queue | [Quick start](docs/QUICK-START-DOCKET.md) |
 
 ## How it works

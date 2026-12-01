@@ -58,5 +58,4 @@ nav:
   - docket-runtime API: packages/docket-runtime/docs/api.md
   - Specifications: specs/README.md
   - Architecture Decisions: adr/0001-harness-mode.md
-  - Cycles Ended: cycles-ended/README.md
   - Changelog: CHANGELOG.md

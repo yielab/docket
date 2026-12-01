@@ -174,7 +174,7 @@ docket:
   a document's own `auth` header and `headers`;
 - does not check a model id against a remote catalog: the ids are the ones the document declares,
   and `/models` supplies only the limits it publishes;
-- retries timeouts, transport errors and HTTP 408, 409, 425, 429, 5xx and 529 itself, outside any
+- retries timeouts, transport errors and HTTP 408, 409, 425, 429, 500, 502, 503, 504 and 529 itself, outside any
   retry the gateway does: the wait before attempt *n* is `min(max(2 s × n, Retry-After), DISPATCH_RETRY_MAX_WAIT_S)`, so an endpoint's
   `Retry-After` can lengthen it but never past the cap (60 s by default).
 

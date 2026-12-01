@@ -49,7 +49,7 @@ adds one when you want the queues worked unattended.
 | [Quick start](QUICK-START-DOCKET.md) | Ten minutes from install to a governed run, then the customization loop |
 | [Agent teams (pods)](AGENT-TEAMS.md) | The core model: project pods, the roles, blueprints, recipes and real pipeline dispatch |
 | [Configuration](CONFIGURATION.md) | Every file, globally and per project: what it controls, what reads it, and recipes for customizing agents, roles, pipelines, policies, tools and trace exporters |
-| [Recipe library](recipes.md) | The shipped recipes (teams, policy packs, methodology pipelines, checks, tool packs), what each brings and its README, generated from the recipes themselves |
+| [Recipe library](recipes.md) | The shipped recipes (teams, jobs for a folder pod, policy packs, methods), what each brings and its README, generated from the recipes themselves |
 | [Command reference](commands.md) | Every command with syntax, options and examples, generated from the CLI |
 | [Models, gateways and harnesses](MODEL-GATEWAYS.md) | Hosted providers, OpenRouter and Vercel AI Gateway, other OpenAI-compatible endpoints, and what "compatible" does not promise |
 | [Security](SECURITY-SIMPLE.md) | The layered model: the always-on tool-call gate, policies, high-risk command classes, approvals, the audit log, and what trace export lets leave the host |
@@ -58,7 +58,6 @@ adds one when you want the queues worked unattended.
 | [Writing a plan-of-record client](contracts/operator-v2/README.md) | The loop a client runs on API 6, step by step, with a fixture-backed body per step |
 | [Troubleshooting](troubleshooting.md) | Common issues and fixes |
 | [Decision records (ADRs)](adr/) | One reasoned architectural decision per file |
-| [Cycles ended](cycles-ended/README.md) | The archive of closed waves and phases; verbatim, hash-verified, never a source of work |
 
 Requirements live in [`../specs/`](../specs/); [CONTRIBUTING](../CONTRIBUTING.md) explains how a
 feature is specified before it is built.
@@ -70,7 +69,7 @@ feature is specified before it is built.
 ```bash
 # The team
 docket init                                      # this directory -> a Lead + Implementer pod
-docket pod recipes                               # the shipped recipes: teams, policies, methods, checks, tools
+docket pod recipes                               # the shipped recipes: teams, jobs, policy packs, methods
 docket init --recipe secure-build                # ... plus a recipe (or your own under ~/.docket/config/recipes/)
 docket pod validate                              # check every document under ./.docket/
 docket pod update [--dry-run]                    # apply ./.docket/ (or a recipe name or directory) to the pod
@@ -192,7 +191,8 @@ Read these before trusting docket with anything consequential.
   Landlock (Linux) or Seatbelt (macOS); the jail then has no network unless
   `docket setup sandbox network open` grants it, and verify commands and pipeline `run:` steps run
   in the same jail. On a machine with no backend, or after `docket setup sandbox off`, `bash` runs
-  on the host and reaches the network. `fetch` is deny-by-default either way.
+  on the host and reaches the network. `fetch` reads only the hosts a pod lists; a folder pod with
+  no list reads any public host, and only while the jail runs.
 - **The jail's `none` network has no loopback.** A check that opens a local TCP port fails under
   Landlock or Seatbelt; a Unix socket, the Docker backend or a wider pod network are the ways out
   ([Troubleshooting](troubleshooting.md#a-test-that-opens-a-local-port-fails-the-gate-under-the-jail)).

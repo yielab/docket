@@ -346,9 +346,9 @@ member it gates.
 
 | Setting | Key and file | How to set it | Effect |
 |---|---|---|---|
-| Verify gate | `verifyCmd` in the Implementer's meta, or top-level `verify:` in `pod.yaml` (every implementer) | `docket pod set verify "pytest -q" --member <p>-implementer`, or `--verify` on `docket init`/`pod add` | Runs after every Implementer hop in its worktree. A non-zero exit **fails** the task (`verification_failed`). |
+| Verify gate | `verifyCmd` in the Implementer's meta, or top-level `verify:` in `pod.yaml` (every implementer) | `docket pod set verify "pytest -q" --member <p>-implementer`, or `--verify` on `docket pod add` | Runs after every Implementer hop in its worktree. A non-zero exit **fails** the task (`verification_failed`). |
 | Prepare | `prepare` in the Lead's meta, or top-level `prepare:` in `pod.yaml` | `docket pod set prepare "npm ci"` (`none` = off) | Runs once in each new task worktree before the first hop; unset, the lockfile at the worktree root picks the command (`npm ci`, `uv sync --frozen`, ...). A task's own `prepare` wins. `node_modules` is cached per codebase and lockfile. A failure fails the task (`prepare`) with no hop. A `respond`, `operate` or `routine` pod has no task worktree: it derives no command, refuses one in `pod.yaml` or `pod set`, and fails a task that asks for one. |
-| Budget cap (counted tokens) | `budgetTokens` in the Lead's meta | `docket pod set budgetTokens 500000` (`pod unset budgetTokens` removes it); `docket pod set budgetWindow day\|week` counts only the tokens spent since 00:00 UTC today or on the latest Monday (`none`, the default, counts them all) | Checked before each hop against the pod's counted tokens (input minus cache reads, plus output). Over the cap, the task is blocked and the Lead paused until `docket run --resume`. Absent means no pod cap, and no blueprint sets one. `budgetUsd` is refused naming `budgetTokens`. |
+| Budget cap (counted tokens) | `budgetTokens` in the Lead's meta | `docket pod set budgetTokens 500000` (`pod unset budgetTokens` removes it); `docket pod set budgetWindow day\|week` counts only the tokens spent since 00:00 UTC today or on the latest Monday (`none`, the default, counts them all) | Checked before each hop against the pod's counted tokens (input minus cache reads, plus output). Over the cap, the task is blocked and the Lead paused until `docket run --resume`. Absent means no pod cap, and no blueprint sets one. |
 | Rework cycles | `maxReworkCycles` in the Lead's meta | `docket pod set maxReworkCycles 2` | How many times a Reviewer `REQUEST-CHANGES` sends work back (default `1`, `0` = none). Refused (exit 2) while a pipeline is bound, in a `pod.yaml` that binds one, and a pipeline cannot be bound while it is set (`pod unset maxReworkCycles` first): the pipeline carries its own bound, `on: {REQUEST-CHANGES: {goto: build, max: 2}}`. `docket pod show` then reports it with source `pipeline`. |
 | Hop timeout | `turnTimeoutS` in the Lead's meta | `docket pod set turnTimeoutS 900` | The pod-wide wall clock of one hop (default: `AGENT_LOOP_WALL_CLOCK_TIMEOUT_S`, 300 s). A step's `timeout` wins over it; `--timeout` on `docket run` takes its place for one run. `docket start` has no override of its own. |
 | Verify timeout | `verifyTimeoutS` in the Lead's meta | `docket pod set verifyTimeoutS 300` | The clock of `verify:` gates and the `verifyCmd`, with the same fallback. |
@@ -525,7 +525,9 @@ cannot be one of the sugar keys' names):
   `max`. **`when:`** (`changed`, `var`+`is`, `memberPresent`) skips a step; a **command step**
   (`- lint: {run: "ruff check ."}`) runs no agent turn at all, its exit code and last stdout
   line becoming its outcome. A **wait step** (`- hold: {wait: "72h"}`, optionally with
-  `until: {run: <command>, every: <duration>}`) pauses the task until a time or a probe passes.
+  `until: {run: <command>, every: <duration>}`) pauses the task until a time or a probe passes. A
+  **check step** (`- complete: {check: "SELECT ...", message: "..."}`) runs one `SELECT` over the
+  pod's records with no model, and passes when it returns no row.
 
 **An outside verifier: the external gate.** A step's gate can be any command you name; docket
 runs it after the hop, in the task's worktree and the pod's sandbox, and reads only its exit
@@ -578,6 +580,7 @@ which of its tools register); a declared service's operations arrive as `svc__<s
 - A `send` tool, one that acts outside the machine, reaches only a role whose `tools` list names it.
 - Built-in denials:
   - `lead`, `reviewer`, `monitor`, `actor`: `write`, `edit`, `bash`.
+  - `researcher`, `analyst`: `bash`.
   - `writer`: `bash`, `fetch`.
 - Denials are per role, plus an optional per-pod list: `docket pod set deniedTools fetch`
   removes `fetch` from every role of that pod. To restrict one agent, give it a custom role.
@@ -787,9 +790,8 @@ The command writes `config/docket-mcp-servers.json`. Its tools appear in a turn 
   `config/routines/` is fired by the service's sweep, one task per due slot, evaluated
   in the routine's own `tz` (default UTC). `docket pod routine list` shows each one's next and last
   slot; the last fired slot is kept in `state/docket-routines.json`. A routine is the only thing
-  that runs work on a clock: a pod has no schedule setting, because every sweep already runs every
-  pod's queue. A routine's `schedule` is `@every Ns|m|h` or a numeric 5-field cron, in the
-  routine's `tz`.
+  that runs work on a clock; every sweep runs every pod's queue. A routine's `schedule` is
+  `@every Ns|m|h` or a numeric 5-field cron, in the routine's `tz`.
 - **Webhooks.** Use `POST /dispatch/<pod>` with the service's bearer token. The managed service
   keeps it in `~/.docket/token` (0600) and reuses it on every restart; `--token-file` names
   another file, and `DOCKET_SERVE_TOKEN` pins a fixed value.
@@ -860,6 +862,7 @@ full page, generated from the recipes themselves, is [the recipe library](recipe
 | Team | `secure-build`, `research`, `intake` | roles and members it needs, a pipeline, sometimes a policy or a service (`research` carries the search service) |
 | Policy pack | `git-safety`, `no-egress`, `secrets-guard`, `outward` | policy items only: no roster change, no pipeline change (`outward` is a daily send quota) |
 | Method | `tdd` | the pipeline that is the practice: a `red` step whose verify command must fail, then a `green` step whose verify command must pass, and the setting `requireVerify`; it names no test runner |
+| Maintenance | `upkeep` | a routine that queues one bounded task on a schedule, and the setting `requireVerify`; the pod's own pipeline and verify command judge the change |
 | Job | `extract`, `watch`, `review`, `produce`, `reconcile` | for a pod on the `routine` blueprint: record sets (`records/`), a pipeline whose `check` steps are queries over them, the members it needs, and for `watch` a service per source and two routines |
 
 ```bash
@@ -1110,7 +1113,7 @@ stop` and `docket start`. `DOCKET_NO_EXPORT=1` turns export off for one process;
 
 #### What leaves this host: the privacy level
 
-Each exporter document declares what it shares beyond bare structure (ADR 0015). Structure —
+Each exporter document declares what it shares beyond bare structure. Structure —
 model and tool names, timing, measured token counts, pass/fail, ids — is always sent. Content is
 split into six classes, and a level is a named set of them:
 

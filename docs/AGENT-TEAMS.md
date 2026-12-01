@@ -72,7 +72,7 @@ docket pod delete --confirm myapp       # remove the whole pod (the audit log st
 
 ### What the roles were measured to do
 
-On 2026-11-27 the eval lane ran eleven `build` tasks under three teams: one Implementer step gated by
+The eval lane ran eleven `build` tasks under three teams: one Implementer step gated by
 the task's public check (`solo-gate`), Lead, Implementer and Reviewer on one model (`team`), and the
 same with the Reviewer on a model of another family (`team-cross`). Each task ran three times on
 Claude Haiku 5.5 through the AI Gateway, with `team-cross`'s Reviewer on `gpt-5.1-codex-mini`, and
@@ -100,8 +100,8 @@ family is +3.0 (-10.8 to +16.8). What each team did differently:
   approved one of those, and the gate passed the other under `solo-gate`.
 - **The Reviewer did catch generated files.** docket commits a step with `git add -A`. In four seeds
   that lacked a `.gitignore`, every Implementer committed `__pycache__`. The hosted Reviewer sent it
-  back in 12 of 24 trials, and the gate cannot see it. The seeds now have a `.gitignore`, and the
-  table counts only the runs on the fixed seeds.
+  back in 12 of 24 trials, and the gate cannot see it. The table counts only runs on seeds that
+  have a `.gitignore`.
 - **A Reviewer costs false rejections.** Under `team` the hosted Reviewer refused, in two of three
   trials, a gate edit that the operator had approved, because it would not take the Lead's word for
   the approval. Once, the local Reviewer refused correct work twice.
@@ -122,8 +122,8 @@ starter library ships six more, and you can add your own without changing code.
 | `lead` | built-in | cheap | none | write, edit, bash |
 | `implementer` | built-in | strong | mechanical (`verifyCmd`) | none |
 | `reviewer` | built-in | strong | verdict (APPROVE / REQUEST-CHANGES) | write, edit, bash |
-| `researcher` | starter | strong | none | none |
-| `analyst` | starter | cheap | none | none |
+| `researcher` | starter | strong | none | bash |
+| `analyst` | starter | cheap | none | bash |
 | `writer` | starter | cheap | none | bash, fetch |
 | `operator` | starter | strong | mechanical | none |
 | `monitor` | starter | cheap | approval | write, edit, bash |
@@ -410,7 +410,8 @@ you want the method. You add the repository, its verify command (`docket pod set
 Reviewer who must approve it (one rework back to the Researcher). A broader question that needs a
 scoping step or a separate writing step is a pipeline you write in the pod's `.docket/`; the starter
 roles `analyst` and `writer` exist for it. It carries a search service and asks you for three things:
-the hosts whose pages may be read (`docket pod set fetchDomains '*.wikipedia.org'`), a search host
+the hosts whose pages may be read (`docket pod set fetchDomains '*.wikipedia.org'`; a folder pod
+under the jail reads any public host and needs no list), a search host
 that answers (`docket setup search searxng` or `docket setup search brave`) and isolation on
 (`docket setup sandbox on`). `docket pod update research` reports each of the three and, for any
 that is missing, the command that fixes it. The Reviewer's verdict is a model's, and nothing in docket
@@ -440,7 +441,7 @@ README, which gives its queries, what they catch and what they cannot:
 None of them decides about a person, files anything with an authority or sends anything.
 
 `respond`'s send and `operate` ship and are tested, against a local fake service, but they have
-not yet been run against a real system. Try them on one low-stakes system first. A role the roster
+not been run against a real system. Try them on one low-stakes system first. A role the roster
 lacks comes with `docket pod add <role>` or a role file.
 
 ---
