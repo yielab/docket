@@ -39,8 +39,10 @@ def home(
 
 
 @pytest.fixture
-def host(home: Path, fake_process: FakeProcess) -> FakeProcess:
-    """The same host with a ``systemctl`` and a ``loginctl``, and a service that answers."""
+def host(home: Path, fake_process: FakeProcess, monkeypatch: pytest.MonkeyPatch) -> FakeProcess:
+    """The same host as Linux with a ``systemctl`` and a ``loginctl``, and a service that answers;
+    on a macOS runner it would look for ``launchctl`` and fall back to a blocking foreground."""
+    monkeypatch.setattr(sys, "platform", "linux")
     fake_process.binaries = {"systemctl", "loginctl"}
     fake_process.answer = lambda argv: (0, "Linger=no\n" if argv[0] == "loginctl" else "")
     return fake_process
