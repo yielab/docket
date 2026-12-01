@@ -40,6 +40,6 @@ awk -v sha="$sha" '
   !done && /sha256 "[0-9a-f]*"/ { sub(/sha256 "[0-9a-f]*"/, "sha256 \"" sha "\""); done = 1 }
   { print }
 ' "$formula" > "$tmp" && mv "$tmp" "$formula"
-portable_sed_i "s|/download/v[^/]*/docket-v[^\"]*\.tar\.gz|/download/v${version}/docket-v${version}.tar.gz|" "$formula"
+portable_sed_i "/^  url \"https:\/\/github.com\/yielab\/docket\//s|/download/v[^/]*/docket-v[^\"]*\.tar\.gz|/download/v${version}/docket-v${version}.tar.gz|" "$formula"
 
 echo "Done. Commit the updated formula; it necessarily lands after the tag."
