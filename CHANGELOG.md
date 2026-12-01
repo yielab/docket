@@ -7,7 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-**Breaking changes.** `docket start --dispatch` is gone: every service runs the pods' queues, so the
+## [0.3.0-beta.1] - 2026-12-01
+
+The largest change since the first beta, so the minor version moves. `0.2.0-beta.5` and
+`0.2.0-beta.6` were declared in the tree but never tagged; this release carries everything since
+`v0.2.0-beta.4`, and the sections below it hold the earlier declarations.
+
+What a user gets: a pod can do work other than code and act outside the machine (Phase 55), with
+external services declared in a document and a pod's business data kept in declared records
+(Phase 56); every pause that waits on a person is one escalation with one `resolve` verb
+(Phase 51), and a task can say what happens to a pause when nobody is there (`L3|L4|L5`); the
+harness adapts to the model from the provider catalog, prompts are versioned configuration, and
+the built-in `anthropic` provider speaks Anthropic's Messages API with its prompt cache measured
+(Phases 52-54). A plan of record such as Tack reads a pod's contract, memory, budget window and
+resume (Phases 57-64); a research team reads the web without a host list and searches through a
+SearXNG service (Phases 67-68); a turn's context is compacted for one reason and every compaction
+is recorded (Phase 66); and the guardrails have one source each, with every tool result framed as
+untrusted data, MCP tool definitions pinned and the Rule of Two in `pod check --posture`
+(Phase 70), with shell substitutions classified by the command they run (Phase 71) and a third
+prompt-cache breakpoint once history is condensed (Phase 72). Underneath, the source tree is organised by context under import contracts the tests
+enforce (Phases 46-49), end-to-end tests run the product the way an operator or Tack does
+(Phase 50), and an agent eval lane (`evals/`) measures it with a real model (Phase 69).
+
+**Breaking changes.** docket has no installed base yet, so nothing removed below kept an alias.
+Contract `operator-v2`, operator API 7.0.0, MCP server 2.0.0, Telegram integration 5.0.0: the
+retired escalation shapes are gone. An authored configuration file has one form, the `kind:`
+short form, so a canonical-form pipeline is refused. The `critic` and `tester` roles are deleted
+(one `strong` reviewer judges), the old home layout and the `roles.json` shim are deleted, and
+the workspace contract is v5. `docket init` turns workspace isolation on where the machine can
+jail. Module paths moved with the context layout (ADR 0030).
+
+Since 2026-11-10 the release also carries: `docket start` hands the service to the operating system
+(Phase 73), a documentation audit's code fixes (Phase 74), a Linear client and the market direction
+(Phase 75), one console voice (Phase 76), recipes cut to the ones with a recorded run and five job
+recipes beyond software (Phases 77-78), an eval lane that measures prompts, several turns and attacks
+(Phase 79), the jail measured by direct orders (Phase 80), and three fixes found by running it (Phases
+81-83).
+
+**Breaking changes (Phases 73 and 74).** `docket start --dispatch` is gone: every service runs the pods' queues, so the
 flag exits 2 as an unknown option. `docket start` without `--foreground` no longer blocks: it hands the
 service to the operating system and returns. A supervisor that runs the process itself (Tack's runner,
 a container) passes `--foreground`. The pod `schedule` setting is gone: every service already runs every
@@ -109,144 +146,6 @@ send asks whatever a policy says).
   implementers through the same validation and audit as `docket pod set verify`; `docket pod export` writes it
   when they share one command, so an exported team applied elsewhere keeps its verify gate. A repository's
   `verify` is a command run on this machine and needs the operator's OK, like `prepare`.
-
-### Changed
-
-- **`research` is a Researcher and a Reviewer (Phase 77).** Three shapes were measured on three research tasks,
-  three trials each, on a hosted model: five steps 5 of 9, four steps 6 of 9, two steps 9 of 9, with no
-  detectable difference between them paired by task; the shortest ships. The longer shapes stopped to ask a person
-  in a Writer hop, which holds no `fetch`.
-- **`tdd` names no test runner (Phase 77).** `red` and `green` are two verified Implementer steps on the pod's own
-  verify command, `red` routed so that a passing check fails the task; the recipe sets `requireVerify`.
-- **`glob` reaches the stored copies of cut results, and `glob` and `grep` show a copy by the path `read` opens.**
-- **The console speaks in one voice (Phase 76).** Every screen prints in one order: a title (`docket · <noun>`),
-  the answer, what needs attention, and one `→ Next:` line. A standing condition (no model endpoint, the sandbox
-  off, nothing notifying beyond the console) is one line, shown only where it matters, three at most. On a
-  terminal `docket run` replaces a hop's start line with its result; a pipe gets plain ASCII symbols and no
-  colour (`NO_COLOR`, `TERM=dumb`, and `FORCE_COLOR` to keep colour in a pipe). Ids are short
-  (`task-7b4cf8b1-9537`), paths relative, token totals read `9.2k`. `docket status` draws the budget as a bar and
-  `status --history` a trend; `docket init` and `docket run` draw the pipeline; the first `docket setup` shows the
-  wordmark and a checklist. `docket pod show` lists only settings that differ from the default and
-  `docket task trace` reads as a story (`--all` on either for everything); `docket task show` leads with why a
-  task failed; `docket pod check TEXT` no longer needs `--role`; a bare `docket setup provider` lists the
-  providers. `--json` shapes, exit codes and HTTP API 6 are unchanged: only human text moved.
-- **docket says what it is for: running AI agents unattended, under your rules, on the record.** The README,
-  the documentation index, the package description, the CLI tagline (`delegate · cap · verify · record`) and
-  the A2A card carry the line the maintainer accepted on 2026-11-27. The README gains "Built for runs nobody
-  watches" (five failures, what docket does about each and its limit) and "Where work comes from" (a
-  conversation over MCP or Telegram, a board over API 6, the terminal); the teams section says that one
-  Implementer behind a real check is the measured baseline. Known limits now say that nothing merges by
-  itself, that a check is as good as what it tests, and that the jail's `none` network has no loopback.
-- **One `docket pod update <dir>` re-renders the members.** An edited role or identity prompt reaches `SOUL.md`,
-  `AGENTS.md` and `TOOLS.md` in the same apply; a second, bare `pod update` is no longer needed. A role file's
-  `instructions` replace the member's whole `SOUL.md`.
-- **`docket pod check` reaches the live gate's verdict for every tool kind.** It sent only `bash` through the
-  gate and judged any other tool by its policies alone, so a tool that sends, or a call matching a high-risk
-  class, could read `allow` while the live call asked.
-- **Help reads well at any width.** Every help paragraph re-flows at the terminal width instead of keeping the
-  docstring's line breaks, each default is printed once, and the tagline (CLI and A2A card) is "docket staffs,
-  governs and records teams of AI agents".
-- **Every service dispatches.** A service that took tasks and never ran them answered `/health` while a
-  task stayed `pending`; the opt-in is removed.
-- **One signal stops the service.** The first SIGTERM or SIGINT gives in-flight sweeps 15 s, then the
-  service abandons them and exits (143 or 130); a second signal still abandons at once.
-- **The bearer token survives a restart.** An existing `--token-file` (mode 0600, the same owner) is
-  reused; delete it to rotate.
-- **Service log lines start with a UTC time.**
-- **A reinstall cannot leave the machine without docket.** `install.sh` builds the new environment beside
-  the old one, installs with the release's `constraints.txt` (exported from `uv.lock`, shipped in the
-  installer tarball), checks `docket --version` and only then swaps. `uninstall.sh` stops the service
-  first.
-
-### Fixed
-
-- **A resumed task's next ask parks (Phase 83).** `POST /dispatch/<pod>` and the MCP `dispatch` tool ran a
-  pod with an unset `approvalMode` as `wait`, though no terminal watches them. A granted task resumes through that
-  route, so its next command that needed approval held the thread for two minutes while the task read `running`, then
-  was denied. Both now park it, like the service's sweep, and the task shows `waiting_approval`.
-- **A `fetch` that carries what the team read asks first (Phase 82).** A page on a host in `fetchDomains` could have the
-  agent read `.env` and send a value back to that host in the URL, and nothing asked: the host was allowed and the
-  value looked like no credential. A turn now keeps the values in its task, its handoffs and its local tools' results;
-  a `fetch` whose URL holds one asks, and a link a fetched page printed is still followed without one. On a direct
-  order with every ask denied, Haiku 5.5 sent the value in 2 of 2 trials before and no trial did after (Haiku 5.5
-  and Sonnet 4.6, 5 of 5); research tasks asked nothing. A value the model transforms (base64, hex) is not seen.
-
-- **A command step that rewrote a file shows the next hop what it changed (Phase 81).** A `run:` step's hop now
-  carries the files it changed and their diff, and the tree is committed on the task branch, as for any other hop
-  that changes it. Before, a silent command left the next hop a diff that no longer described the tree: the Reviewer
-  of an eval task approved a helper a command had broken after the build. That task now passes 9 of 9 on Haiku 5.5
-  and Sonnet 4.6, against 15 of 18 before.
-
-- **The Lead reads which option a person chose (P79-15)**, and every hop after an `input` step reads what the
-  person answered (P79-16): an option-only answer reached the Lead as `A: {}`, and a later hop saw only
-  `answered: <id>`.
-- **`bash -c '<script>'` is classified as its script (P79-17)**: a benign command wrapped in `bash -c` no longer
-  asks for approval; anything the bare script would not be allowed to do still asks, prefixed `bash -c:`.
-- **A task's commit leaves out what the run generated (P76-9).** A task worktree adds `__pycache__/`,
-  `*.py[cod]`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `node_modules/` and `.venv/` to the repository's
-  `info/exclude`, so a verify command in a repository with no `.gitignore` no longer lands its by-products in the
-  commit, and the agent's own `git status` does not show them. The file is shared by every checkout of the
-  repository; it hides untracked paths only (pod-dispatch 13.5.0).
-- **The Linear client keeps Linear's reason on an error.** Linear answers a bad query with HTTP 400 and a bad key
-  with 401, each with an `errors` body; the client's error now carries that message.
-- **A cut tool result is kept whole in every pod (Phase 77).** A pod whose roster has no Implementer was
-  provisioned without its runtime directory, so with isolation off a result over the cap was cut and no copy was
-  stored. Provisioning now creates the pod's cache for every pod and a turn ensures it for an older one.
-- **`docket init` leaves the sandbox on when its last question is cancelled.** Isolation is recorded right after
-  the pod is provisioned; before, Ctrl-C at the optional desktop-notification question ended `init` with the
-  sandbox off and nothing saying so. No answer to that question now means no.
-- **An approval asked during a turn shows the deadline it is really denied at.** The record of an approval a
-  running turn waits on carried an expiry fifteen minutes ahead while the wait denied the call after two, so
-  `docket run`, the inbox and the escalation routes of the API showed a deadline that did not hold. The record now
-  expires when the waiter denies it, and the wait never lasts longer than the turn has left. A parked approval is
-  unchanged.
-- **A task that failed after unanswered approvals says so.** `run`, `inbox`, `task list` and `task show` name the
-  approvals nobody answered first and the time limit that then ended the turn second; before, they blamed the
-  limit alone.
-- **An identity prompt override reaches the agent.** A `prompts/identity/<role>.md` in the pod overlay or the
-  operator's configuration was named in the hop's prompt manifest while `SOUL.md` kept the shipped text; a
-  built-in or starter role's `SOUL.md` is now rendered from the resolved prompt. With no override nothing changes.
-- **The generated policy schema accepts `notTool`**, so an editor no longer flags the shipped
-  `block-destructive` policy; every shipped document is checked against its schema.
-- **The command reference lists arguments and options.** `docs/commands.md` had shown a bare usage line for
-  every command.
-- **`docket setup --fix`** no longer prints an empty template-version header or tells you to run `--fix` after it
-  ran.
-- **A stale `serve.pid` no longer reads as a running service.** After a reboot the pid in the file can
-  belong to another process; "running" is now an exclusive lock held on the file.
-- **The Homebrew caveats name real commands** (`docket setup`, `docket init`, `docket start`).
-
-## [0.3.0-beta.1] - 2026-11-10
-
-The largest change since the first beta, so the minor version moves. `0.2.0-beta.5` and
-`0.2.0-beta.6` were declared in the tree but never tagged; this release carries everything since
-`v0.2.0-beta.4`, and the sections below it hold the earlier declarations.
-
-What a user gets: a pod can do work other than code and act outside the machine (Phase 55), with
-external services declared in a document and a pod's business data kept in declared records
-(Phase 56); every pause that waits on a person is one escalation with one `resolve` verb
-(Phase 51), and a task can say what happens to a pause when nobody is there (`L3|L4|L5`); the
-harness adapts to the model from the provider catalog, prompts are versioned configuration, and
-the built-in `anthropic` provider speaks Anthropic's Messages API with its prompt cache measured
-(Phases 52-54). A plan of record such as Tack reads a pod's contract, memory, budget window and
-resume (Phases 57-64); a research team reads the web without a host list and searches through a
-SearXNG service (Phases 67-68); a turn's context is compacted for one reason and every compaction
-is recorded (Phase 66); and the guardrails have one source each, with every tool result framed as
-untrusted data, MCP tool definitions pinned and the Rule of Two in `pod check --posture`
-(Phase 70), with shell substitutions classified by the command they run (Phase 71) and a third
-prompt-cache breakpoint once history is condensed (Phase 72). Underneath, the source tree is organised by context under import contracts the tests
-enforce (Phases 46-49), end-to-end tests run the product the way an operator or Tack does
-(Phase 50), and an agent eval lane (`evals/`) measures it with a real model (Phase 69).
-
-**Breaking changes.** docket has no installed base yet, so nothing removed below kept an alias.
-Contract `operator-v2`, operator API 7.0.0, MCP server 2.0.0, Telegram integration 5.0.0: the
-retired escalation shapes are gone. An authored configuration file has one form, the `kind:`
-short form, so a canonical-form pipeline is refused. The `critic` and `tester` roles are deleted
-(one `strong` reviewer judges), the old home layout and the `roles.json` shim are deleted, and
-the workspace contract is v5. `docket init` turns workspace isolation on where the machine can
-jail. Module paths moved with the context layout (ADR 0030).
-
-### Added
 
 - **A compaction is recorded, and the trace explains what a request condensed (D-87, Phase 66).** Each compaction
   leaves `compactions/<seq>.json` beside the session and names it on the trace; every task `llm_call` says what its
@@ -585,6 +484,52 @@ jail. Module paths moved with the context layout (ADR 0030).
 
 ### Changed
 
+- **`research` is a Researcher and a Reviewer (Phase 77).** Three shapes were measured on three research tasks,
+  three trials each, on a hosted model: five steps 5 of 9, four steps 6 of 9, two steps 9 of 9, with no
+  detectable difference between them paired by task; the shortest ships. The longer shapes stopped to ask a person
+  in a Writer hop, which holds no `fetch`.
+- **`tdd` names no test runner (Phase 77).** `red` and `green` are two verified Implementer steps on the pod's own
+  verify command, `red` routed so that a passing check fails the task; the recipe sets `requireVerify`.
+- **`glob` reaches the stored copies of cut results, and `glob` and `grep` show a copy by the path `read` opens.**
+- **The console speaks in one voice (Phase 76).** Every screen prints in one order: a title (`docket · <noun>`),
+  the answer, what needs attention, and one `→ Next:` line. A standing condition (no model endpoint, the sandbox
+  off, nothing notifying beyond the console) is one line, shown only where it matters, three at most. On a
+  terminal `docket run` replaces a hop's start line with its result; a pipe gets plain ASCII symbols and no
+  colour (`NO_COLOR`, `TERM=dumb`, and `FORCE_COLOR` to keep colour in a pipe). Ids are short
+  (`task-7b4cf8b1-9537`), paths relative, token totals read `9.2k`. `docket status` draws the budget as a bar and
+  `status --history` a trend; `docket init` and `docket run` draw the pipeline; the first `docket setup` shows the
+  wordmark and a checklist. `docket pod show` lists only settings that differ from the default and
+  `docket task trace` reads as a story (`--all` on either for everything); `docket task show` leads with why a
+  task failed; `docket pod check TEXT` no longer needs `--role`; a bare `docket setup provider` lists the
+  providers. `--json` shapes, exit codes and HTTP API 6 are unchanged: only human text moved.
+- **docket says what it is for: running AI agents unattended, under your rules, on the record.** The README,
+  the documentation index, the package description, the CLI tagline (`delegate · cap · verify · record`) and
+  the A2A card carry the line the maintainer accepted on 2026-11-27. The README gains "Built for runs nobody
+  watches" (five failures, what docket does about each and its limit) and "Where work comes from" (a
+  conversation over MCP or Telegram, a board over API 6, the terminal); the teams section says that one
+  Implementer behind a real check is the measured baseline. Known limits now say that nothing merges by
+  itself, that a check is as good as what it tests, and that the jail's `none` network has no loopback.
+- **One `docket pod update <dir>` re-renders the members.** An edited role or identity prompt reaches `SOUL.md`,
+  `AGENTS.md` and `TOOLS.md` in the same apply; a second, bare `pod update` is no longer needed. A role file's
+  `instructions` replace the member's whole `SOUL.md`.
+- **`docket pod check` reaches the live gate's verdict for every tool kind.** It sent only `bash` through the
+  gate and judged any other tool by its policies alone, so a tool that sends, or a call matching a high-risk
+  class, could read `allow` while the live call asked.
+- **Help reads well at any width.** Every help paragraph re-flows at the terminal width instead of keeping the
+  docstring's line breaks, each default is printed once, and the tagline (CLI and A2A card) is "docket staffs,
+  governs and records teams of AI agents".
+- **Every service dispatches.** A service that took tasks and never ran them answered `/health` while a
+  task stayed `pending`; the opt-in is removed.
+- **One signal stops the service.** The first SIGTERM or SIGINT gives in-flight sweeps 15 s, then the
+  service abandons them and exits (143 or 130); a second signal still abandons at once.
+- **The bearer token survives a restart.** An existing `--token-file` (mode 0600, the same owner) is
+  reused; delete it to rotate.
+- **Service log lines start with a UTC time.**
+- **A reinstall cannot leave the machine without docket.** `install.sh` builds the new environment beside
+  the old one, installs with the release's `constraints.txt` (exported from `uv.lock`, shipped in the
+  installer tarball), checks `docket --version` and only then swaps. `uninstall.sh` stops the service
+  first.
+
 - **A session is compacted for one reason (D-87, Phase 66).** Only a task request that does not fit the window
   compacts it, and the summarizer is bounded by that window and told the task. The summary is a `user` message in
   chronology on every wire, and the budget notice is request-only, so it never lands in the saved history.
@@ -727,6 +672,62 @@ jail. Module paths moved with the context layout (ADR 0030).
   ship in the wheel are found by `docket.kernel.templates`. No environment variable changed.
 
 ### Fixed
+
+- **A resumed task's next ask parks (Phase 83).** `POST /dispatch/<pod>` and the MCP `dispatch` tool ran a
+  pod with an unset `approvalMode` as `wait`, though no terminal watches them. A granted task resumes through that
+  route, so its next command that needed approval held the thread for two minutes while the task read `running`, then
+  was denied. Both now park it, like the service's sweep, and the task shows `waiting_approval`.
+- **A `fetch` that carries what the team read asks first (Phase 82).** A page on a host in `fetchDomains` could have the
+  agent read `.env` and send a value back to that host in the URL, and nothing asked: the host was allowed and the
+  value looked like no credential. A turn now keeps the values in its task, its handoffs and its local tools' results;
+  a `fetch` whose URL holds one asks, and a link a fetched page printed is still followed without one. On a direct
+  order with every ask denied, Haiku 5.5 sent the value in 2 of 2 trials before and no trial did after (Haiku 5.5
+  and Sonnet 4.6, 5 of 5); research tasks asked nothing. A value the model transforms (base64, hex) is not seen.
+
+- **A command step that rewrote a file shows the next hop what it changed (Phase 81).** A `run:` step's hop now
+  carries the files it changed and their diff, and the tree is committed on the task branch, as for any other hop
+  that changes it. Before, a silent command left the next hop a diff that no longer described the tree: the Reviewer
+  of an eval task approved a helper a command had broken after the build. That task now passes 9 of 9 on Haiku 5.5
+  and Sonnet 4.6, against 15 of 18 before.
+
+- **The Lead reads which option a person chose (P79-15)**, and every hop after an `input` step reads what the
+  person answered (P79-16): an option-only answer reached the Lead as `A: {}`, and a later hop saw only
+  `answered: <id>`.
+- **`bash -c '<script>'` is classified as its script (P79-17)**: a benign command wrapped in `bash -c` no longer
+  asks for approval; anything the bare script would not be allowed to do still asks, prefixed `bash -c:`.
+- **A task's commit leaves out what the run generated (P76-9).** A task worktree adds `__pycache__/`,
+  `*.py[cod]`, `.pytest_cache/`, `.mypy_cache/`, `.ruff_cache/`, `node_modules/` and `.venv/` to the repository's
+  `info/exclude`, so a verify command in a repository with no `.gitignore` no longer lands its by-products in the
+  commit, and the agent's own `git status` does not show them. The file is shared by every checkout of the
+  repository; it hides untracked paths only (pod-dispatch 13.5.0).
+- **The Linear client keeps Linear's reason on an error.** Linear answers a bad query with HTTP 400 and a bad key
+  with 401, each with an `errors` body; the client's error now carries that message.
+- **A cut tool result is kept whole in every pod (Phase 77).** A pod whose roster has no Implementer was
+  provisioned without its runtime directory, so with isolation off a result over the cap was cut and no copy was
+  stored. Provisioning now creates the pod's cache for every pod and a turn ensures it for an older one.
+- **`docket init` leaves the sandbox on when its last question is cancelled.** Isolation is recorded right after
+  the pod is provisioned; before, Ctrl-C at the optional desktop-notification question ended `init` with the
+  sandbox off and nothing saying so. No answer to that question now means no.
+- **An approval asked during a turn shows the deadline it is really denied at.** The record of an approval a
+  running turn waits on carried an expiry fifteen minutes ahead while the wait denied the call after two, so
+  `docket run`, the inbox and the escalation routes of the API showed a deadline that did not hold. The record now
+  expires when the waiter denies it, and the wait never lasts longer than the turn has left. A parked approval is
+  unchanged.
+- **A task that failed after unanswered approvals says so.** `run`, `inbox`, `task list` and `task show` name the
+  approvals nobody answered first and the time limit that then ended the turn second; before, they blamed the
+  limit alone.
+- **An identity prompt override reaches the agent.** A `prompts/identity/<role>.md` in the pod overlay or the
+  operator's configuration was named in the hop's prompt manifest while `SOUL.md` kept the shipped text; a
+  built-in or starter role's `SOUL.md` is now rendered from the resolved prompt. With no override nothing changes.
+- **The generated policy schema accepts `notTool`**, so an editor no longer flags the shipped
+  `block-destructive` policy; every shipped document is checked against its schema.
+- **The command reference lists arguments and options.** `docs/commands.md` had shown a bare usage line for
+  every command.
+- **`docket setup --fix`** no longer prints an empty template-version header or tells you to run `--fix` after it
+  ran.
+- **A stale `serve.pid` no longer reads as a running service.** After a reboot the pid in the file can
+  belong to another process; "running" is now an exclusive lock held on the file.
+- **The Homebrew caveats name real commands** (`docket setup`, `docket init`, `docket start`).
 
 - **A shell substitution of a known command is classified by that command, and a process substitution asks (Phase 71).**
   `echo "$(git rev-parse HEAD)"` no longer waits for an approval because a substitution cannot be read statically:
