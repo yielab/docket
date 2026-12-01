@@ -402,6 +402,8 @@ def test_formula_caveats_name_only_commands_docket_lists() -> None:
         timeout=120,
         check=True,
     ).stdout
+    # GITHUB_ACTIONS makes Typer force a terminal; NO_COLOR drops colour but keeps bold and dim.
+    help_text = re.sub(r"\x1b\[[0-9;]*m", "", help_text)
     listed = set(re.findall(r"^│ (\w[\w-]*)\s", help_text, re.M))
     assert listed, "could not read the command list from `docket --help`"
     assert set(named) <= listed, f"caveats name {sorted(set(named) - listed)}"
