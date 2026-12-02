@@ -17,7 +17,7 @@ class DocketCli < Formula
   # one tagged commit; only the published one counts.
   # Pinned by test_release_artifacts.py::test_formula_digest_matches_the_published_release_asset,
   # which skips while the release is absent and fails the moment it is stale.
-  sha256 "92c30d859e95a0ae495e84fee7911db4b51b91877014e19dddc21afc7404c8a7"
+  sha256 "21ef27d2a4eadea88af24e463e9f767faa51d5e06c24beeda00c6a9653390e89"
   license "Apache-2.0"
 
   # No Homebrew Bash dependency: bin/docket, the only shell this formula
