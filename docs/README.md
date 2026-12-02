@@ -163,9 +163,11 @@ Read these before trusting docket with anything consequential.
   `parallel`), not a general graph. The four blueprints (`build`, `respond`, `operate`, `routine`)
   are code, so a new team shape beyond them is a recipe, and a recipe against a real model is
   proven by running it. Nothing in `.docket/` is applied without an operator command.
-- **The service needs a service manager.** `docket start` hands the service to systemd (a user
-  unit) or launchd and returns. Where neither is available it says so and runs in the foreground,
-  so it stops with your terminal. Routines and unattended queues run only while the service does.
+- **Unattended work runs only while the service does.** `docket start` installs the service in
+  your operating system's service manager (a systemd user unit on Linux, a LaunchAgent on macOS),
+  which restarts it after a crash and starts it again at login. A host with neither, such as a
+  container, runs it in the foreground, and it stops with your terminal. A sleeping or powered-off
+  machine runs no routine and no queue.
 - **Nothing merges by itself.** Every task ends on a branch with its diff, evidence and trace, and a
   person merges it; an autonomy level changes who is asked during the run, not that.
 - **A check is as good as what it tests.** A task ends when its check passes, so a wrong change the

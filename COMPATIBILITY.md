@@ -50,9 +50,11 @@ tracked. See the README's [Known limits](README.md#known-limits) section for the
   and `uninstall.sh`. 3.2 is what macOS still ships, so the stock interpreter is enough and no
   Homebrew Bash is needed. None of these is required if you invoke `python -m docket` directly.
   Pinned by `tests/agent/release/test_public_release_truth.py::test_shipped_shell_surface_runs_on_the_bash_floor`.
-- **Service manager — optional.** `docket start` hands the service to a systemd user unit on Linux
-  or a LaunchAgent on macOS when one is available; with neither, it says so and runs in the
-  foreground. `docket start --foreground` never uses one.
+- **Service manager — systemd on Linux, launchd on macOS.** `docket start` installs the service as
+  a systemd user unit or a LaunchAgent, and the operating system restarts it after a crash and at
+  login; `docket stop` removes the unit. A host with neither (a container, a minimal VM) runs the
+  same service in the foreground, and `docket start` says so. `docket start --foreground` always
+  runs it in the terminal, for a supervisor of your own.
 
 ## Policy
 
