@@ -72,7 +72,8 @@ are D-66, [ADR 0030](docs/adr/0030-organize-by-context-and-refactor-by-tool.md).
   - the README leads with the teams configuration makes, beside the reader's own coding assistant.
 
 **Release:** `v0.3.0-beta.1` (API 6) is the latest published release (2026-12-01, a pre-release cut from
-`be31004c`, CI green; the Homebrew formula pinned to its asset in `4f6d6232`). Its `CHANGELOG.md` section carries
+`3974fa07`, re-cut the same day so it carries the green macOS job and the corrected docs; CI green in all 13
+jobs; the Homebrew formula pinned to its asset in `1f03f827`). Its `CHANGELOG.md` section carries
 everything since `v0.2.0-beta.4`.
 Cutting a release is a maintainer action through `release.yml` (then
 `scripts/update-homebrew-sha.sh` and a fast-forward of `main` from `develop`), not a board card.
