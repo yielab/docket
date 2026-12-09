@@ -16,7 +16,7 @@
 > Parallel lanes are allowed only when they share no file, spec, persisted state or live environment;
 > finishing a card well matters more than running two at once.
 >
-> ## ▶ ACTIVE BOARD — Phase 84 below (D-96 accepted 2026-12-09), wave 84-A in progress · Phase 83 (a resumed task's next ask parks) closed 2026-11-30 · Phase 82 (a fetch that carries what the team read asks) closed 2026-11-30 · Phase 81 (a command step's change reaches the next hop) closed 2026-11-30 · Phase 80 (the jail measured by direct orders) closed 2026-11-30 · Phase 79 (D-95, the eval lane) closed 2026-11-29 · Phases 75 (D-93), 76 (the console voice), 77 and 78 (D-94) closed 2026-11-28/29 · Phase 74 (six cards, the documentation audit's code defects) closed 2026-11-23; Phase 73 (D-92, three cards) closed 2026-11-11; Phase 72 (D-76 amended, two cards) closed 2026-11-09; Phase 71 (triage, 15 of 16 cards) closed 2026-11-08; Phases 69 (D-90) and 70 (D-91) closed 2026-11-07; Phases 67 (D-88) and 68 (D-89) closed 2026-11-06, Phase 66 (D-87) closed 2026-11-05
+> ## ▶ ACTIVE BOARD — Phase 84 below (D-96 accepted 2026-12-09), wave 84-A merged, wave 84-B in progress · Phase 83 (a resumed task's next ask parks) closed 2026-11-30 · Phase 82 (a fetch that carries what the team read asks) closed 2026-11-30 · Phase 81 (a command step's change reaches the next hop) closed 2026-11-30 · Phase 80 (the jail measured by direct orders) closed 2026-11-30 · Phase 79 (D-95, the eval lane) closed 2026-11-29 · Phases 75 (D-93), 76 (the console voice), 77 and 78 (D-94) closed 2026-11-28/29 · Phase 74 (six cards, the documentation audit's code defects) closed 2026-11-23; Phase 73 (D-92, three cards) closed 2026-11-11; Phase 72 (D-76 amended, two cards) closed 2026-11-09; Phase 71 (triage, 15 of 16 cards) closed 2026-11-08; Phases 69 (D-90) and 70 (D-91) closed 2026-11-07; Phases 67 (D-88) and 68 (D-89) closed 2026-11-06, Phase 66 (D-87) closed 2026-11-05
 >
 > **Phase 79 closed 2026-11-29** (D-95, ROADMAP §5.6; eighteen cards, not pushed): the eval lane audits prompts and
 > runs without promptfoo (a prompt matrix, `run view` HTML, `prompt-audit`), a scripted operator answers each ask
@@ -113,7 +113,7 @@
 
 ### P84-1 — The task and step reach the model endpoint as headers, opt-in per provider
 
-**Status:** IN-PROGRESS (@sonnet-p84-1) · **Model:** Sonnet · **Size:** S · **After:** D-96
+**Status:** DONE 2026-12-09 (`78f177eb`; model-profiles 7.9.0; the live probe on Haiku 5.5 read every cached token with the field off, on, and written off then read on: `internal-docs/baselines/phase-84/task-headers-probe.jsonl`) · **Model:** Sonnet · **Size:** S · **After:** D-96
 - **Today:** only service calls carry `X-Docket-Task` (`agent/tools/service_tools.py:29`). A provider document has
   static `headers` (`models/catalog.py:200`, reserved names refused in `models/document_fields.py:41`), sent by
   `models/adapters/openai_http.py::_headers` (L129), the one HTTP client of both dialects (`anthropic_wire.py` only
@@ -135,7 +135,7 @@
 
 ### P84-2 — A task can shorten its escalations' deadline
 
-**Status:** IN-PROGRESS (@sonnet-p84-2) · **Model:** Sonnet · **Size:** S · **After:** D-96
+**Status:** DONE 2026-12-09 (`e936f261`; operator-loop 3.8.0, cli-json-shapes 6.1.0, operator-api 7.33.0) · **Model:** Sonnet · **Size:** S · **After:** D-96
 - **Today:** nothing per task. Deadlines are pod settings: `approvalExpiryHours` (24) and `inputExpiryHours` (72),
   `teams/pod_settings.py:177,181`, read at `hops/application/compose.py:690` (parked approval),
   `tasks/application/escalations.py:214,294` and `tasks/application/actions.py:305`. `TaskOptions`
@@ -154,7 +154,7 @@
 
 ### P84-3 — A policy can compare a call's argument: `when.args`
 
-**Status:** IN-PROGRESS (@sonnet-p84-3) · **Model:** Sonnet · **Size:** S · **After:** D-96
+**Status:** DONE 2026-12-09 (`a6d491a5`; security-gates 3.30.0; the corpus gained eleven cases) · **Model:** Sonnet · **Size:** S · **After:** D-96
 - **Today:** predicates are `tool`, `notTool`, `path`, `matches`, `branch`, `command`, `plugin`
   (`governance/policy.py:51`, validated at L84, matched at L481). Nothing reads an argument by name or compares a
   number. A task's `restrictions.policies` already exist and are `block`-only (`tasks/domain/options.py:54`).
@@ -174,7 +174,7 @@
 
 ### P84-4 — A workdir pod can give each task its own folder
 
-**Status:** TODO · **Model:** Sonnet · **Size:** M · **After:** P84-2 (both touch `compose.py`)
+**Status:** IN-PROGRESS (@sonnet-p84-4) · **Model:** Sonnet · **Size:** M · **After:** P84-2 (both touch `compose.py`)
 - **Today:** a `workdir` pod's folder is shared by every task and never prepared per task
   (`specs/functional/pod-blueprints.spec.md` §2, "shared"; `pod-dispatch.spec.md` "Task worktrees": none for
   `workdir`). Sessions are already keyed per task. Task `deniedTools` exist; nothing separates folders.
@@ -209,7 +209,7 @@
 
 ### P84-6 — Sessions and finished task records are purged by age
 
-**Status:** IN-PROGRESS (@sonnet-p84-6) · **Model:** Sonnet · **Size:** S · **After:** D-96
+**Status:** DONE 2026-12-09 (`fdaa4ae7`; trace-store 6.2.0, session-history 1.25.0, cli-interface 5.26.0, operator-api 7.34.0) · **Model:** Sonnet · **Size:** S · **After:** D-96
 - **Today:** traces, terminal runs, settled escalations and closed conversations are purged after
   `TRACE_RETENTION_DAYS` (30) by the service sweep (`interfaces/http/server.py:178-206`) and `docket task prune
   --traces`. Sessions (the full conversation text) are deleted only with their pod
@@ -311,7 +311,7 @@ Each was archived `BLOCKED`; the card text is in `docs/cycles-ended/todo-waves.m
 once the maintainer unblocked them ("P76-9 option b; build upkeep", and a Linear key): P75-9 (`4b8de3bc`, the
 client ran on a real workspace; record `internal-docs/baselines/phase-75/linear-real/`), P76-9 (`7c55da9d`,
 pod-dispatch 13.5.0) and P78-7 (`4cba9843`, `cee1874f`; record `internal-docs/baselines/phase-78/real-upkeep/`).
-P75-10 stays out of any phase until the tag. Found by those three runs:
+P75-10 waited for the tag and was done on 2026-12-09 (below). Found by those three runs:
 
 - *A new Linear issue lands in Backlog*, which the trigger filter excludes until it is moved to Todo. Trigger: an
   operator who expects a labelled Backlog issue to start.
@@ -325,10 +325,22 @@ P75-10 stays out of any phase until the tag. Found by those three runs:
 - *`prepare` fails in the jail when `uv` is not on its read paths* (exit 126 on `uv sync --frozen`, the same
   cause as `tdd`'s exit 126); `docket pod set prepare none` gets past it. Trigger: an operator who loses a run.
 
-What stays carried:
+**P75-10 done 2026-12-09** (`3bb379df`): a clean Ubuntu 24.04 container followed the README and the quick start with
+the released installer, once on the local endpoint and once on Anthropic; both tasks ended `done`, the hosted one
+after a failed verify and a retry. Record: `internal-docs/baselines/phase-75/clean-machine/` (two transcripts and
+nine findings). Seven findings were steps of the quick start and are fixed on the page; one was a usage line that
+said `python -m docket`; one was a defect, fixed with its tests: `docket task retry` ran the step after a hop
+whose gate had failed, so a task ended `done` past a failed verify command or a Reviewer's rejection
+(pod-dispatch 13.10.0, `gateFailed`). Left by that run:
 
-- *P75-10, a clean machine follows the README to a finished task.* Trigger: the `0.3.0-beta.1` tag (ROADMAP §7.1),
-  **fired 2026-12-01**. Acceptance as carded: two transcripts, a hosted and a local model, and every README step that did not work fixed.
+- *A model with no way to install the verify command's tool fakes it:* on the local endpoint the Implementer wrote
+  a stub `pytest.py`, a `venv/` and an unpacked `pip` into the worktree (1,026 files in the commit) and the verify
+  gate passed on the stub, so the task is `done` without the project's tests having run. The page now says to
+  install the tool first. Trigger: a second task whose verify gate passes on something the task itself wrote.
+- *The installer and the formula do not install the `mcp` extra* (read 2026-12-09: `install.sh` installs the
+  package alone and the formula names no extra), and the hint `docket start --mcp` prints,
+  `pip install 'docket[mcp]'`, does not reach the installer's own venv. Trigger: an installer user who asks for
+  `docket start --mcp`.
 
 ### Found by the eval audit (2026-11-29)
 
@@ -421,8 +433,6 @@ What stays carried:
   `team.key` filter, the `id: {in}` filter and the input names of `commentCreate`
   (`specs/functional/linear-client.spec.md`, "Linear operations"). A free-text `input` question can only be
   declined from a comment. Trigger: P75-9.
-- *`docket start --mcp` needs the optional `mcp` extra* and nobody checked that `install.sh` and the Homebrew
-  formula install it; `docs/DELEGATING.md` shows the missing-extra hint. Trigger: P75-10's clean-machine install.
 - *The live home's escalation counter is ahead of its records:* `_seq.json` has issued 29 ids and 17 settled
   records exist; a grant that was never used leaves no evidence that it was not needed
   (`internal-docs/baselines/phase-75/measurements.md`). Trigger: a second measurement that needs the missing twelve.
