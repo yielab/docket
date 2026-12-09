@@ -287,6 +287,15 @@ class TestAddressableTask:
             assert len(_queue()) == 1
             assert len(_enqueue_entries()) == 1
 
+    def test_the_escalation_expiry_is_stored_and_shown_on_the_task(self, tmp_path: Path) -> None:
+        with _seed_pod(tmp_path), _live_server() as (url, token):
+            status, created = _post(
+                f"{url}/tasks/demo", {"description": "x", "escalationExpiryMinutes": 240}, token
+            )
+            assert status == 201
+            _status, record = _get(f"{url}/tasks/demo/{created['task']}", token)
+            assert record["escalationExpiryMinutes"] == 240
+
     def test_a_new_task_answers_201_with_the_documented_keys(self, tmp_path: Path) -> None:
         with (
             _seed_pod(tmp_path),
@@ -361,6 +370,8 @@ class TestAddressableTask:
                 {"gate": {"timeoutS": 5}},
                 {"maxTokens": 0},
                 {"maxTokens": "many"},
+                {"escalationExpiryMinutes": 0},
+                {"escalationExpiryMinutes": "30"},
                 {"prepare": 3},
                 {"prepare": "a\nb"},
                 {"restrictions": "none"},

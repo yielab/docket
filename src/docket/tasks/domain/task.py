@@ -275,6 +275,10 @@ class TaskRecord(BaseModel):
     variables: dict[str, str] = Field(default_factory=dict, exclude_if=_is_empty)
     # Set when the task continues turn by turn; dumped as ``{maxTurns, turns}``.
     conversation: TaskConversation | None = Field(None, exclude_if=is_none)
+    # Shortens every escalation's deadline of this task; the pod's window is the other bound.
+    escalation_expiry_minutes: int | None = Field(
+        None, alias="escalationExpiryMinutes", exclude_if=is_none
+    )
 
     # The position in the pod's change counter, stamped by the task store inside its locked write
     # on every task that changed; absent until the first such write.

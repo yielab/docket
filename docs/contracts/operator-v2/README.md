@@ -171,6 +171,7 @@ plan-of-record client uses most:
 | `gate` | an extra external check `{command, timeoutS?, map?}` after the last implementer step |
 | `autonomy` | `L3`, `L4` or `L5`: the level the task's pauses are decided at. It only narrows the pod's profile |
 | `restrictions` | `deniedTools`, `network: "none"` and block-only `policies`. Anything that would widen is `422` |
+| `escalationExpiryMinutes` | an integer of at least 1: every escalation of the task (an approval or a question) expires at the earlier of that many minutes from when it is asked and the pod's own window. It only shortens; a larger value has no effect |
 
 `specs/api/operator-api.spec.md`, "The task body", lists the rest (`prepare`, `variables`,
 `conversation`, `task`) and their limits.

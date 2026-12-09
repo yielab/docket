@@ -168,6 +168,12 @@ def cmd_add(
         metavar="NAME=VALUE",
         help="Pipeline variable for this task; repeat for several",
     ),
+    escalation_expiry_minutes: int | None = typer.Option(
+        None,
+        "--escalation-expiry-minutes",
+        metavar="N",
+        help="Expire its approvals and questions after N minutes, if sooner than the pod's window",
+    ),
     pod: str | None = pod_option(),
 ) -> None:
     """Queue a task for the pod; `docket run` works the queue.
@@ -198,6 +204,7 @@ def cmd_add(
             max_tokens=max_tokens,
             autonomy=autonomy,
             variables=variables or None,
+            escalation_expiry_minutes=escalation_expiry_minutes,
         )
     except DispatchError as ex:
         ui.error(str(ex))

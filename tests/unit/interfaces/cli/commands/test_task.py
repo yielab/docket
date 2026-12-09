@@ -411,9 +411,23 @@ class TestTaskAdd:
             assert tasks[0].id not in second.output
             assert "Next:" not in second.output
 
+    def test_the_escalation_expiry_is_stored_on_the_task(self, tmp_path: Path) -> None:
+        with _seed_pod(tmp_path):
+            result = _runner.invoke(
+                app, ["task", "add", "x", "--pod", "demo", "--escalation-expiry-minutes", "240"]
+            )
+
+            assert result.exit_code == 0, result.output
+            assert TaskRepository.for_pod("demo").list()[0].escalation_expiry_minutes == 240
+
     @pytest.mark.parametrize(
         "flags",
-        [["--gate", " "], ["--max-tokens", "0"], ["--external-ref", "x" * 201]],
+        [
+            ["--gate", " "],
+            ["--max-tokens", "0"],
+            ["--external-ref", "x" * 201],
+            ["--escalation-expiry-minutes", "0"],
+        ],
     )
     def test_an_invalid_addressing_flag_enqueues_nothing(
         self, tmp_path: Path, flags: list[str]

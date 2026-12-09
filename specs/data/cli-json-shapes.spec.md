@@ -1,8 +1,8 @@
 # CLI JSON Output Shapes
 
-**Version**: 6.0.3
+**Version**: 6.1.0
 **Status**: Complete. The shapes were checked against the commands run with `--json` in a throwaway `DOCKET_HOME` and against their code; shapes that need a live run or a hand-built state (run records, pending approvals) were checked against the code alone.
-**Last Updated**: 2026-11-28
+**Last Updated**: 2026-12-09
 
 ## Purpose
 
@@ -236,7 +236,7 @@ place, not yet claimed, or pruned). Queue order.
 the addressing flags of `task add` (`cli-interface.spec.md`) or a `POST /tasks/<pod>` body carries
 each of these keys that was set and omits the rest: `externalRef`, `idempotencyKey`, `baseRef`,
 `pipeline`, `gate` (`{command, timeoutS?, map?}`), `maxTokens`, `prepare`, `restrictions`
-(`{deniedTools?, network?, policies?}`) and `autonomy` (`L3`, `L4` or `L5`). Their types and rules are defined by `operator-api.spec.md`
+(`{deniedTools?, network?, policies?}`), `autonomy` (`L3`, `L4` or `L5`) and `escalationExpiryMinutes` (an integer of at least 1). Their types and rules are defined by `operator-api.spec.md`
 ("Arguments").
 
 ### `docket task show <ref> --json`

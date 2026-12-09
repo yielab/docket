@@ -1,8 +1,9 @@
 """The addressable-task fields of an enqueue: shape and narrowing checks, no resolution.
 
 ``baseRef``, ``pipeline`` and ``prepare`` are resolved at claim, ``gate``, ``maxTokens``,
-``restrictions`` and ``autonomy`` at hop time, ``variables`` merged over the run's at claim; this module only refuses what can never be valid or would widen a
-pod's limits."""
+``restrictions`` and ``autonomy`` at hop time, ``variables`` merged over the run's at claim and
+``escalationExpiryMinutes`` where each escalation's deadline is stamped; this module only refuses
+what can never be valid or would widen a pod's limits."""
 
 from __future__ import annotations
 
@@ -86,6 +87,7 @@ class TaskOptions(BaseModel):
     autonomy: Literal["L3", "L4", "L5"] | None = None
     variables: dict[Annotated[StrictStr, Field(min_length=1)], StrictStr] | None = None
     conversation: TaskConversation | None = None
+    escalation_expiry_minutes: StrictInt | None = Field(None, alias="escalationExpiryMinutes", ge=1)
 
 
 def _describe(exc: ValidationError) -> str:
@@ -136,6 +138,7 @@ def validate_task_options(
     autonomy: Any = None,
     variables: Any = None,
     conversation: Any = None,
+    escalation_expiry_minutes: Any = None,
 ) -> TaskOptions:
     """Validate the raw values (``None`` is unset) against *rules*; raises TaskOptionsError, or its
     subclass TaskRestrictionError for a restriction that would widen."""
@@ -151,6 +154,7 @@ def validate_task_options(
         "autonomy": autonomy,
         "variables": variables,
         "conversation": conversation,
+        "escalationExpiryMinutes": escalation_expiry_minutes,
     }
     try:
         options = TaskOptions.model_validate({k: v for k, v in raw.items() if v is not None})

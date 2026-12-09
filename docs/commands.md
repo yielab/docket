@@ -141,6 +141,8 @@ Queue, inspect and answer a pod's tasks.
 
 - `--var` — Pipeline variable for this task; repeat for several
 
+- `--escalation-expiry-minutes` — Expire its approvals and questions after N minutes, if sooner than the pod's window
+
 - `--pod`, `-p` — Pod name; default: DOCKET_POD, then the pod whose codebase contains the current directory
 
 

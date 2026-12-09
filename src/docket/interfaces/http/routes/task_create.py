@@ -31,6 +31,7 @@ _TASK_OPTION_FIELDS: tuple[tuple[str, str], ...] = (
     ("autonomy", "autonomy"),
     ("variables", "variables"),
     ("conversation", "conversation"),
+    ("escalation_expiry_minutes", "escalationExpiryMinutes"),
 )
 
 

@@ -1,8 +1,8 @@
 # Operator API (HTTP, version 6) -- contract spec
 
-**Version**: 7.32.0
+**Version**: 7.33.0
 **Status**: Implemented (ADR 0027, ADR 0029). The server reports `apiVersion` `"6"`.
-**Last Updated**: 2026-11-11
+**Last Updated**: 2026-12-09
 
 ## Purpose
 
@@ -86,7 +86,7 @@ over 1 MiB is `413`.
 | `GET /health` (dispatch block) | whether the sweep is on and what is in flight |
 
 The CLI keeps symmetry: `docket task add` takes `--external-ref`, `--idempotency-key`,
-`--base-ref`, `--pipeline`, `--gate`, `--max-tokens` and `--autonomy`; `docket task cancel|retry|diff` run the
+`--base-ref`, `--pipeline`, `--gate`, `--max-tokens`, `--autonomy` and `--escalation-expiry-minutes`; `docket task cancel|retry|diff` run the
 same functions as their routes; `docket start` takes `--bind`. `prepare` and `restrictions` are
 body fields with no `docket task add` flag.
 
@@ -109,6 +109,7 @@ body fields with no `docket task add` flag.
 | `prepare` | string | the install command run in this task's worktree before its first hop; `""` or `none` runs nothing and wins over the pod's `prepare` and the lockfile. Unset means the pod's `prepare` setting, else the command for the worktree's lockfile (`pod-dispatch.spec.md` "Task preparation"). Stored on the task record and shown by `GET /tasks/<pod>/<id>`; an install that fails settles the task before any hop with `failureKind: "prepare"` and the output tail as `reason`. A newline or NUL, or more than 1,000 characters, is `400`. On a `workdir` pod a command fails the task at claim with `failureKind: "prepare"`; `""` or `none` is accepted (see "A task on a `workdir` pod") |
 | `variables` | object of strings | optional, additive to API 6 (no version change): pipeline variables that belong to this task, name to string value. A value that is not a string, or a body that is not an object, is `400` naming the field and nothing is enqueued. Stored on the task record as `variables` (absent when none were sent, and absent on a record written before the field) and shown by `GET /tasks/<pod>/<id>`. At claim they are merged over the run's variables (a webhook body or `docket run --var`), the task's winning, so a step's `when: {var: ..., is: ...}` and `${var}` instructions see them for this task only. `when.var` compares the variable's text with `is`, so an integer from a webhook body matches `is: "3"` |
 | `conversation` | object | `{"maxTurns": int}` -- the task continues turn by turn: after each turn short of `maxTurns` it waits on an escalation of kind `turn` (`operator-loop.spec.md` area 11 item 17). `maxTurns` is required, a strict integer from 1 to 20 (`MAX_CONVERSATION_TURNS`); a string, a bool, 0 or 21 is `400` naming the field. The task's pipeline must have exactly one step (the pod's effective pipeline, or the named `pipeline`): more is `400` with `code: conversation_needs_one_step`, and nothing is enqueued. Stored on the task record and shown as `conversation: {maxTurns, turns}` by `GET /tasks/<pod>` and `GET /tasks/<pod>/<id>` (absent when none was sent); `turns` is computed on read, the count of the task's finished hops, never stored as input. Additive to API 6 (no version change); a client probes for it with the `conversation` feature |
+| `escalationExpiryMinutes` | int >= 1 | a deadline for every escalation of this task, a parked approval and a question alike: each expires at the earlier of now plus this many minutes and the pod's own window (`approvalExpiryHours` for an approval, `turn` and task-wide grant, `inputExpiryHours` for a question), taken where the deadline is stamped, so a later change of the pod setting is honoured. It only shortens: a value above the pod's window is accepted and has no effect, and unset leaves the pod's window. A value that is not a strict integer of at least 1 is `400` naming the field and nothing is enqueued. Stored on the task record and shown by `GET /tasks/<pod>/<id>`. Not the in-turn wait (`DOCKET_TOOL_APPROVAL_TIMEOUT`). Additive to API 6 (no version change) |
 | `restrictions` | object | see below. Anything that would widen is `422` |
 | `autonomy` | `L3` / `L4` / `L5` | the level the task's pauses are decided at (`security-gates.spec.md` "Autonomy levels"). It only narrows: the pod's profile is the ceiling, `attended` admits up to `L3` and `lights-out` up to `L5`, and a level above it is `422` with the ceiling named. Unset takes the profile's default (`L3` attended, `L4` lights-out), so `L5` is always asked for. Any other value is `400`. Stored on the task record and shown by `GET /tasks/<pod>/<id>` |
 
@@ -762,7 +763,7 @@ probe; the sweep ends the wait, nobody is asked.
 |---|---|
 | `200` | a read; an idempotent re-post; cancel/retry/apply/ensure/resume/memory decision done |
 | `201` | a new task or a new pod |
-| `400` | a `status` of `GET /pods/<p>/memory` that is not `accepted`, `pending` or `refused`, a bad `decision` or `reason` of `POST /pods/<p>/memory/<id>`, malformed JSON or a non-object body, an ill-typed `optionId`, `content` or `actor` of `POST /escalations/<id>`, a `since` of `GET /escalations` or an `updatedSince` of `GET /tasks/<pod>` (`code: bad_cursor`) that is not a non-negative integer, missing `description`, a bad project id, a `task` with an unknown key or a field of the wrong type, an unknown `status` filter, a `baseRef`/`pipeline`/`gate`/`prepare`/`externalRef`/`idempotencyKey`/`maxTokens`/`autonomy`/`variables`/`conversation` of the wrong shape, a `conversation` on a pipeline of more than one step (`code: conversation_needs_one_step`), a naive `since`, a bad `apply` body |
+| `400` | a `status` of `GET /pods/<p>/memory` that is not `accepted`, `pending` or `refused`, a bad `decision` or `reason` of `POST /pods/<p>/memory/<id>`, malformed JSON or a non-object body, an ill-typed `optionId`, `content` or `actor` of `POST /escalations/<id>`, a `since` of `GET /escalations` or an `updatedSince` of `GET /tasks/<pod>` (`code: bad_cursor`) that is not a non-negative integer, missing `description`, a bad project id, a `task` with an unknown key or a field of the wrong type, an unknown `status` filter, a `baseRef`/`pipeline`/`gate`/`prepare`/`externalRef`/`idempotencyKey`/`maxTokens`/`autonomy`/`variables`/`conversation`/`escalationExpiryMinutes` of the wrong shape, a `conversation` on a pipeline of more than one step (`code: conversation_needs_one_step`), a naive `since`, a bad `apply` body |
 | `401` | missing or wrong Bearer token, always first |
 | `403` | the read-scoped token (`DOCKET_SERVE_READ_TOKEN`) on a `POST` route (`code: read_scope`) |
 | `404` | no pod (checked before an `apply` body is read; `resume` too), no task, no escalation (`GET` or `POST /escalations/<id>`), no memory entry (`POST /pods/<p>/memory/<id>`), no such route; a task whose branch is gone (`diff`) |

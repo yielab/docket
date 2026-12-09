@@ -1,9 +1,9 @@
 # Operator Loop Specification
 
-**Version**: 3.7.4
+**Version**: 3.8.0
 **Status**: Implemented. Every requirement area below is on the live path: the inbox, the
 outbound channels, resolve and answers, the interruption forecast, pre-grants and consultations.
-**Last Updated**: 2026-11-29
+**Last Updated**: 2026-12-09
 
 ## Purpose
 
@@ -101,8 +101,8 @@ mechanics are `pod-dispatch.spec.md` "Parked approvals".
    explicit stored `approvalMode` always overrides the caller's own default. `"wait"` applies to a
    `consult` too: in pod dispatch the call waits in the turn for the person at the terminal
    (Consult item 3) instead of parking the task.
-4. A parked approval MUST carry its own `expiresAt` (now plus the pod's `approvalExpiryHours`,
-   computed per hop) and MUST be expired by the same fail-closed sweep that expires every
+4. A parked approval MUST carry its own `expiresAt` (now plus the pod's `approvalExpiryHours`, or
+   now plus its task's `escalationExpiryMinutes` when that is earlier, computed per hop) and MUST be expired by the same fail-closed sweep that expires every
    pending approval, resolving to **denied** past deadline — never a silent indefinite wait,
    and never a second expiry mechanism.
 5. Granting a parked approval MUST NOT hand the next claim a gate position to skip: a position
@@ -121,7 +121,7 @@ mechanics are `pod-dispatch.spec.md` "Parked approvals".
    An identical `(tool, argsDigest, role)` counts once.
    Every later hop of that role MUST be given one freshly minted single-use pre-grant per
    matching entry (`create_pregrant`, bound to the project and that role, task-scoped, expiring
-   after the pod's `approvalExpiryHours`), so each use is consumed and audited as any pre-grant;
+   after the pod's `approvalExpiryHours` or the task's `escalationExpiryMinutes`, the earlier), so each use is consumed and audited as any pre-grant;
    a hop of another role gets none. The match is exact on `(tool, argsDigest)`; the grant
    exists only on the `ask` path (a `deny` or policy block never creates an approval, so is
    never widened). A task holds at most 20: the 21st is approved once only, audited as
@@ -463,7 +463,11 @@ failure as a failed `DeliveryResult` without raising.
    `sweep_escalations`, run on every periodic sweep of `docket start`, to `blocked` with
    `blockedReason: "input_expired"` — never `failed`; `docket task retry` reopens it. A question
    parked without its own `expiresAt` (a consultation) carries now plus the pod's
-   `inputExpiryHours`.
+   `inputExpiryHours`, or its task's `escalationExpiryMinutes` from now when that is earlier; a
+   question with its own `expiresAt` (an `input` step's `expiresHours`) is cut to that deadline the
+   same way. One function (`tasks/application/expiry.py`, `escalation_deadline`) takes the earlier
+   of the two at every site that stamps a deadline, so a later change of the pod setting is
+   honoured; the task's value only shortens and never lengthens (`operator-api.spec.md`).
    For tests, `DOCKET_CLOCK_OFFSET_S` (float seconds, unset or invalid is 0) shifts the wall
    clock `now()` that stamps and compares these deadlines; it never shifts the monotonic clock,
    so measured durations stay real.
@@ -929,7 +933,7 @@ keeps no copy of it, and every surface prints from it.
     record has the task, the step, `prompt` the turn's answer (redacted), `options` `reply` then
     `close`, `requestedSchema` `{type: object, properties: {text: {type: string}}, required:
     [text]}`, `policy` `deny`, `onExpiry` `deny` and `expiresAt` the pod's `approvalExpiryHours`
-    from now. It is listed on the task like any other and traced `escalation_asked`. Running the
+    from now (or the task's `escalationExpiryMinutes` when that is earlier). It is listed on the task like any other and traced `escalation_asked`. Running the
     turn that opens it (parking the hop, replay) is dispatch's, not this item's.
     - `resolve` with `reply` and `{text}` screens the text, reopens the task `pending` (the one
       status change, as a consult does) and leaves the re-run to the next claim; `appliedAt` stays

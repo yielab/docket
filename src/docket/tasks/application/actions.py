@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import datetime as _dt
 import json as _json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -15,10 +14,10 @@ from docket.observability import trace as _trace
 from docket.platform import read_escalation
 from docket.tasks.application import corrections as _corrections
 from docket.tasks.application import transitions as _transitions
+from docket.tasks.application.expiry import escalation_deadline
 from docket.tasks.application.repository import TaskRepository
 from docket.tasks.domain import state as _state
 from docket.tasks.domain.task import TaskRecord
-from docket.teams.settings import load_pod_settings
 
 if TYPE_CHECKING:
     # Annotation only: the record module opens escalations, which resolve through this one.
@@ -301,9 +300,7 @@ def mint_task_grant_pregrants(ctx: UnitContext, role: str) -> list[dict[str, str
     grants = [g for g in _approval_pregrant.task_grants(ctx.task_id) if g.role == role]
     if not grants:
         return []
-    deadline = _clock.now() + _dt.timedelta(
-        hours=load_pod_settings(ctx.project).approval_expiry_hours
-    )
+    deadline = escalation_deadline(ctx.project, ctx.task, "approval")
     minted: list[dict[str, str]] = []
     for grant in grants:
         try:
@@ -313,7 +310,7 @@ def mint_task_grant_pregrants(ctx: UnitContext, role: str) -> list[dict[str, str
                 grant.tool,
                 grant.args_digest,
                 task_id=ctx.task_id,
-                expires_at=deadline.isoformat(),
+                expires_at=deadline,
                 channel=grant.channel if grant.channel in _ap.APPROVAL_CHANNELS else "cli",
                 actor=grant.actor or "approve_task",
                 source=_approval_pregrant.MINTED,

@@ -11,7 +11,6 @@ answer to a parked question and leaves its continuation to the next claim of the
 
 from __future__ import annotations
 
-import datetime as _dt
 from collections.abc import Iterable
 from typing import Any, cast
 
@@ -41,6 +40,7 @@ from docket.platform import read_escalation, resolve_escalation, write_escalatio
 from docket.tasks.application import actions as _actions
 from docket.tasks.application import corrections as _corrections
 from docket.tasks.application import transitions as _transitions
+from docket.tasks.application.expiry import escalation_deadline
 from docket.tasks.application.repository import TaskRepository
 from docket.tasks.domain import state as _state
 from docket.tasks.domain.resolution import (
@@ -52,7 +52,6 @@ from docket.tasks.domain.resolution import (
 )
 from docket.tasks.domain.task import TaskRecord
 from docket.teams import autonomy as _autonomy
-from docket.teams.settings import load_pod_settings
 
 __all__ = [
     "approval_opened",
@@ -96,12 +95,15 @@ _APPROVAL_KINDS: frozenset[EscalationKind] = frozenset({"approval", "gate", "che
 _ROW: dict[EscalationKind, EscalationKind] = {"gate": "approval"}
 
 
+def _task_of(pod: str, task_id: str) -> TaskRecord | None:
+    """The queued task *task_id* of *pod*, or ``None`` for an ad hoc run or a question outside a pod."""
+    return TaskRepository.for_pod(pod).get(task_id) if task_id else None
+
+
 def _level_of(pod: str, task_id: str) -> EscalationLevel | None:
     """The autonomy level a pause of *task_id* is decided at, or ``None`` when the pod's queue does
     not hold that task (an ad hoc run, a question outside a pod)."""
-    if not task_id:
-        return None
-    task = TaskRepository.for_pod(pod).get(task_id)
+    task = _task_of(pod, task_id)
     if task is None:
         return None
     return cast(EscalationLevel, _autonomy.effective_level(pod, task.autonomy))
@@ -207,12 +209,14 @@ def approval_opened(token: str, *, task_id: str, caused_by: str) -> None:
     open_for_approval(token, kind="approval", task_id=task_id, caused_by=caused_by)
 
 
-def _question_expiry(question: Question) -> str | None:
-    """The deadline the lifecycle will stamp on a question that has none: the pod's input expiry."""
-    if question.expires_at:
-        return question.expires_at
-    hours = load_pod_settings(question.pod).input_expiry_hours
-    return (_clock.now() + _dt.timedelta(hours=hours)).isoformat()
+def _question_expiry(question: Question) -> str:
+    """The deadline of a question: its own, else the pod's input expiry, cut to its task's."""
+    return escalation_deadline(
+        question.pod,
+        _task_of(question.pod, question.task_id),
+        "question",
+        own=question.expires_at,
+    )
 
 
 def _part_of(question: Question, kind: EscalationKind) -> QuestionPart | None:
@@ -235,7 +239,7 @@ def open_for_question(
     options then ``decline``, an input step ``decline`` and the schema. *token* names the approval
     record a consult waiting in the turn blocks on: the pause then expires like an approval."""
     v11 = question if isinstance(question, QuestionV11) else None
-    expires_at = _question_expiry(question)
+    expires_at: str | None = _question_expiry(question)
     level = _level_of(question.pod, question.task_id)
     if token:
         expires_at = _approval.approval_get(token).get("expiresAt")
@@ -291,7 +295,6 @@ def open_for_turn(task_id: str, role: str, step: str, answer: str, *, pod: str) 
     """Open the ``turn`` escalation of conversation task *task_id* after *role*'s turn at *step* that
     ended with *answer*: ``reply`` with a text, or ``close``. Nobody there ends it at the pod's
     approval expiry, so ``policy`` and ``onExpiry`` are ``deny`` at every level."""
-    hours = load_pod_settings(pod).approval_expiry_hours
     return _store(
         Escalation(
             id=new_escalation_id(),
@@ -305,7 +308,7 @@ def open_for_turn(task_id: str, role: str, step: str, answer: str, *, pod: str) 
             options=[_REPLY, _CLOSE],
             requested_schema=dict(_TURN_SCHEMA),
             asked_at=_clock.iso(),
-            expires_at=(_clock.now() + _dt.timedelta(hours=hours)).isoformat(),
+            expires_at=escalation_deadline(pod, _task_of(pod, task_id), "approval"),
             on_expiry="deny",
             policy="deny",
             level=_level_of(pod, task_id),

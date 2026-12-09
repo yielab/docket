@@ -40,6 +40,7 @@ def test_every_field_round_trips_verbatim() -> None:
         max_tokens=100,
         restrictions={"deniedTools": ["fetch", "write"], "network": "none", "policies": []},
         autonomy="L5",
+        escalation_expiry_minutes=240,
     ).model_dump(by_alias=True, exclude_none=True)
     assert record == {
         "externalRef": "A-1",
@@ -50,6 +51,7 @@ def test_every_field_round_trips_verbatim() -> None:
         "maxTokens": 100,
         "restrictions": {"deniedTools": ["fetch", "write"], "network": "none", "policies": []},
         "autonomy": "L5",
+        "escalationExpiryMinutes": 240,
     }
 
 
@@ -96,6 +98,11 @@ def test_a_gate_keeps_only_the_keys_it_was_given() -> None:
         {"autonomy": "L9"},
         {"autonomy": "l4"},
         {"autonomy": 4},
+        {"escalation_expiry_minutes": 0},
+        {"escalation_expiry_minutes": -5},
+        {"escalation_expiry_minutes": True},
+        {"escalation_expiry_minutes": 1.5},
+        {"escalation_expiry_minutes": "30"},
         {"restrictions": []},
         {"restrictions": {"bogus": 1}},
         {"restrictions": {"deniedTools": "fetch"}},

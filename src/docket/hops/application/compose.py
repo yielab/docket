@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import datetime as _dt
 import json as _json
 from dataclasses import dataclass, field
 from typing import Any
@@ -29,6 +28,7 @@ from docket.tasks.application.actions import (
     refused_call_for,
 )
 from docket.tasks.application.answers import answers_of, consult_note
+from docket.tasks.application.expiry import escalation_deadline
 from docket.tasks.application.record import (
     UnitContext,
     claimed_worktree_dir,
@@ -50,7 +50,7 @@ from docket.teams import role_schema as _role_schema
 from docket.teams import roles as _archetypes
 from docket.teams.models import WorkspaceKind
 from docket.teams.prompts import LoadedPrompt
-from docket.teams.settings import load_pod_settings, pod_approval_mode
+from docket.teams.settings import pod_approval_mode
 from docket.teams.workspace import repo_map as _repo_map
 from docket.teams.workspace.repo_view import RepoView
 
@@ -693,9 +693,9 @@ def _compose_hop(
             # stamped on the parked record by governance/gate.py's `_park`.
             # Computed fresh per hop (not once per task) so a long-running
             # earlier hop never shortens a later one's window.
-            expiry_hours = load_pod_settings(ctx.project).approval_expiry_hours
-            deadline = _clock.now() + _dt.timedelta(hours=expiry_hours)
-            env[_rd.DOCKET_APPROVAL_EXPIRES_AT] = deadline.isoformat()
+            env[_rd.DOCKET_APPROVAL_EXPIRES_AT] = escalation_deadline(
+                ctx.project, ctx.task, "approval"
+            )
     if ctx.approval_timeout is not None:
         env = dict(env or {})
         env[_rd.DOCKET_APPROVAL_TIMEOUT] = str(ctx.approval_timeout)
