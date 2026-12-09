@@ -106,8 +106,8 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 | Model Profiles | 7.9.0 | Complete |
 | Observability Export | 3.3.0 | Implemented and live |
 | Pipeline Format | 4.11.0 | Implemented |
-| Pod Blueprints | 4.22.0 | Implemented |
-| Pod Dispatch | 13.10.0 | Implemented |
+| Pod Blueprints | 4.23.0 | Implemented |
+| Pod Dispatch | 13.11.0 | Implemented |
 | Role Archetypes | 5.16.0 | Implemented |
 | Security Gates | 3.30.0 | Implemented (gate always on; init turns isolation on where a backend is detected) |
 | Service Client | 1.5.1 | Implemented in part (the document, the tools, the call, the writes handling and the OpenAPI 3 or 2 import; not proven against a real service) |
@@ -121,8 +121,8 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 | MCP Client | 3.3.1 | Implemented and wired to the live turn path |
 | Runtime Library | 3.0.0 | Implemented (artifact-tested; **not published to any index**) |
 | MCP Server | 3.0.1 | Implemented |
-| CLI JSON Shapes | 6.1.0 | Complete |
-| docket-meta schema | 6.0.0 | Complete |
+| CLI JSON Shapes | 6.2.0 | Complete |
+| docket-meta schema | 6.1.0 | Complete |
 | Docket Store | 3.5.0 | Implemented |
 | Operator API | 7.34.0 | Implemented (Phase 43, ADR 0027) |
 | A2a Binding | 1.3.2 | Implemented |
