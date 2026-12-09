@@ -16,11 +16,13 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import shutil
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote as _urlquote
+from urllib.parse import unquote as _urlunquote
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -178,6 +180,23 @@ def _ensure_session_dir(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with contextlib.suppress(OSError):
         os.chmod(path.parent, 0o700)
+
+
+def session_keys(sessions_dir: Path | None = None) -> list[str]:
+    """The exact key of every stored session, in directory order; none when there is no store."""
+    root = sessions_dir if sessions_dir is not None else current_home().sessions_dir
+    if not root.is_dir():
+        return []
+    return sorted(_urlunquote(entry.name) for entry in root.iterdir() if entry.is_dir())
+
+
+def delete_session(session_key: str, *, sessions_dir: Path | None = None) -> bool:
+    """Remove *session_key*'s directory (history and compaction records); whether it existed."""
+    path = _session_dir(session_key, sessions_dir)
+    if not path.is_dir():
+        return False
+    shutil.rmtree(path, ignore_errors=True)
+    return True
 
 
 # ── load ──────────────────────────────────────────────────────────────────────

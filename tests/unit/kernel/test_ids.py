@@ -5,7 +5,13 @@ from __future__ import annotations
 import re
 import uuid
 
-from docket.kernel.ids import new_id, new_short_id, new_uuid
+from docket.kernel.ids import (
+    new_id,
+    new_short_id,
+    new_uuid,
+    parse_step_session_key,
+    step_session_key,
+)
 
 SUBJECT = "docket.kernel.ids"
 
@@ -27,3 +33,13 @@ def test_new_uuid_is_a_bare_uuid4() -> None:
 
 def test_ids_do_not_repeat() -> None:
     assert len({new_id("task") for _ in range(500)}) == 500
+
+
+def test_a_step_session_key_names_its_project_and_task_back() -> None:
+    key = step_session_key("a:b-lead", "my:app", "task-1", "step 2")
+    assert parse_step_session_key(key) == ("my:app", "task-1")
+
+
+def test_a_key_that_is_not_a_step_key_names_no_task() -> None:
+    assert parse_step_session_key("agent:demo-lead:demo") is None
+    assert parse_step_session_key("telegram:chat:1") is None

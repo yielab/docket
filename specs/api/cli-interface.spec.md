@@ -1,9 +1,9 @@
 # CLI Interface Contract Specification
 
-**Version**: 5.25.2
+**Version**: 5.26.0
 **Status**: Complete. Every command, verb and flag below is in the live command tree (`docket
 --help`, generated `docs/commands.md`).
-**Last Updated**: 2026-11-27
+**Last Updated**: 2026-12-09
 
 ## Purpose
 
@@ -439,7 +439,10 @@ candidate with its pod. Without `--pod`/`DOCKET_POD` a ref is searched in every 
   touched; only the `docket start` sweep prunes run records fleet-wide) and the settled
   escalation records past the same window (`prune_settled_escalations`: the store keeps them in
   one directory, so this part is not limited to the pod, and a resolved record not yet applied is
-  kept); `--days N` overrides the window and without `--traces` exits 2. `--dry-run` changes nothing. Ends with
+  kept), the sessions of the pod's terminal tasks that ended before the same window, and, only
+  when `TASK_RETENTION_DAYS` is set, the pod's terminal task records past that window with their
+  worktrees (`trace-store.spec.md` requirements 17a-17b); `--days N` overrides the window of
+  all but the task records and without `--traces` exits 2. `--dry-run` changes nothing. Ends with
   `Next: docket task list`
 **Output**: Every bracketed identifier and every task description or failure reason is printed
 literally, never interpreted as terminal markup
@@ -1568,6 +1571,6 @@ when the error names its fix — optionally followed by a usage or recovery hint
 - `src/docket/models/application/endpoint.py`: `resolve_endpoint`
 - `src/docket/observability/adapters/otlp_http.py`: `encode`
 - `src/docket/kernel/home.py`: the `Home` members `tool_approval_timeout`, `trace_retention_days`,
-  `root`
+  `task_retention_days`, `root`
 - `tests/guards/test_console_voice.py`: the shrink-only markup guard
 - `tests/guards/test_cli_prompt_sites.py`: the shrink-only prompt-site guard

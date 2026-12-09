@@ -1,9 +1,9 @@
 # Session History Specification
 
-**Version**: 1.24.0
+**Version**: 1.25.0
 **Status**: Implemented and live. The agent loop loads, compacts and appends this durable history
 on the production `DocketDriver` path; every pod-dispatch step has its own history key.
-**Last Updated**: 2026-11-09
+**Last Updated**: 2026-12-09
 
 ## Purpose
 
@@ -56,7 +56,13 @@ This specification does NOT cover:
 4. An unknown session key, or a record that cannot be read, **MUST** load as an empty history
    rather than an error.
 5. The store **MUST NOT** delete, rename, or migrate a session directory on its own; a session is
-   addressed only by its exact key, through `load_session`/`load_messages`.
+   addressed only by its exact key, through `load_session`/`load_messages`. Two callers outside it
+   delete: a pod's removal (`purge_pod_history`) and the retention purge of a finished task's
+   sessions (`trace-store.spec.md` requirement 17a), which lists the keys (`session_keys`) and
+   deletes the ones it attributes to a task, by exact key (`delete_session`); the store itself
+   parses no key. A session whose key is not a pod-dispatch step key
+   (`agent:<member>:<project>:task:<task>:step:<step>`, `kernel/ids.py`) belongs to no task and is
+   never purged by age.
 
 ### Message round-trip
 
@@ -477,6 +483,7 @@ result = sess.compact_session(
 ## Implementation
 
 - `src/docket/agent/session.py`: `load_session`, `load_messages`, `append_messages`,
+  `session_keys`, `delete_session`,
   `condense_history`, `SessionSummaryRunner`, `HISTORY_KEEP_FULL_RESULTS`,
   `HISTORY_FULL_RESULTS_CHARS`, `HISTORY_SMALL_RESULT_CHARS`, `window_results_budget`
 - `src/docket/agent/session_units.py`: `group_atomic_units`, `find_orphaned_tool_messages`,

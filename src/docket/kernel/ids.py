@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import uuid
 from urllib.parse import quote as _url_quote
+from urllib.parse import unquote as _url_unquote
 
 
 def new_uuid() -> str:
@@ -35,3 +36,12 @@ def step_session_key(member_id: str, project: str, task_id: str, step_id: str) -
     task = _url_quote(task_id, safe="")
     step = _url_quote(step_id, safe="")
     return f"agent:{member}:{project_part}:task:{task}:step:{step}"
+
+
+def parse_step_session_key(key: str) -> tuple[str, str] | None:
+    """``(project, task id)`` of a key ``step_session_key`` made, ``None`` for any other key (a
+    direct run's or an operator chat's)."""
+    parts = key.split(":")
+    if len(parts) != 7 or parts[0] != "agent" or parts[3] != "task" or parts[5] != "step":
+        return None
+    return _url_unquote(parts[2]), _url_unquote(parts[4])

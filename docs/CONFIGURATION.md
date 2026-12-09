@@ -1403,8 +1403,8 @@ keeps the bad copy as `.corrupt`. Your editor does not take that lock, so **hand
 | `state/port-allocations.json` | `allocations{pod: base}`, 100 ports each from 3000 | pod create/delete | implementer env `DOCKET_PORT_BASE` | no |
 | `state/docket-runs.json` | `runs[{id,source,project,state,taskIds,…}]` | every dispatch | `docket task list`, `/runs` | no. Finished runs are pruned after `TRACE_RETENTION_DAYS` by the `docket start` sweep and `docket task prune --traces`. |
 | `state/docket-conversations.json` | `conversations[{id,agentId,peerId,topic,status,…}]` | Telegram | Telegram channel | no |
-| `state/sessions/<key>/session.json` | `sessionKey`, `created`, `updated`, `messages[]`, `usage{inputTokens,outputTokens,cachedTokens,cacheWriteTokens,turns}`, `usageByDay` | every turn | every turn (history, compaction) | no |
-| `state/sessions/<key>/compactions/<seq>.json` | `{sessionKey, at, range, replaced[], summary, promptSha256}`: the messages one compaction replaced in `session.json`, byte for byte, and the summary that stands for them; `seq` counts up from 1 | each compaction that replaced messages | nothing reads it back; the `session_compaction` trace event names it | no. It goes with the session directory. |
+| `state/sessions/<key>/session.json` | `sessionKey`, `created`, `updated`, `messages[]`, `usage{inputTokens,outputTokens,cachedTokens,cacheWriteTokens,turns}`, `usageByDay` | every turn | every turn (history, compaction) | no. A finished task's sessions are deleted `TRACE_RETENTION_DAYS` after it ended, by the `docket start` sweep and `docket task prune --traces`; a live task's never. |
+| `state/sessions/<key>/compactions/<seq>.json` | `{sessionKey, at, range, replaced[], summary, promptSha256}`: the messages one compaction replaced in `session.json`, byte for byte, and the summary that stands for them; `seq` counts up from 1 | each compaction that replaced messages | nothing reads it back; the `session_compaction` trace event names it | no. It goes with the session directory, and the purge above. |
 | `state/traces/<pod>/<session>.jsonl` | one event per line `{ts,session_id,agent_role,event_type,payload}` | every turn | `docket task trace`, `docket status`, `/traces`; each record also reaches the enabled exporters as it is written | no. `docket task prune` prunes after `TRACE_RETENTION_DAYS`. |
 | `state/approvals/<id>.json` | `{token,project,role,action,state,created,expiresAt,context}` (a gated call adds `call`, `rationale`, `options`) | gated calls | the approval wait | no. Answer with `docket task answer <escalation-id> --option ...`. Resolved records are pruned after `TRACE_RETENTION_DAYS`. |
 | `state/escalations/esc-<id>.json` (+ `settled/`, `_seq.json`) | one `Escalation` (`id,task,pod,kind,prompt,options,state,resolution,seq,…`); a settled record moves to `settled/` | every pause: gated call, consult, `input` step, gate, changed check | `docket inbox`, `GET /escalations`, `docket task answer`, the claim that applies an answer | no. `docket start`'s sweep deletes settled records after `TRACE_RETENTION_DAYS`. |
@@ -1450,6 +1450,17 @@ The Markdown files are covered in [§2](#2-how-the-files-reach-a-running-agent) 
 model) and [§3.2](#32-change-what-an-agent-is-told) (what to edit, and what overwrites it). Only
 the Lead has `TASK_LIST.json`, the pod queue. Change it with `docket task add` and
 `docket task retry`, never by hand while a dispatch holds a claim.
+
+Two stores hold a customer's conversation text and are bounded by age. The sessions of a task that
+ended (`done`, `failed` or `cancelled`) more than `TRACE_RETENTION_DAYS` (30) ago are deleted by the
+`docket start` sweep and by `docket task prune --traces`; a task that has not ended keeps its
+sessions at any age, and so do sessions that belong to no task (a direct `docket run`, an operator
+chat). Task records are kept forever unless you set `TASK_RETENTION_DAYS`: the same sweep and
+command then delete a finished task's record, its worktree and its sessions once it ended that many
+days ago, and `GET /tasks/<pod>` stops listing it. It is off by default because a plan of record
+(such as Tack) follows the queue by `updatedSince` and a deleted task raises no change; turn it on
+only when the plan of record has read a task's final state well inside the window. `audit.log` is
+never swept.
 
 ---
 

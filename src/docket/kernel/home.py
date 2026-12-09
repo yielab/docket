@@ -94,6 +94,9 @@ class Home:
     # --traces`. An open trace is never deleted by age (observability/trace.py::expire_old_traces),
     # and audit.log is never pruned.
     trace_retention_days: int = 30
+    # How long a finished task's record (and its worktree) survives. Unset: forever, because a
+    # plan of record follows the queue by `updatedSince` (tasks/application/retention.py).
+    task_retention_days: int | None = None
     # Cap on the diff one hop hands the next (HandoffArtifact.diff).
     handoff_diff_max_chars: int = 8000
     # Cap on the repository map a hop message carries (teams/workspace/repo_map.py).
@@ -229,6 +232,7 @@ class Home:
             runaway_turns_threshold=_int(env, "RUNAWAY_TURNS_THRESHOLD", 200),
             key_max_age_days=_int(env, "DOCKET_KEY_MAX_AGE_DAYS", 90),
             trace_retention_days=_int(env, "TRACE_RETENTION_DAYS", 30),
+            task_retention_days=_optional_int(env, "TASK_RETENTION_DAYS"),
             context_token_budget_override=_optional_int(env, "CONTEXT_TOKEN_BUDGET"),
             distill_timeout_s=_int(env, "DISTILL_TIMEOUT_S", 120),
             dispatch_retries_default=_int(env, "DISPATCH_RETRIES_DEFAULT", 2),
@@ -427,6 +431,11 @@ class Home:
     @property
     def trace_retention_s(self) -> int:
         return self.trace_retention_days * 86400
+
+    @property
+    def task_retention_s(self) -> int | None:
+        """The task-record window in seconds; ``None`` when none is set (records are kept)."""
+        return None if self.task_retention_days is None else self.task_retention_days * 86400
 
     # Soft cap on the static context re-sent every turn; prompt composition truncates past
     # it. An explicit value wins over the window-aware default.

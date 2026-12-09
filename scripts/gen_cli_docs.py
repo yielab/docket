@@ -429,8 +429,13 @@ _ENV_VAR_ROWS: list[tuple[tuple[str, ...], str, str]] = [
     ),
     (
         ("TRACE_RETENTION_DAYS",),
-        "How long a terminated trace file survives before `docket task prune --traces` deletes it",
+        "How long a terminated trace file survives before `docket task prune --traces` deletes it, and the window after which a finished task's sessions are deleted",
         "`30`",
+    ),
+    (
+        ("TASK_RETENTION_DAYS",),
+        "How long a finished task's record and worktree survive before the `docket start` sweep and `docket task prune --traces` delete them; unset keeps them (a plan of record follows tasks by `updatedSince`)",
+        "unset: kept",
     ),
     (
         ("EXPORT_QUEUE_MAX",),

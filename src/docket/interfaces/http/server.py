@@ -56,6 +56,7 @@ from docket.operator.notify import FlushReport
 from docket.platform import prune_settled_escalations
 from docket.tasks.application import escalation_sweep as _escalation_sweep
 from docket.tasks.application import queue as _queue
+from docket.tasks.application import retention as _retention
 from docket.tasks.application import runs as _runs
 from docket.teams import conversations
 
@@ -190,7 +191,10 @@ def _run_sweeps() -> None:
     Also prunes terminal run records, resolved approval records, settled escalation records and
     closed conversations past
     the same ``TRACE_RETENTION_S`` window -- live/pending/active records are never touched
-    regardless of age, matching the trace sweep's own liveness rule. After the notification
+    regardless of age, matching the trace sweep's own liveness rule. The sessions of a terminal
+    task that ended past that window go the same way (``retention.purge_task_sessions``), and
+    when ``TASK_RETENTION_DAYS`` is set the terminal task records past it, with their worktrees
+    (``retention.purge_task_records``); a task that is not terminal is never touched. After the notification
     flush it removes the A2A push channel of every finished task.
 
     It also refreshes the limits each registered provider's ``/models`` publishes (once a day per
@@ -214,6 +218,10 @@ def _run_sweeps() -> None:
         prune_settled_escalations()
     with contextlib.suppress(Exception):
         conversations.prune_closed_durable()
+    with contextlib.suppress(Exception):
+        _retention.purge_task_sessions()
+    with contextlib.suppress(Exception):
+        _retention.purge_task_records()
     with contextlib.suppress(Exception):
         _provider_lifecycle.refresh_observed_models_due()
     try:

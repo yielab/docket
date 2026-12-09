@@ -112,6 +112,20 @@ class TaskRepository:
         self._change(_fn)
         return changed
 
+    def remove_where(self, should_remove: Callable[[TaskRecord], bool]) -> Records:
+        """Delete every task *should_remove* accepts, judged under the lock; the tasks deleted.
+        The change counter keeps its value: a deletion raises no ``rev``."""
+        removed: list[TaskRecord] = []
+
+        def _fn(records: list[TaskRecord]) -> bool:
+            removed.extend(r for r in records if should_remove(r))
+            gone = {r.id for r in removed}
+            records[:] = [r for r in records if r.id not in gone]
+            return bool(removed)
+
+        self._change(_fn)
+        return removed
+
     def claim_next(self, *, resume: bool, skip: frozenset[str] = frozenset()) -> Claim | None:
         """Claim the next eligible task, highest priority first, in one locked change: it moves
         to ``running`` and is handed back in the ``Claim``."""

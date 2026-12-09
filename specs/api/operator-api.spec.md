@@ -346,6 +346,13 @@ when nothing changed. `status` and `externalRef` filter that changed set. A curs
 `400` with `code: bad_cursor`. Without `updatedSince` the body is the plain `{"tasks": [...]}`
 (`serve-read-api.spec.md` "Task cursor").
 
+A task stays listed until the operator sets `TASK_RETENTION_DAYS` (unset by default: never): the
+sweep of `docket start` and `docket task prune --traces` then delete a terminal task, and its
+worktree, once its `completedAt` is older than that many days, and it is no longer listed.
+Because a plan of record follows the queue by `updatedSince`, the setting is off by default; a
+deletion raises no `rev`, so a plan of record must have read a task's final state before the
+window ends (`trace-store.spec.md` requirement 17b).
+
 `POST .../cancel` (`200`): `{"ok": true, "task": "...", "status": "cancelled"}`.
 `POST .../retry` (`200`): `{"ok": true, "task": "...", "status": "pending"}`.
 

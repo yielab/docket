@@ -236,16 +236,16 @@ Example: docket task trace task-04ff --tail
 
 - `--yes` — Confirm --force without asking
 
-- `--traces` — Also expire old traces and run records
+- `--traces` — Also expire old traces, run records, sessions and task records
 
 - `--days` — Retention window for --traces
 
 - `--pod`, `-p` — Pod name; default: DOCKET_POD, then the pod whose codebase contains the current directory
 
 
-Remove finished tasks' worktrees; with --traces, also expire old traces and run records.
+Remove finished tasks' worktrees; with --traces, also expire old traces, run records and sessions.
 
-A dirty worktree or unmerged branch is kept unless --force.
+A dirty worktree or unmerged branch is kept unless --force. --traces also deletes finished task records past TASK_RETENTION_DAYS when it is set.
 
 Example: docket task prune --dry-run
 
@@ -1878,7 +1878,8 @@ No command emits any other exit code today.
 | `METRICS_WINDOW` | Rolling terminal-session count for `docket status` | `50` |
 | `RUNAWAY_TURNS_THRESHOLD` | Past this many turns, `docket setup` flags a session as runaway | `200` |
 | `DOCKET_KEY_MAX_AGE_DAYS` | `docket setup --fix`'s key-hygiene report flags a stored secret STALE past this age — a rotation nudge, never an expiry | `90` |
-| `TRACE_RETENTION_DAYS` | How long a terminated trace file survives before `docket task prune --traces` deletes it | `30` |
+| `TRACE_RETENTION_DAYS` | How long a terminated trace file survives before `docket task prune --traces` deletes it, and the window after which a finished task's sessions are deleted | `30` |
+| `TASK_RETENTION_DAYS` | How long a finished task's record and worktree survive before the `docket start` sweep and `docket task prune --traces` delete them; unset keeps them (a plan of record follows tasks by `updatedSince`) | unset: kept |
 | `EXPORT_QUEUE_MAX` | Bound on the in-memory span queue the background exporter sender drains | `1000` |
 | `EXPORT_FLUSH_TIMEOUT_S` | Per-flush wall-clock bound for the background exporter sender | `5.0` |
 | `TEMPLATE_VERSION` | Workspace-prompt schema version; `docket setup --fix` flags older agents for rebuild past a bump | `4` |

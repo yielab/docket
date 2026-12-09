@@ -1,10 +1,10 @@
 # Trace Store Specification
 
-**Version**: 6.1.1
+**Version**: 6.2.0
 **Status**: Implemented and live. Every component that traces writes through `trace_event` into
 one append-only JSONL file per session; the periodic sweep of `docket start` closes stale traces
 and expires old ones.
-**Last Updated**: 2026-11-07
+**Last Updated**: 2026-12-09
 
 ## Purpose
 
@@ -154,6 +154,26 @@ This specification does NOT cover:
     files directly inside a pod's `cache/artifacts` directory, and counts their bytes as reclaimed.
 17. `expire_old_traces(dry_run=True)` **MUST** report exactly what a real run would delete
     (`TraceExpiryReport.expired`) without deleting anything.
+17a. `purge_task_sessions` (`tasks/application/retention.py`) **MUST** delete the session
+    directories (`session-history.spec.md`) of a task that is terminal (`done`, `failed` or
+    `cancelled`) and whose `completedAt` is older than the same retention window
+    (`TRACE_RETENTION_DAYS`, or the `retention_s` the caller passes). A session of a task that is
+    not terminal, of a `failed` task `dispatch --resume` would still claim, of a task whose
+    `completedAt` is absent or unparseable, and a session whose key names no task (a direct
+    `docket run` conversation, an operator chat) **MUST** be kept regardless of age. Age counts
+    from when the task ended, not from when its session was last written. It runs on every
+    periodic sweep of `docket start` and, scoped to one pod, through `docket task prune --traces`
+    (`--days` sets the window); `dry_run=True` **MUST** count exactly what a real run deletes and
+    delete nothing.
+17b. `purge_task_records` **MUST** delete a task record of the same kind (terminal, resumable
+    failures excepted, `completedAt` older than the window) only when `TASK_RETENTION_DAYS` is
+    set, and **MUST** delete nothing when it is unset (the default: a plan of record reads tasks
+    by `updatedSince`, so a record is never dropped on docket's own initiative). Deleting a
+    record goes through the task repository, also removes the task's worktree
+    (`worktree_prune.prune_task_worktree`, forced; an unmerged branch stays) and the task's
+    session directories, and the task is no longer listed by `GET /tasks/<pod>`. The periodic
+    sweep and `docket task prune --traces` run it; `--days` does not change its window.
+    `dry_run=True` counts what a real run deletes and deletes nothing. `audit.log` is never swept.
 
 ### Task attribution
 
@@ -380,7 +400,10 @@ class TerminalOutcomes:             # frozen
 
 ```text
 TRACES_DIR              default $DOCKET_HOME/traces
-TRACE_RETENTION_DAYS    default 30      (retention window = days * 86400 seconds)
+TRACE_RETENTION_DAYS    default 30      (retention window = days * 86400 seconds; also the window
+                                 of requirement 17a's session purge)
+TASK_RETENTION_DAYS     unset: keep     (requirement 17b: an integer; terminal task records and their
+                                 worktrees older than this are deleted; 0 deletes every terminal one)
 SESSION_TIMEOUT         default 3600    (seconds before an open trace counts as stale)
 CONTEXT_BYTES_PER_TOKEN default 4       (divisor of requirement 28's estTokens; at least 1)
 METRICS_WINDOW          default 50      (requirement 37's window for docket status)
@@ -457,8 +480,10 @@ store never carries a dollar figure (see `agent-loop.spec.md` requirement 71).
 - `src/docket/observability/figures.py`: `cache_hit`, `fold_cache_hits`, `CacheFigures`,
   `CacheTotals`, `recorded_cache_figures`, `tokens_per_accepted_task` (requirements 39-40),
   `Ratio`, `TaskOutcome`, `WorkFigures`, `recorded_work_figures` (requirement 41)
+- `src/docket/tasks/application/retention.py`: `purge_task_sessions`, `purge_task_records`
+  (requirements 17a-17b); `src/docket/kernel/ids.py`: `parse_step_session_key`
 - `src/docket/kernel/home.py`: the `Home` members `traces_dir`, `trace_retention_days`,
-  `trace_retention_s`, `session_timeout`, `context_bytes_per_token`, `metrics_window`
+  `trace_retention_s`, `task_retention_days`, `task_retention_s`, `session_timeout`, `context_bytes_per_token`, `metrics_window`
 - `src/docket/platform/process.py`: `no_trace` (`DOCKET_NO_TRACE`, read live)
 - `src/docket/governance/secrets.py`: `secret_values` (the stored values requirement 8 scrubs)
 - `src/docket/agent/loop.py`: the `llm_call` and `tool_result` payload builders

@@ -43,7 +43,10 @@ def _worktree_owner(project: str, wt_dir: str) -> tuple[str, str] | None:
     return None
 
 
-def _prune_one(project: str, task: TaskRecord, *, force: bool, dry_run: bool) -> WorktreePruneEntry:
+def prune_task_worktree(
+    project: str, task: TaskRecord, *, force: bool, dry_run: bool
+) -> WorktreePruneEntry:
+    """Remove *task*'s worktree and, when merged, its branch: see ``prune_task_worktrees``."""
     task_id = task.id
     wt_dir = task.worktree_dir
 
@@ -116,7 +119,7 @@ def prune_task_worktrees(
                 )
             )
             continue
-        entries.append(_prune_one(project, task, force=force, dry_run=dry_run))
+        entries.append(prune_task_worktree(project, task, force=force, dry_run=dry_run))
     pruned = {e.task_id for e in entries if e.action == "removed"}
     if pruned:
         stamp = _clock.iso()

@@ -36,6 +36,7 @@ from docket.interfaces.cli.commands.task_render import (
 from docket.interfaces.cli.render import ui
 from docket.kernel import brief as _brief
 from docket.kernel.errors import DispatchError, DocketError
+from docket.kernel.home import current_home
 from docket.kernel.operator_contract import EscalationView, is_escalation_id
 from docket.observability import trace as _trace
 from docket.operator import escalation_view, escalation_views
@@ -44,6 +45,7 @@ from docket.tasks.application import corrections as _corrections
 from docket.tasks.application import evidence as _evidence
 from docket.tasks.application import lifecycle as _lifecycle
 from docket.tasks.application import queue as _queue
+from docket.tasks.application import retention as _retention
 from docket.tasks.application import runs as _runs
 from docket.tasks.application import worktree_prune as _worktree_prune
 from docket.tasks.application.escalations import resolve
@@ -366,6 +368,13 @@ def _prune_records(project: str, days: int | None, dry_run: bool) -> None:
     ui.info(f"{'Would remove' if dry_run else 'Removed'} {removed} terminal run record(s).")
     settled = prune_settled_escalations(retention_s=retention_s, dry_run=dry_run)
     ui.info(f"{'Would remove' if dry_run else 'Removed'} {settled} settled escalation record(s).")
+    sessions = _retention.purge_task_sessions(project, retention_s=retention_s, dry_run=dry_run)
+    ui.info(f"{'Would delete' if dry_run else 'Deleted'} {sessions} session(s) of finished tasks.")
+    if current_home().task_retention_s is None:
+        ui.info("Task records kept: TASK_RETENTION_DAYS is not set.")
+        return
+    records = _retention.purge_task_records(project, dry_run=dry_run)
+    ui.info(f"{'Would remove' if dry_run else 'Removed'} {records} task record(s).")
 
 
 @task_app.command("prune")
@@ -373,13 +382,16 @@ def cmd_prune(
     dry_run: bool = typer.Option(False, "--dry-run", help="Report and change nothing"),
     force: bool = typer.Option(False, "--force", help="Remove dirty worktrees too"),
     yes: bool = typer.Option(False, "--yes", help="Confirm --force without asking"),
-    traces: bool = typer.Option(False, "--traces", help="Also expire old traces and run records"),
+    traces: bool = typer.Option(
+        False, "--traces", help="Also expire old traces, run records, sessions and task records"
+    ),
     days: int | None = typer.Option(None, "--days", min=0, help="Retention window for --traces"),
     pod: str | None = pod_option(),
 ) -> None:
-    """Remove finished tasks' worktrees; with --traces, also expire old traces and run records.
+    """Remove finished tasks' worktrees; with --traces, also expire old traces, run records and sessions.
 
-    A dirty worktree or unmerged branch is kept unless --force.
+    A dirty worktree or unmerged branch is kept unless --force. --traces also deletes finished
+    task records past TASK_RETENTION_DAYS when it is set.
 
     Example: docket task prune --dry-run
     """

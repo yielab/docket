@@ -131,6 +131,12 @@ def test_retries_per_role_fall_back_to_the_default() -> None:
     }
 
 
+def test_task_records_are_kept_unless_a_window_is_set() -> None:
+    assert Home.from_environ({}).task_retention_s is None
+    assert Home.from_environ({"TASK_RETENTION_DAYS": "7"}).task_retention_s == 7 * 86400
+    assert Home.from_environ({"TASK_RETENTION_DAYS": "0"}).task_retention_s == 0
+
+
 def test_two_homes_nest_and_restore(tmp_path: Path) -> None:
     a, b = Home(root=tmp_path / "a"), Home(root=tmp_path / "b")
     with use_home(a):
