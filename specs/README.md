@@ -103,34 +103,34 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 | Config Format | 2.16.0 | Implemented |
 | Cost Tracking | 2.2.2 | Implemented, recorded dollars unavailable |
 | Linear Client | 1.2.0 | Implemented; run once on a real workspace (2026-11-29), the rate-limit reply not run |
-| Model Profiles | 7.8.0 | Complete |
+| Model Profiles | 7.9.0 | Complete |
 | Observability Export | 3.3.0 | Implemented and live |
 | Pipeline Format | 4.11.0 | Implemented |
 | Pod Blueprints | 4.22.0 | Implemented |
 | Pod Dispatch | 13.9.0 | Implemented |
 | Role Archetypes | 5.16.0 | Implemented |
-| Security Gates | 3.29.0 | Implemented (gate always on; init turns isolation on where a backend is detected) |
+| Security Gates | 3.30.0 | Implemented (gate always on; init turns isolation on where a backend is detected) |
 | Service Client | 1.5.1 | Implemented in part (the document, the tools, the call, the writes handling and the OpenAPI 3 or 2 import; not proven against a real service) |
 | Pod Records | 1.11.0 | Implemented in part (the store, the document, the CLI, the agent tools and the two HTTP read routes; not proven against a live model) |
-| Session History | 1.24.0 | Implemented and live |
+| Session History | 1.25.0 | Implemented and live |
 | Session Scoping | 4.0.1 | Complete |
 | Telegram Integration | 5.0.1 | Implemented |
-| Trace Store | 6.1.1 | Implemented and live |
+| Trace Store | 6.2.0 | Implemented and live |
 | Workspace Structure | 4.4.0 | Complete |
-| CLI Interface | 5.25.2 | Complete |
+| CLI Interface | 5.26.0 | Complete |
 | MCP Client | 3.3.1 | Implemented and wired to the live turn path |
 | Runtime Library | 3.0.0 | Implemented (artifact-tested; **not published to any index**) |
 | MCP Server | 3.0.1 | Implemented |
-| CLI JSON Shapes | 6.0.3 | Complete |
+| CLI JSON Shapes | 6.1.0 | Complete |
 | docket-meta schema | 6.0.0 | Complete |
 | Docket Store | 3.5.0 | Implemented |
-| Operator API | 7.32.0 | Implemented (Phase 43, ADR 0027) |
+| Operator API | 7.34.0 | Implemented (Phase 43, ADR 0027) |
 | A2a Binding | 1.3.2 | Implemented |
 | Serve Read API | 6.10.1 | Stable |
 | Input Validation | 2.2.0 | Implemented |
 | Test Framework | 5.12.0 | Active |
 | Starter Journey | 2.1.0 | Implemented |
-| Operator Loop | 3.7.4 | Implemented |
+| Operator Loop | 3.8.0 | Implemented |
 | User Stories | 2.3.1 | Active |
 
 ## Tools
