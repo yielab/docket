@@ -40,3 +40,9 @@ def test_custom_headers_pass_and_reserved_ones_are_refused_whatever_their_case()
     for name in ("Authorization", " content-type ", "ACCEPT"):
         with pytest.raises(InvalidInput, match="reserved header name"):
             documents.reject_reserved_headers({name: "x"})
+
+
+def test_the_task_and_step_headers_are_reserved_whatever_their_case() -> None:
+    for name in ("X-Docket-Task", "x-docket-step", " X-DOCKET-TASK "):
+        with pytest.raises(InvalidInput, match="reserved header name"):
+            documents.reject_reserved_headers({name: "x"})

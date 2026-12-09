@@ -30,7 +30,15 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from docket.agent import ports as _ports
-from docket.agent.ports import ChatMessage, ChatResponse, Endpoint, ModelLimits, ToolSpec
+from docket.agent.ports import (
+    STEP_HEADER,
+    TASK_HEADER,
+    ChatMessage,
+    ChatResponse,
+    Endpoint,
+    ModelLimits,
+    ToolSpec,
+)
 from docket.kernel import clock as _clock
 from docket.models.adapters import anthropic_wire as _anthropic_wire
 from docket.models.adapters import openai_wire as _openai_wire
@@ -86,10 +94,24 @@ class OpenAIChatClient:
     when the wire links requests; ``DocketDriver`` builds one per turn.
     """
 
-    def __init__(self, endpoint: Endpoint, dialect: str = "openai-chat") -> None:
+    def __init__(
+        self,
+        endpoint: Endpoint,
+        dialect: str = "openai-chat",
+        task: tuple[str, str] | None = None,
+    ) -> None:
         self.endpoint = endpoint
+        self._dialect = dialect
         self._wire = _DIALECTS[dialect]
+        self._task = task
         self._previous_id: str | None = None
+
+    def for_task(self, task_id: str, step_id: str) -> OpenAIChatClient:
+        """A client over the same endpoint whose chat requests name *task_id* and *step_id* when
+        the endpoint's document opted in (``taskHeaders``); with no *task_id* it is unbound."""
+        return OpenAIChatClient(
+            self.endpoint, self._dialect, (task_id, step_id) if task_id else None
+        )
 
     @property
     def url(self) -> str:
@@ -133,6 +155,11 @@ class OpenAIChatClient:
         elif self.endpoint.auth_type == "header" and self.endpoint.api_key:
             headers[self.endpoint.auth_header] = self.endpoint.api_key
         headers.update(self.endpoint.headers)
+        if self.endpoint.task_headers and self._task is not None:
+            task_id, step_id = self._task
+            headers[TASK_HEADER] = task_id
+            if step_id:
+                headers[STEP_HEADER] = step_id
         return headers
 
     def complete(

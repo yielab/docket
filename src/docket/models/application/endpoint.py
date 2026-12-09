@@ -123,4 +123,5 @@ def endpoint_from_spec(spec: ProviderSpec, provider: str, model_id: str, api_key
         auth_type=spec.auth.type,
         auth_header=spec.auth.header,
         headers=tuple(spec.headers.items()),
+        task_headers=spec.task_headers,
     )

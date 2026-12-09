@@ -1,9 +1,9 @@
 # Model Policy Specification
 
-**Version**: 7.8.0
+**Version**: 7.9.0
 **Status**: Complete. A pipeline step's `model:` sits above the role policy for one hop and is
 never persisted (see "Where a member's model comes from" requirement 3).
-**Last Updated**: 2026-11-29
+**Last Updated**: 2026-12-09
 
 ## Purpose
 
@@ -293,7 +293,7 @@ directly — see "Provider catalog" below.
    bearer|header|none` plus `credentials`, a list of names — never values, and `header`, the
    request header name a `type: header` credential rides on — required exactly when `type` is
    `header`), `headers` (a map of additional static header names to values sent verbatim on
-   every request), `local`, `credentialPrefix` (a credential-format hint `setup provider add`
+   every request), `taskHeaders` (a boolean, default `false`, requirement 6), `local`, `credentialPrefix` (a credential-format hint `setup provider add`
    warns against, optional),
    `models[]` (`id`, optional declared `contextWindow`/`maxTokens`; no built-in document declares a limit; a document
    carries no rate), `presets[]` (`name`, `ranks: {economy, standard,
@@ -302,8 +302,9 @@ directly — see "Provider catalog" below.
    an unreadable file, bad YAML, a missing `kind`/`name`, an unknown `dialect`/`auth.type`, a
    credential count that does not match the `auth.type` (`header` requires at least one
    credential name, the same rule as `bearer`; `none` accepts none), a `headers` key that names
-   `Authorization`, `Content-Type` or `Accept` (case-insensitive — docket sends these itself and
-   refuses a document that tries to override them).
+   `Authorization`, `Content-Type`, `Accept`, `X-Docket-Task` or `X-Docket-Step`
+   (case-insensitive — docket sends these itself and refuses a document that tries to override
+   them).
 2. The catalog **MUST** merge two scopes, nearest-wins by name: **built-in** (the documents
    shipped in the wheel — `anthropic`, `openai`, `google`, `openrouter`, `ai-gateway`, `groq`,
    `mistral`, `deepseek`, `xai`, `cerebras`, `together`, `local`, `ollama`, `lmstudio`) and
@@ -356,6 +357,12 @@ directly — see "Provider catalog" below.
    multi-workspace Anthropic key's `anthropic-workspace-id` without a second adapter (ADR 0011).
    A `bearer`-auth document's request headers **MUST** stay byte-identical to a provider absent
    from the catalog. The `/models` probe sends the same headers.
+   A document with `taskHeaders: true` **MUST** make `resolve_endpoint` set `Endpoint.task_headers`,
+   and the chat client of a hop **MUST** then send `X-Docket-Task: <task id>` and, when the hop
+   names a step, `X-Docket-Step: <step id>` on every chat request, on both dialects (the one
+   client builds the headers). The hop binds the two ids to its backend with `for_task`
+   (`TaskBindable`). With the field absent or `false`, with no task (a chat outside a hop), and on
+   the `/models` probe, neither header is sent. No request body changes.
 7. **Observability.** `docket pod show <member> --json` **MUST** report, for the agent's
    resolved model, the provider's name, catalog scope (`"built-in"` / `"global"` / `""` when the
    provider is absent from the catalog), `dialect`, `baseUrl`, the resolved credential's name and

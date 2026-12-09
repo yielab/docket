@@ -120,9 +120,16 @@ dialect: openai-chat
 baseUrl: https://example.invalid/v1
 auth: {type: bearer, credentials: [MY_PROVIDER_API_KEY]}   # bearer | header | none; names only
 headers: {X-Team: research}                                # optional static headers
+taskHeaders: true                                          # optional; name the task and step
 models:
   - {id: creator/model-id, contextWindow: 200000, maxTokens: 8192}
 ```
+
+**Task headers.** With `taskHeaders: true`, every chat request a hop sends to this provider carries
+`X-Docket-Task: <task id>` and `X-Docket-Step: <step id>`, on both dialects, so a gateway can
+attribute each call to the task as it happens. It is off by default, a chat outside a task and the
+`/models` probe send neither, and the request body does not change. `headers` may not name either
+of the two.
 
 **Model limits.** `--ctx` and `--max-tokens` (or `contextWindow` and `maxTokens`) are the limits
 docket checks a request against before sending it. A limit you leave out is taken from what the
@@ -171,7 +178,7 @@ docket:
 - sends non-streaming requests with ordinary function tools;
 - records the prompt, completion and cache-read tokens the endpoint reports;
 - does not send Responses API fields, gateway routing or provider options, or vendor headers beyond
-  a document's own `auth` header and `headers`;
+  a document's own `auth` header, `headers` and, with `taskHeaders`, the task and step ids;
 - does not check a model id against a remote catalog: the ids are the ones the document declares,
   and `/models` supplies only the limits it publishes;
 - retries timeouts, transport errors and HTTP 408, 409, 425, 429, 500, 502, 503, 504 and 529 itself, outside any

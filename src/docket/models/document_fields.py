@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import re
 
+from docket.agent.ports import STEP_HEADER, TASK_HEADER
 from docket.kernel.errors import InvalidInput
 
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 _CREDENTIAL_NAME_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
 _CREDENTIAL_VALUE_RE = re.compile(r"^[A-Za-z0-9/_\-+.]{20,}$")
-_RESERVED_HEADERS = frozenset({"authorization", "content-type", "accept"})
+_RESERVED_HEADERS = frozenset(
+    {"authorization", "content-type", "accept", TASK_HEADER.lower(), STEP_HEADER.lower()}
+)
 
 
 def check_name(value: str, what: str) -> str:
@@ -44,6 +47,7 @@ def reject_reserved_headers(value: dict[str, str]) -> dict[str, str]:
         if key.strip().lower() in _RESERVED_HEADERS:
             raise InvalidInput(
                 f"'{key}' is a reserved header name "
-                "(authorization, content-type, accept are sent by docket itself)"
+                "(authorization, content-type, accept, x-docket-task and x-docket-step "
+                "are sent by docket itself)"
             )
     return value

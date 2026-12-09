@@ -198,6 +198,7 @@ class ProviderSpec(BaseModel):
     models: list[ModelRow] = Field(default_factory=list)
     presets: list[Preset] = Field(default_factory=list)
     headers: dict[str, str] = Field(default_factory=dict)
+    task_headers: bool = Field(False, alias="taskHeaders")
     note: str = ""
     profile: ProfileName | None = None
     sampling: Sampling | None = None

@@ -201,6 +201,10 @@ DOCKET_HOP_REQUEST_RETRIES = "DOCKET_HOP_REQUEST_RETRIES"
 # The id of the pipeline step the hop runs; popped by DocketDriver into ``ToolContext.step_id``,
 # where a service tool reads it for its idempotency key.
 DOCKET_HOP_STEP = "DOCKET_HOP_STEP"
+# The request headers that name a task and a step to the service or model endpoint a hop calls;
+# a document's static ``headers`` may not name either (``models/document_fields.py``).
+TASK_HEADER = "X-Docket-Task"
+STEP_HEADER = "X-Docket-Step"
 
 
 @dataclass
@@ -671,7 +675,8 @@ class ModelLimits:
 class Endpoint:
     """Where to send an exchange, and as whom. ``api_key`` is never logged. ``auth_type``/
     ``auth_header`` say how it rides the wire (bearer, a named header, or none); ``headers``
-    are additional static headers sent verbatim, as a tuple of pairs to stay hashable."""
+    are static headers sent verbatim (a tuple of pairs, to stay hashable); ``task_headers`` has a
+    client bound to a task name it and its step."""
 
     base_url: str
     model_id: str
@@ -683,6 +688,7 @@ class Endpoint:
     auth_type: Literal["bearer", "header", "none"] = "bearer"
     auth_header: str = ""
     headers: tuple[tuple[str, str], ...] = ()
+    task_headers: bool = False
 
 
 @runtime_checkable
@@ -705,6 +711,17 @@ class ChatBackend(Protocol):
         """Send *messages* (plus any advertised *tools*) and return the reply. *top_p* and
         *temperature* are sent only when given; a *tool_choice* names the one tool the model must
         call, and ``None`` leaves the choice to the model."""
+        ...
+
+
+@runtime_checkable
+class TaskBindable(Protocol):
+    """A ``ChatBackend`` that can name the task and step it serves to its endpoint; a hop binds
+    its ids once, when it builds the backend."""
+
+    def for_task(self, task_id: str, step_id: str) -> ChatBackend:
+        """A backend like this one whose requests carry *task_id* and *step_id* (an empty
+        *step_id* is not sent)."""
         ...
 
 

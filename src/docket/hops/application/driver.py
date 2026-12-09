@@ -39,6 +39,7 @@ from docket.agent.ports import (
     ChatBackend,
     DriverCapabilities,
     SessionSummary,
+    TaskBindable,
     TurnResult,
     UsageDay,
     UsageReport,
@@ -123,6 +124,15 @@ def _end_hop_tools(ctx: ToolContext) -> None:
     """Stop what the hop left running: background processes, then open MCP sessions."""
     background.stop_all(ctx.processes, ctx.on_process, reason="turn_end")
     ctx.mcp_sessions.close_all(ctx.on_process, reason="turn_end")
+
+
+def _for_task(
+    backend: ChatBackend | None, task_id: str | None, env: dict[str, str] | None
+) -> ChatBackend | None:
+    """*backend* bound to *task_id* and the hop's step when it can name them; else unchanged."""
+    if task_id and isinstance(backend, TaskBindable):
+        return backend.for_task(task_id, (env or {}).get(DOCKET_HOP_STEP, ""))
+    return backend
 
 
 @dataclass
@@ -210,7 +220,7 @@ class DocketDriver:
         want_sandbox, network_allowed = resolve_posture(agent_id, meta.role, env)
         effective_model = model or meta.model or current_home().default_model
         profile = resolve_profile(effective_model)
-        backend = self.backend_factory(effective_model)
+        backend = _for_task(self.backend_factory(effective_model), trace_task_id, env)
         if backend is None:
             return TurnResult(
                 False,

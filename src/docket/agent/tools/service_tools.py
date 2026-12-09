@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
+from docket.agent.ports import TASK_HEADER
 from docket.agent.tools.registry import Tool, ToolContext, ToolRegistry
 from docket.kernel.errors import InvalidInput
 from docket.kernel.service import Operation, OperationParam, ServiceConfig, service_tool_name
@@ -26,7 +27,6 @@ from docket.platform import ServiceRequest, call_operation
 __all__ = ["ResolvedService", "ServiceLoadResult", "load_service_tools"]
 
 _BAD_REQUEST = "service_bad_request"
-_TASK_HEADER = "X-Docket-Task"
 _KEY_DIGITS = 32
 CallFn = Callable[[ServiceRequest], ToolOutcome]
 
@@ -128,7 +128,7 @@ def _identified(
         headers[name] = value
 
     if ctx.task_id:
-        put(_TASK_HEADER, ctx.task_id)
+        put(TASK_HEADER, ctx.task_id)
     if operation.access == "send" and service.config.idempotencyHeader:
         identity = [
             ctx.task_id,
