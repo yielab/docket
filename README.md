@@ -108,6 +108,9 @@ pod names. A team that works in a folder reads any public host while the jail ru
 reads only the hosts you allow, and a private address is always refused. A `fetch` whose URL
 carries a value the team read from the folder asks you first. Web search is a declared
 service too: `docket setup search searxng` gives a pod's researchers a local SearXNG to query.
+A team that works in a folder can give each task a folder of its own (`taskFolder: own`, with the
+jail on) and keep no memory between tasks (`memory: off`); a rule can compare an argument of a
+call (`when.args`), and a task can shorten the deadline of its own approvals.
 
 ## What a team can do
 
@@ -116,7 +119,7 @@ A pod does not have to work on code. `docket init --blueprint <shape>` creates o
 | Shape | Team | Flow | Status |
 | --- | --- | --- | --- |
 | `build` | Lead, Implementer, Reviewer | plan → change on a branch behind your tests → review | ✔ run end to end on real repositories |
-| `respond` | Lead, Researcher, Writer, Reviewer, Actor | intake → research → draft → review → send | ◐ approve-and-send-once ran against a local model; no real external service yet |
+| `respond` | Lead, Researcher, Writer, Reviewer, Actor | intake → research → draft → review → send | ◐ approve-and-send-once ran on a hosted model against a stand-in service on loopback; no real external service yet |
 | `operate` | Lead, Monitor, Operator, Reviewer | watch → propose (approval) → act → review | ○ shape only, not run against a real system |
 | `routine` | Lead, Analyst, Writer, Reviewer | compile → draft → review, on a schedule | ✔ ran against the real Hacker News search API |
 

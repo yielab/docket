@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A provider document with `taskHeaders: true` sends the task and the step to the model endpoint as
+  `X-Docket-Task` and `X-Docket-Step` (off by default).
+- A task's `escalationExpiryMinutes` shortens the deadline of its approvals and questions; the pod's
+  window stays the ceiling.
+- A policy compares a call's argument: `when.args` with `eq`, `ne`, `gt`, `gte`, `lt`, `lte` and
+  `in` over a dotted path. A number operator on a value that is not a number blocks.
+- `docket pod set taskFolder own`: a folder pod gives each task its own folder, removed when the task
+  ends, and the jail keeps the other tasks out of it. Refused unless the jail is on.
+- `docket pod set memory off`: nothing is recorded from a task and no memory section is composed.
+- The service sweep and `docket task prune` delete the session of a finished task past the trace
+  window; `TASK_RETENTION_DAYS` (unset keeps) deletes finished task records with their worktree.
+
+### Fixed
+
+- `docket task retry` ran the step after a hop whose gate had failed, so a task could end `done`
+  past a failed verify command or a Reviewer's rejection. The retry now re-runs the failed step with
+  the gate's output (`gateFailed` on the hop).
+- The console script's usage line says `docket`, not `python -m docket`.
+
 ## [0.3.0-beta.1] - 2026-12-01
 
 The largest change since the first beta, so the minor version moves. `0.2.0-beta.5` and

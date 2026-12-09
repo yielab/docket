@@ -1102,5 +1102,13 @@
     "heading": "PHASE 83 CLOSED 2026-11-30 — a resumed task's next ask parks (one card)",
     "bytes": 2048,
     "sha256": "a820e3622e82ca1aafa6a40ffb8a1f8819d88837195b95b1a02df250fc5ae033"
+  },
+  {
+    "source": "TODO.md",
+    "dest": "docs/cycles-ended/todo-waves.md",
+    "level": 2,
+    "heading": "◇ PHASE 84 CLOSED 2026-12-09 — a product's background agents (D-96 accepted 2026-12-09; seven cards done and one deferred)",
+    "bytes": 15250,
+    "sha256": "10b2cdd4ef7a66619fedb183ed39c14d26ac7bb8b3bd05faa8693e597d455626"
   }
 ]

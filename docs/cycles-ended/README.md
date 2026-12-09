@@ -12,7 +12,7 @@ uv run python scripts/maint/split_board.py check docs/cycles-ended/manifest.json
 <!-- archive-index:begin -->
 | File | Holds |
 |---|---|
-| [todo-waves.md](todo-waves.md) | Closed board sections: waves, phase boards and registers (110 archived) |
+| [todo-waves.md](todo-waves.md) | Closed board sections: waves, phase boards and registers (111 archived) |
 | [roadmap-phases.md](roadmap-phases.md) | Completed-initiative and phase records (26 archived) |
 | [roadmap-changelog.md](roadmap-changelog.md) | The roadmap decision changelog (new entries go under its live heading) (1 archived) |
 | [roadmap-decisions.md](roadmap-decisions.md) | archived sections (1 archived) |
@@ -22,6 +22,7 @@ uv run python scripts/maint/split_board.py check docs/cycles-ended/manifest.json
 
 | Date | Section | File | Bytes |
 |---|---|---|---|
+| 2026-12-09 | ◇ PHASE 84 CLOSED 2026-12-09 — a product's background agents (D-96 accepted 2026-12-09; seven cards done and one deferred) | `todo-waves.md` | 15,250 |
 | 2026-11-30 | PHASE 80 CLOSED 2026-11-30 — the jail is measured by direct orders (one card) | `todo-waves.md` | 4,617 |
 | 2026-11-30 | PHASE 81 CLOSED 2026-11-30 — a command step's change reaches the next hop (one card) | `todo-waves.md` | 3,113 |
 | 2026-11-30 | PHASE 82 CLOSED 2026-11-30 — a fetch that carries what the team read asks (one card) | `todo-waves.md` | 2,947 |
