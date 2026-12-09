@@ -174,7 +174,7 @@
 
 ### P84-4 — A workdir pod can give each task its own folder
 
-**Status:** IN-PROGRESS (@sonnet-p84-4) · **Model:** Sonnet · **Size:** M · **After:** P84-2 (both touch `compose.py`)
+**Status:** DONE 2026-12-09 (`cf5c6367`; pod-dispatch 13.11.0, pod-blueprints 4.23.0, docket-meta 6.1.0, cli-json-shapes 6.2.0; the oracle runs under the real Landlock jail) · **Model:** Sonnet · **Size:** M · **After:** P84-2 (both touch `compose.py`)
 - **Today:** a `workdir` pod's folder is shared by every task and never prepared per task
   (`specs/functional/pod-blueprints.spec.md` §2, "shared"; `pod-dispatch.spec.md` "Task worktrees": none for
   `workdir`). Sessions are already keyed per task. Task `deniedTools` exist; nothing separates folders.
@@ -193,7 +193,7 @@
 
 ### P84-5 — A pod can turn its memory off
 
-**Status:** TODO · **Model:** Sonnet · **Size:** S · **After:** P84-4
+**Status:** IN-PROGRESS (@sonnet-p84-5) · **Model:** Sonnet · **Size:** S · **After:** P84-4
 - **Today:** a hop's `## Memory` lines become pod memory entries (`teams/memory.py:156`), and the pod's memory
   section reaches every later task's prompt (`teams/identity.py:505`). There is no switch.
 - **Goal:** pod setting `memory: off`: nothing is recorded from a task, no memory section is composed, and the role

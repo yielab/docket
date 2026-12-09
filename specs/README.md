@@ -121,8 +121,8 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 | MCP Client | 3.3.1 | Implemented and wired to the live turn path |
 | Runtime Library | 3.0.0 | Implemented (artifact-tested; **not published to any index**) |
 | MCP Server | 3.0.1 | Implemented |
-| CLI JSON Shapes | 6.2.0 | Complete |
-| docket-meta schema | 6.1.0 | Complete |
+| CLI JSON Shapes | 6.3.0 | Complete |
+| docket-meta schema | 6.2.0 | Complete |
 | Docket Store | 3.5.0 | Implemented |
 | Operator API | 7.34.0 | Implemented (Phase 43, ADR 0027) |
 | A2a Binding | 1.3.2 | Implemented |
@@ -130,7 +130,7 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 | Input Validation | 2.2.0 | Implemented |
 | Test Framework | 5.12.0 | Active |
 | Starter Journey | 2.1.0 | Implemented |
-| Operator Loop | 3.8.0 | Implemented |
+| Operator Loop | 3.9.0 | Implemented |
 | User Stories | 2.3.1 | Active |
 
 ## Tools
