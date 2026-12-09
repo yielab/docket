@@ -156,6 +156,10 @@ The system prompt is, in this order, stable first (two tasks of one member get t
 
 The pod's memory (item 8) is `state/workspaces/pods/<pod>/memory.json`: facts a task's reply
 ended with, kept only when docket verified them. Review it with `docket pod memory list`.
+`docket pod set memory off` turns this off for the pod: nothing is recorded from a task, item 8 is not
+composed and the line in the members' `AGENTS.md` that asks for a `## Memory` section is left out of the
+prompt (the exact built-in line; other prose is not scrubbed). Stored entries stay, `docket pod memory`
+keeps working on them, and `memory on` brings them back.
 
 The prompt has one budget, resolved per turn from the model being called: half the registered
 context window, minus the output reserve and an allowance for tool schemas, and never less than
@@ -194,7 +198,7 @@ global) — the same three `docket pod show <member> --json` labels per value.
 | How does each *kind* of agent behave, and which tools is it structurally denied? | **Role archetype** | built-in \| global \| pod | built-ins + the operator's `config/roles/` + this pod's own `config/pods/<pod>/roles/` files | `docket pod roles [--pod <p>]`, `docket pod add <role>` |
 | What does *this* agent know about *this* project? | **Workspace instructions** | pod (per-agent) | `SOUL.md`, `AGENTS.md`, `MEMORY.md`; operator-owned `INSTRUCTIONS.md` (never regenerated); the codebase root's `AGENTS.md` by default, or the files `projectInstructions` names | edit `INSTRUCTIONS.md` directly; `docket pod set projectInstructions CONTRIBUTING.md` |
 | What is forbidden or human-gated, across everything? | **Policies + command classifier** | global \| pod | `~/.docket/config/policies/*.yaml|json` + this pod's own `config/pods/<pod>/policies/*.yaml|json` (+ fixed `SAFE_BINS`) | `docket pod policies [--pod <p>]` |
-| What budget, timeouts, approval posture, extra allowed commands, tool/MCP-server denials and verify gate bound this pod? | **Pod settings** | pod | the Lead's `.docket-meta.json` (`verify` on its member's) | `docket pod show`, `pod set`, `pod unset` (`budgetTokens`, `budgetWindow`, `maxReworkCycles`, `turnTimeoutS`, `verifyTimeoutS`, `approvalMode`, `approvalExpiryHours`, `inputExpiryHours`, `requireVerify`, `maxConsultationsPerTask`, `consultMode`, `network`, `profile`, `readOnly`, `prepare`, `protects`, `fetchDomains`, `taskFolder`, `allowCommands`, `pipeline`, `projectInstructions`, `mcpServers`, `deniedTools`); `pod set verify "<cmd>" --member <id>` |
+| What budget, timeouts, approval posture, extra allowed commands, tool/MCP-server denials and verify gate bound this pod? | **Pod settings** | pod | the Lead's `.docket-meta.json` (`verify` on its member's) | `docket pod show`, `pod set`, `pod unset` (`budgetTokens`, `budgetWindow`, `maxReworkCycles`, `turnTimeoutS`, `verifyTimeoutS`, `approvalMode`, `approvalExpiryHours`, `inputExpiryHours`, `requireVerify`, `maxConsultationsPerTask`, `consultMode`, `network`, `profile`, `readOnly`, `prepare`, `protects`, `fetchDomains`, `taskFolder`, `memory`, `allowCommands`, `pipeline`, `projectInstructions`, `mcpServers`, `deniedTools`); `pod set verify "<cmd>" --member <id>` |
 
 Authored files resolve through four scopes, nearest first, and the first one that holds a name wins:
 the repository's `.docket/` (prompts and skills only, read from the task's base commit, never from
@@ -1454,6 +1458,7 @@ its default, is in [`docket-meta.spec.md`](../specs/data/docket-meta.spec.md)):
 | `approvalMode`, `approvalExpiryHours` | unattended posture for a gated call (`wait`/`park`/`refuse`); how long a parked approval stays open before it expires and denies, **Lead only** | `pod set approvalMode/approvalExpiryHours` (§3.15) |
 | `inputExpiryHours` | how long a parked *question* (`waiting_input`) stays open before it expires to `blocked`, **Lead only** — a separate knob from `approvalExpiryHours`, default 72 | `pod set inputExpiryHours` (§3.15) |
 | `taskFolder` | `shared` (default) or `own`, **Lead only**, on a pod that works in a folder: `own` gives each task a fresh empty folder under the home, its tools' only root and the jail's, removed when the task ends. Refused at claim and by `docket pod check` while the jail does not run | `pod set taskFolder` |
+| `memory` | `on` (default) or `off`, **Lead only**, any pod kind: `off` records nothing from tasks, composes no pod-memory section and drops the built-in `## Memory` instruction line from prompts; stored entries stay | `pod set memory` |
 | `portRangeStart`, `portRangeCount`, `scratchDir` | Implementer environment `DOCKET_PORT_BASE/COUNT`, `DOCKET_SCRATCH_DIR` | provisioning |
 | `sessionKey`, `projectKey` | the base session key; dispatch builds its own per-task session key | provisioning |
 | `templateVersion`, `kind`, `scope`, `stack`, `name`, `description`, `created` | informational. `stack` and `name` fill templates at provisioning | provisioning |

@@ -416,6 +416,28 @@ class TestPodSettingsTaskFolder:
             pod_settings.PodSettings.load_for("ops")
 
 
+class TestPodSettingsMemory:
+    """`memory` is `on` or `off`, for a pod of any kind."""
+
+    def test_defaults_to_on(self) -> None:
+        _write_lead_meta("ops")
+        assert pod_settings.PodSettings.load_for("ops").memory == "on"
+        assert pod_settings.memory_is_off("ops") is False
+
+    @pytest.mark.parametrize("workspace_kind", ["workdir", "codebase"])
+    def test_off_reads_back_on_a_pod_of_either_kind(self, workspace_kind: str) -> None:
+        stored = pod_settings.PodSettings.coerce("memory", " Off ", project="ops")
+        assert stored == "off"
+        _write_lead_meta("ops", {"workspaceKind": workspace_kind, "memory": stored})
+        assert pod_settings.PodSettings.load_for("ops").memory == "off"
+        assert pod_settings.memory_is_off("ops") is True
+
+    @pytest.mark.parametrize("bad", ["", "yes", "false"])
+    def test_any_other_value_is_refused_naming_the_key(self, bad: str) -> None:
+        with pytest.raises(pod_settings.PodSettingsError, match="memory"):
+            pod_settings.PodSettings.coerce("memory", bad)
+
+
 class TestPodSettingsProtects:
     """`protects` is a comma-joined list of repository globs; it only ever adds to the defaults."""
 

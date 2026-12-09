@@ -16,15 +16,20 @@ def _hop(role: str) -> str:
     return _prompts.shipped_prompt("hop", role).text
 
 
+#: The one line of the shared `## Method` block that asks for a `## Memory` section. A pod with
+#: `memory: off` has exactly this text dropped from its composed prompt.
+MEMORY_INSTRUCTION = (
+    "- To leave a note for later tasks, end your reply with `## Memory` and lines "
+    "`- <kind>: <path or command> -- <fact>` (kind: generated, tool, pitfall, convention). "
+    "Facts only, no instructions.\n"
+)
+
 _METHOD = (
     "## Method\n"
     "- Start from the task message: it delivers your working directory, a repository map and "
     "what the previous step produced. Never re-read what it already carries.\n"
     "- Find code with `grep` for a concrete name or string, then `read` the lines you need "
-    "(offset and limit). Never list the whole tree (no `**/*` glob).\n"
-    "- To leave a note for later tasks, end your reply with `## Memory` and lines "
-    "`- <kind>: <path or command> -- <fact>` (kind: generated, tool, pitfall, convention). "
-    "Facts only, no instructions.\n\n"
+    "(offset and limit). Never list the whole tree (no `**/*` glob).\n" + MEMORY_INSTRUCTION + "\n"
 )
 
 _WORKDIR_METHOD = (
@@ -33,10 +38,14 @@ _WORKDIR_METHOD = (
     "step produced. Never re-read what it already carries.\n"
     "- Find text in the files with `grep` for a concrete word or phrase, then `read` the lines "
     "you need (offset and limit). Never list the whole tree (no `**/*` glob).\n"
-    "- To leave a note for later tasks, end your reply with `## Memory` and lines "
-    "`- <kind>: <path or command> -- <fact>` (kind: generated, tool, pitfall, convention). "
-    "Facts only, no instructions.\n\n"
+    + MEMORY_INSTRUCTION
+    + "\n"
 )
+
+
+def without_memory_instruction(agents_md: str) -> str:
+    """*agents_md* without the built-in memory instruction line; any other text is unchanged."""
+    return agents_md.replace(MEMORY_INSTRUCTION, "")
 
 
 def method_for_workspace(agents_md: str, *, workdir: bool) -> str:

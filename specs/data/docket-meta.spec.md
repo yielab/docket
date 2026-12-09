@@ -1,6 +1,6 @@
 # Agent Metadata (.docket-meta.json) Specification
 
-**Version**: 6.1.0
+**Version**: 6.2.0
 **Status**: Complete. Every field below is written by a live path and read by one; the Lead's file
 also carries the pod's settings (see "Pod settings on the Lead"), which Phase 46 moves out.
 **Last Updated**: 2026-12-09
@@ -119,6 +119,7 @@ listed. Each write is audited (`pod.config`).
 | `protects` | comma-joined string | none | Path globs a task may not change without a person; they add to the defaults and never remove one |
 | `profile` | string | `attended` | `attended` or `lights-out`; a pod may only move toward stricter than the machine's recorded profile |
 | `taskFolder` | string | `shared` | `shared` or `own`; `own` only on a `workdir`-kind pod (refused on a pod with a codebase). `own` gives each task a fresh empty folder under the home, removed when the task ends, and refuses the task at claim, and `docket pod check`, while the jail does not run |
+| `memory` | string | `on` | `on` or `off`; `off` stops the pod recording memory from tasks, composing its memory section into prompts and telling agents to write one; stored entries stay (see operator-loop.spec.md area 5 item 12) |
 
 Four more keys are **recorded by `docket pod update`**, are never operator-settable (`docket pod
 set` and a `pod.yaml` `settings` mapping both refuse them), and are read alongside the table above:

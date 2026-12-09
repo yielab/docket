@@ -261,6 +261,10 @@
       "taskFolder": {
         "value": "shared",
         "source": "default"
+      },
+      "memory": {
+        "value": "on",
+        "source": "default"
       }
     },
     "approvalMode": {

@@ -48,6 +48,13 @@ def task_folder_is_own(project: str) -> bool:
     return str(_fleet.meta_get(member_id(project, "lead"), "taskFolder", "")).strip() == "own"
 
 
+def memory_is_off(project: str) -> bool:
+    """Whether *project* keeps no memory across tasks: its Lead's stored ``memory`` is ``off``.
+    Not a validation: a malformed value reads as ``on`` here and is refused where the settings are
+    loaded."""
+    return str(_fleet.meta_get(member_id(project, "lead"), "memory", "")).strip().lower() == "off"
+
+
 def is_task_folder(project: str, worktree_dir: str) -> bool:
     """Whether *worktree_dir*, a task's recorded worktree directory, is the task's own folder: a
     folder pod records one only for ``taskFolder: own``, every other worktree is a git checkout."""
@@ -132,6 +139,7 @@ _SETTING_FIELD_BY_ALIAS: dict[str, str] = {
     "protects": "protects",
     "fetchDomains": "fetch_domains",
     "taskFolder": "task_folder",
+    "memory": "memory",
 }
 
 # allowCommands validation: no path segment, no shell metacharacter -- this is
@@ -305,6 +313,11 @@ class PodSettings(BaseModel):
     # (``task_folder_refusal``) and a pod with no codebase (``coerce``).
     task_folder: Literal["shared", "own"] = Field("shared", alias="taskFolder")
 
+    # Whether the pod remembers across tasks ('on', today's behavior) or not ('off': nothing is
+    # recorded from a task, no memory section is composed, and the built-in instruction to write
+    # one is dropped from the prompt; ``memory.record_task_memory``, ``identity.compose_agent_prompt``).
+    memory: Literal["on", "off"] = "on"
+
     # Declaration order the CLI's ``config`` subcommand, ``load_for`` and
     # ``coerce`` all iterate, instead of a second hardcoded key list.
     KEYS: ClassVar[tuple[str, ...]] = (
@@ -331,6 +344,7 @@ class PodSettings(BaseModel):
         "protects",
         "fetchDomains",
         "taskFolder",
+        "memory",
     )
 
     # Recorded by `apply`, not operator-settable -- deliberately outside `KEYS` so every
@@ -572,6 +586,15 @@ class PodSettings(BaseModel):
         name = str(value).strip().lower()
         if name not in ("shared", "own"):
             raise InvalidInput("must be 'shared' or 'own'")
+        return name
+
+    @field_validator("memory", mode="before")
+    @classmethod
+    def _parse_memory(cls, value: Any) -> str:
+        """``on`` or ``off``."""
+        name = str(value).strip().lower()
+        if name not in ("on", "off"):
+            raise InvalidInput("must be 'on' or 'off'")
         return name
 
     @field_validator("exporters", "needs", mode="before")

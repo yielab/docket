@@ -254,6 +254,8 @@ def cmd_memory_list(
     if json_out:
         _contract.emit_json([e.to_dict() for e in entries])
         return
+    if _pod_settings.memory_is_off(project):
+        ui.dim(f"Memory is off for pod '{project}': nothing is recorded or shown to its agents.")
     if not entries:
         ui.dim(f"No memory entries in pod '{project}'.")
         return

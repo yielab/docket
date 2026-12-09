@@ -1,6 +1,6 @@
 # CLI JSON Output Shapes
 
-**Version**: 6.2.0
+**Version**: 6.3.0
 **Status**: Complete. The shapes were checked against the commands run with `--json` in a throwaway `DOCKET_HOME` and against their code; shapes that need a live run or a hand-built state (run records, pending approvals) were checked against the code alone.
 **Last Updated**: 2026-12-09
 
@@ -377,7 +377,7 @@ report does not fail.
 `settings` has one entry per pod setting: `budgetTokens`, `maxReworkCycles`, `turnTimeoutS`,
 `verifyTimeoutS`, `approvalMode`, `approvalExpiryHours`, `inputExpiryHours`, `allowCommands`,
 `pipeline`, `projectInstructions`, `mcpServers`, `deniedTools`, `requireVerify`,
-`maxConsultationsPerTask`, `consultMode`, `network`, `profile`, `readOnly`, `prepare`, `protects` and `taskFolder`.
+`maxConsultationsPerTask`, `consultMode`, `network`, `profile`, `readOnly`, `prepare`, `protects`, `taskFolder` and `memory` (`on` | `off`, default `on`).
 
 An unset `approvalMode` resolves per caller: `wait` on a terminal, `park` without one. A stored
 value that fails validation (e.g. a hand-edited `.docket-meta.json`) prints an error to stderr

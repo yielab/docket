@@ -121,6 +121,7 @@ class AgentMeta(BaseModel):
     fetch_domains: Any = Field(None, alias="fetchDomains")
     fetch_grant: Any = Field(None, alias="fetchGrant")
     task_folder: Any = Field(None, alias="taskFolder")
+    memory: Any = None
 
     @staticmethod
     def coerce_paused(value: object) -> bool:

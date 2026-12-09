@@ -42,6 +42,7 @@ from docket.teams import memory as _pod_memory
 from docket.teams import pod as _pod
 from docket.teams import pod_settings as _pod_settings
 from docket.teams.agent_memory import MEMORY_FILE, REQUIRED_STARTUP_FILE
+from docket.teams.builtin_roles import without_memory_instruction
 from docket.teams.workspace import repo_view as _repo_view
 from docket.teams.workspace import skills as _skills
 
@@ -507,9 +508,10 @@ def _pod_memory_section(
 ) -> tuple[str, PromptSectionReport | None]:
     """This agent's pod's accepted memory entries, fitted to the room left after every section
     above and to ``POD_MEMORY_RENDER_MAX_BYTES``; an entry whose path is gone under the first
-    root is left out. ``""`` and no report when the pod has nothing accepted to show."""
+    root is left out. ``""`` and no report when the pod has nothing accepted to show or its
+    ``memory`` setting is off."""
     project = _pod.pod_of(agent_id)
-    if project is None:
+    if project is None or _pod_settings.memory_is_off(project):
         return "", None
     root = project_roots[0] if project_roots else None
     whole = _pod_memory.render_entries(project, root, current_home().pod_memory_render_max_bytes)
@@ -559,6 +561,9 @@ def compose_agent_prompt(
     skills_raw = _skills_raw(agent_id, project_roots)
     workflow_text = _read_workspace_text(ws / REQUIRED_STARTUP_FILE)
     agents_raw = _agents_projection(_read_workspace_text(ws / AGENTS_FILE))
+    pod_name = _pod.pod_of(agent_id)
+    if pod_name is not None and _pod_settings.memory_is_off(pod_name):
+        agents_raw = without_memory_instruction(agents_raw)
     has_private_state = any((ws / name).is_file() for name in _RUNTIME_CONTEXT_FILES)
     has_prompt_material = bool(
         soul_text_raw.strip()

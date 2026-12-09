@@ -9,8 +9,10 @@ import pytest
 
 from docket.teams.builtin_roles import (
     BUILTIN_ARCHETYPES,
+    MEMORY_INSTRUCTION,
     STARTER_ARCHETYPES,
     method_for_workspace,
+    without_memory_instruction,
 )
 from docket.teams.role_schema import (
     render,
@@ -137,3 +139,21 @@ class TestTheMethodBlockFollowsTheWorkspaceKind:
 
         assert method_for_workspace(rendered, workdir=False) == rendered
         assert "a repository map" in rendered
+
+
+@pytest.mark.parametrize("workdir", [False, True])
+def test_the_memory_instruction_is_dropped_whole_from_either_method_block(workdir: bool) -> None:
+    for archetype in BUILTIN_ARCHETYPES.values():
+        rendered = method_for_workspace(archetype.agents_template, workdir=workdir)
+        if MEMORY_INSTRUCTION not in rendered:
+            continue
+        trimmed = without_memory_instruction(rendered)
+        assert "## Memory" not in trimmed
+        assert trimmed.count("\n") == rendered.count("\n") - MEMORY_INSTRUCTION.count("\n")
+        assert "- Find " in trimmed and "## Red Lines" in trimmed
+        return
+    pytest.fail("no built-in archetype carries the memory instruction")
+
+
+def test_text_without_the_instruction_is_unchanged() -> None:
+    assert without_memory_instruction("## Method\n- Do it.\n") == "## Method\n- Do it.\n"

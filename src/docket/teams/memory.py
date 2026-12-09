@@ -26,6 +26,7 @@ from docket.kernel.ports import git as _git
 from docket.kernel.text import one_line
 from docket.observability import trace as _trace
 from docket.platform import read_json, read_modify_write
+from docket.teams import pod_settings as _pod_settings
 from docket.teams.memory_decide import HopLike, TaskLike, _decide, _task_facts, _TaskFacts
 from docket.teams.memory_parse import KINDS, _safe_path, parse_memory_section
 
@@ -158,8 +159,11 @@ def record_task_memory(
 ) -> list[MemoryEntry]:
     """Decide and store the memory section of every ok hop of a finished task; returns the entries
     added or replaced. *root* is the repository holding the task's commit (default: the pod's
-    codebase). A failure is audited, never raised: memory must not unwind a finalized task."""
+    codebase). A failure is audited, never raised: memory must not unwind a finalized task. A pod
+    whose ``memory`` setting is off records nothing: the section is ignored."""
     try:
+        if _pod_settings.memory_is_off(project):
+            return []
         return _record_task_memory(project, task_id, result, root)
     except Exception as exc:
         audit_log("pod.memory.error", f"{project} task={task_id} {type(exc).__name__}")

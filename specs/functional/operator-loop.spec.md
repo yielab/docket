@@ -1,6 +1,6 @@
 # Operator Loop Specification
 
-**Version**: 3.8.0
+**Version**: 3.9.0
 **Status**: Implemented. Every requirement area below is on the live path: the inbox, the
 outbound channels, resolve and answers, the interruption forecast, pre-grants and consultations.
 **Last Updated**: 2026-12-09
@@ -234,6 +234,23 @@ caller's current time and cursor as data and performs no writes and no clock rea
     <pod> --reason "<why>"`; `--json` MUST add it to `needsYou` as `{kind: "memory", pod, id,
     entryKind, subject, note, reason, task, state: "needs_memory_approval", command}`. It does
     not move `InboxView.next` and does not advance the cursor.
+12. **Pod memory off.** The pod setting `memory` (`on`, the default, or `off`; valid on a pod of
+    any kind, set with `docket pod set memory off`, read from the Lead like its siblings) MUST,
+    with `off`, have three effects and no more. (a) `record_task_memory` MUST store nothing for
+    the pod: a `## Memory` section in a reply is ignored, not an error, and traces nothing as
+    refused. (b) `compose_agent_prompt` MUST compose no pod-memory section for any member of the
+    pod, whatever entries are stored; the entries stay stored, `docket pod memory list`,
+    `approve`, `refuse` and `revert` keep working on them, and with the setting back at `on` the
+    next prompt carries the accepted ones again. (c) `compose_agent_prompt` MUST drop from the
+    member's `AGENTS.md` exactly the built-in instruction line (`MEMORY_INSTRUCTION` in
+    `teams/builtin_roles.py`: "To leave a note for later tasks, end your reply with `## Memory`
+    ..."), wherever that exact text appears, including a pod's own copy of the built-in `## Method`
+    block; any other prose about memory a pod's own role files carry is not scrubbed. The stored
+    `AGENTS.md` file is not rewritten. With `on` the composed prompt is byte-identical to one
+    composed before the setting existed. `docket pod memory list` on a pod with memory off MUST
+    print one line saying memory is off for the pod (with `--json` it still lists the stored
+    entries). A member's `MEMORY.md` is the operator's file, not a record of what tasks learned,
+    and is not affected.
 
 ### 6. Notifications
 
