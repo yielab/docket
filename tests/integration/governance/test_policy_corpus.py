@@ -129,3 +129,104 @@ def test_the_false_positives_are_not_rows_and_the_rows_are_not_false_positives()
 
     assert known
     assert not known & {_row_id(r) for r in _ROWS}
+
+
+_ARGS_DOC: dict[str, Any] = {
+    "kind": "policy",
+    "name": "discount-cap",
+    "appliesTo": ["*"],
+    "when": {"tool": "set_discount", "args": {"porcentaje": {"gt": 10}}},
+    "then": "block",
+    "message": "a discount above 10 is not allowed",
+}
+
+
+@pytest.fixture
+def bare_home(tmp_path: Path) -> Any:
+    with use_home(Home(tmp_path / ".docket")):
+        yield tmp_path
+
+
+def _decide(args: dict[str, Any], tool: str = "set_discount") -> _policy.PolicyHit:
+    call = _policy.ToolCallFacts(tool, args, lambda: "")
+    return _policy.policy_eval_detail("implementer", "pre_tool_call", "", call=call)
+
+
+def _install_args_policy(doc: dict[str, Any]) -> None:
+    folder = _policy.current_home().policies_dir
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "discount-cap.yaml").write_text(yaml.safe_dump(doc), encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("args", "action"),
+    [
+        ({"porcentaje": 15}, "block"),
+        ({"porcentaje": 5}, "allow"),
+        ({"porcentaje": 10}, "allow"),
+        ({"porcentaje": "quince"}, "block"),
+        ({"porcentaje": True}, "block"),
+        ({"porcentaje": None}, "block"),
+        ({}, "allow"),
+    ],
+    ids=["over", "under", "equal", "string", "bool", "null", "absent"],
+)
+def test_a_file_policy_compares_a_call_argument(
+    bare_home: Path, args: dict[str, Any], action: str
+) -> None:
+    _install_args_policy(_ARGS_DOC)
+
+    hit = _decide(args)
+
+    assert hit.action == action
+    assert hit.policy_id == ("discount-cap" if action == "block" else "")
+
+
+def test_a_value_that_is_not_a_number_blocks_even_under_a_warn_rule(bare_home: Path) -> None:
+    _install_args_policy({**_ARGS_DOC, "then": "warn"})
+
+    broken = _decide({"porcentaje": "quince"})
+
+    assert (_decide({"porcentaje": 15}).action, broken.action) == ("warn", "block")
+    assert "porcentaje" in broken.message and "gt" in broken.message
+    assert broken.policy_id == "discount-cap"
+
+
+def test_a_nested_path_behaves_like_a_top_level_one(bare_home: Path) -> None:
+    doc = {**_ARGS_DOC, "when": {"tool": "set_discount", "args": {"body.porcentaje": {"gt": 10}}}}
+    _install_args_policy(doc)
+
+    actions = [
+        _decide({"body": {"porcentaje": 15}}).action,
+        _decide({"body": {"porcentaje": 5}}).action,
+        _decide({"body": {"porcentaje": "quince"}}).action,
+        _decide({"body": {}}).action,
+        _decide({"body": "text"}).action,
+        _decide({}).action,
+    ]
+
+    assert actions == ["block", "allow", "block", "allow", "allow", "allow"]
+
+
+def test_an_unknown_operator_makes_the_file_fail_closed(bare_home: Path) -> None:
+    doc = {**_ARGS_DOC, "when": {"tool": "set_discount", "args": {"porcentaje": {"near": 10}}}}
+    _install_args_policy(doc)
+
+    hit = _decide({"porcentaje": 1})
+
+    assert hit.action == "block"
+    assert "porcentaje" in hit.message and "near" in hit.message
+
+
+def test_the_same_document_as_a_task_restriction_blocks_only_that_task(bare_home: Path) -> None:
+    restriction = _policy.task_policy_document(_ARGS_DOC)
+
+    with _policy.task_policies([restriction]):
+        restricted = _decide({"porcentaje": 15})
+        within = _decide({"porcentaje": 5})
+        broken = _decide({"porcentaje": "quince"})
+    other_task = _decide({"porcentaje": 15})
+
+    assert (restricted.action, restricted.policy_id) == ("block", _policy.TASK_POLICY_ID)
+    assert (within.action, broken.action) == ("allow", "block")
+    assert other_task.action == "allow"

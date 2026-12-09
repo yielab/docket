@@ -226,6 +226,22 @@
           ],
           "default": null
         },
+        "args": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Args"
+        },
         "anyOf": {
           "anyOf": [
             {

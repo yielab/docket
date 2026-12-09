@@ -1,11 +1,11 @@
 # Security Gates Specification
 
-**Version**: 3.29.0
+**Version**: 3.30.0
 **Status**: Implemented. Every tool call a docket turn makes passes one gate (the command
 classifier plus `pre_tool_call` policies); approvals live in one store, each backed by an escalation answered over CLI, HTTP,
 MCP and Telegram. `docket init` turns the exec jail on where a backend is detected; it fails
 closed when on without a usable backend.
-**Last Updated**: 2026-11-30
+**Last Updated**: 2026-12-09
 
 ## Purpose
 
@@ -590,7 +590,7 @@ policy is refused. A policy can test structured facts of a tool call beside its 
    hook and role (requirement 7 of the policy engine) and the block names the refusal, so a
    canonical file left in `$POLICIES_DIR` fails closed with the short-form key to write.
 4. A policy **MAY** carry a structured `when` mapping instead of, or beside, `match`:
-   `{tool?, notTool?, path?, matches?, branch?, plugin?, anyOf?: [...]}`. Keys are implicit AND; `anyOf` is
+   `{tool?, notTool?, path?, matches?, branch?, command?, args?, plugin?, anyOf?: [...]}`. Keys are implicit AND; `anyOf` is
    OR over its items, itself AND'd with any sibling keys. `tool` **MUST** equal the call's tool
    name; `notTool` (a name or a list of names) **MUST** hold unless the call's tool is one of them,
    so it holds on the text-only hooks, where there is no call; `path` **MUST** be an `fnmatch` glob over whichever of the call's `path`, `file_path` or
@@ -613,8 +613,22 @@ policy is refused. A policy can test structured facts of a tool call beside its 
    readable `command`, and a command the lexer cannot read never match it (the classifier asks for
    the last). An unknown `command` key, an empty mapping, or a value that is not a non-empty
    string or list of non-empty strings **MUST** be rejected naming the key. `matches` stays the
-   predicate for text with no command structure (SQL inside another program's argument). The
-   validator **MUST** check `when` the way it checks `match`: a policy **MUST** carry a `match` or
+   predicate for text with no command structure (SQL inside another program's argument).
+   `args` is a mapping from an argument path to exactly one operator of `eq ne gt gte lt lte in`
+   (`args: {porcentaje: {gt: 10}}`): a path names a top-level argument of the call and a dot
+   reaches into a nested object (`body.porcentaje`); every key **MUST** hold, and it composes with
+   the other predicates and inside `anyOf` as they do. A path with no value on the call (absent
+   argument, a dot through a non-object) never matches, and neither does `args` when `call` is
+   `None`. `eq`, `ne` and `in` compare by value with no coercion (`"10"` is not `10`, a boolean is
+   not a number); `gt`, `gte`, `lt` and `lte` compare numbers. A numeric operator that meets a
+   present value that is not a number (a string, a boolean, a list, null) is a broken rule: the
+   call **MUST** be blocked whatever the policy's own action, with a reason naming the argument
+   path and the operator, attributed to the policy like any fail-closed block. The validator
+   **MUST** reject, naming the path and operator, an `args` that is not a non-empty mapping, a
+   value that is not a mapping of exactly one key, an operator outside the seven, an `in` whose
+   value is not a non-empty list, and a `gt`, `gte`, `lt` or `lte` whose value is not a number (a
+   boolean is not one). A task's `restrictions.policies` document carries `args` the same way and
+   blocks only that task. The validator **MUST** check `when` the way it checks `match`: a policy **MUST** carry a `match` or
    a `when` (a document with neither has nothing to fire on); an unknown `when` key **MUST** be
    rejected naming the predicates; a `notTool` that is not a non-empty string or a non-empty list of
    non-empty strings **MUST** be rejected naming `notTool`; an uncompilable `when.matches` **MUST** be rejected as an

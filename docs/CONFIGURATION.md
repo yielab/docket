@@ -649,7 +649,7 @@ message: curl needs approval
 |---|---|
 | `appliesTo` | Role names as dispatch sees them (`implementer`, `reviewer`, … or a custom role), or `"*"`. |
 | `on` | `input` (a task entering the queue; always evaluated as role `lead`), `toolCall` (tool name and arguments, the default), `output` (a hop's output). |
-| `when` | `tool`, `notTool` (a name or a list: holds unless the call is one of these tools), `path` (glob over a path/file argument), `matches` (regex over the rendered call, case-insensitive; for text with no structure, such as SQL; the shipped `block-destructive` policy gives it `notTool: [write, edit]`, since a file the agent writes moves no money and drops no table until something runs it), `branch` (glob over the worktree branch), `command` (a shell command read by invocation, below), `anyOf` (OR over a list of the above); sibling keys AND. |
+| `when` | `tool`, `notTool` (a name or a list: holds unless the call is one of these tools), `path` (glob over a path/file argument), `matches` (regex over the rendered call, case-insensitive; for text with no structure, such as SQL; the shipped `block-destructive` policy gives it `notTool: [write, edit]`, since a file the agent writes moves no money and drops no table until something runs it), `branch` (glob over the worktree branch), `command` (a shell command read by invocation, below), `args` (a call's arguments compared one by one, below), `anyOf` (OR over a list of the above); sibling keys AND. |
 | `then` | `allow`, `warn` (record only), `redact`, `ask` (require approval), `block` (deny). There is no `deny` action; use `block`. |
 | `limit` | In place of `when`: a send quota, `{kind: send, count: <n>, per: hour\|day}`, with `tool: <name>` or `service: <name>` in place of `kind` to cap one tool or one declared service. It applies to each pod under the policy's `appliesTo` and counts executions in the trailing hour or day (`quota.json`); a call over the count is blocked before it asks, and `docket status` shows `send 2/2 today`. |
 
@@ -669,6 +669,24 @@ when:
     args: [-f, --force, "+*"]          # any of these; -f also names -rf, a glob is a pattern
     # writes: ["*.env"]                # globs over redirect targets and what tee/cp/dd of=/sed -i write
 then: ask
+```
+
+`when.args` compares a call's arguments: each key is an argument path (a dot reaches into a nested
+object, `body.porcentaje`), each value exactly one operator of `eq ne gt gte lt lte in`. Every key
+must hold, it combines with the other predicates, and an argument the call does not carry never
+matches. `eq`, `ne` and `in` compare by value (`"10"` is not `10`); `gt gte lt lte` need a number,
+and a call whose argument is present but not a number (`"quince"`) is blocked as a broken rule. The
+same document works as a task's `restrictions.policies` entry:
+
+```yaml
+kind: policy
+name: discount-cap
+appliesTo: ["*"]
+when:
+  tool: set_discount
+  args:
+    porcentaje: {gt: 10}               # or body.porcentaje: {gt: 10}; in: [a, b]; ne: null
+then: block
 ```
 
 How policies combine and what they ignore:

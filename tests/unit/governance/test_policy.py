@@ -570,3 +570,143 @@ class TestTaskPolicies:
             ]
 
         assert actions == ["block", "block", "allow"]
+
+
+class TestWhenArgs:
+    """`when.args` maps an argument path to one comparison (security-gates "Policy format v1" 4)."""
+
+    @staticmethod
+    def _error(args: object) -> str:
+        doc = {
+            "kind": "policy",
+            "name": "cap",
+            "appliesTo": ["*"],
+            "when": {"tool": "pay", "args": args},
+            "then": "block",
+        }
+        try:
+            _policy.task_policy_document(doc)
+        except ValueError as exc:
+            return str(exc)
+        return ""
+
+    @pytest.mark.parametrize(
+        "args",
+        [
+            {"n": {"eq": "10"}},
+            {"n": {"ne": None}},
+            {"n": {"gt": 1}},
+            {"n": {"gte": 1.5}},
+            {"n": {"lt": 0}},
+            {"n": {"lte": 3}},
+            {"n": {"in": ["a", 2]}},
+            {"a.b": {"gt": 1}, "c": {"eq": True}},
+        ],
+    )
+    def test_a_well_formed_mapping_is_valid(self, args: object) -> None:
+        assert self._error(args) == ""
+
+    @pytest.mark.parametrize(
+        ("args", "named"),
+        [
+            ({}, "args"),
+            ([], "args"),
+            ({"n": 3}, "n"),
+            ({"n": {}}, "n"),
+            ({"n": {"gt": 1, "lt": 5}}, "n"),
+            ({"n": {"near": 1}}, "near"),
+            ({"n": {"in": []}}, "in"),
+            ({"n": {"in": 3}}, "in"),
+            ({"n": {"gt": "10"}}, "gt"),
+            ({"n": {"lte": True}}, "lte"),
+            ({"": {"gt": 1}}, "args"),
+        ],
+    )
+    def test_a_malformed_mapping_is_refused_naming_the_path_and_operator(
+        self, args: object, named: str
+    ) -> None:
+        err = self._error(args)
+
+        assert err and named in err
+
+    @pytest.mark.parametrize(
+        ("op", "value", "arg", "fires"),
+        [
+            ("eq", 10, 10, True),
+            ("eq", 10, "10", False),
+            ("eq", 1, True, False),
+            ("ne", "a", "b", True),
+            ("ne", "a", "a", False),
+            ("in", ["a", "b"], "b", True),
+            ("in", [10], "10", False),
+            ("gt", 10, 11, True),
+            ("gt", 10, 10, False),
+            ("gte", 10, 10, True),
+            ("lt", 10, 9.5, True),
+            ("lt", 10, 10, False),
+            ("lte", 10, 10, True),
+        ],
+    )
+    def test_each_operator_compares_by_value_without_coercion(
+        self, op: str, value: object, arg: object, fires: bool
+    ) -> None:
+        doc = _policy.task_policy_document(
+            {
+                "kind": "policy",
+                "name": "cap",
+                "appliesTo": ["*"],
+                "when": {"tool": "pay", "args": {"n": {op: value}}},
+                "then": "block",
+            }
+        )
+        call = _policy.ToolCallFacts("pay", {"n": arg}, lambda: "")
+
+        with _policy.task_policies([doc]):
+            hit = _policy.policy_eval_detail("lead", "pre_tool_call", "", call=call)
+
+        assert (hit.action == "block") is fires
+
+    def test_a_missing_argument_or_a_text_only_hook_never_matches(self) -> None:
+        doc = _policy.task_policy_document(
+            {
+                "kind": "policy",
+                "name": "cap",
+                "appliesTo": ["*"],
+                "on": "input",
+                "when": {"args": {"n": {"ne": 1}}},
+                "then": "block",
+            }
+        )
+
+        with _policy.task_policies([doc]):
+            hit = _policy.policy_eval_detail("lead", "pre_input", "text")
+
+        assert hit.action == "allow"
+
+    def test_args_composes_with_a_sibling_predicate_inside_any_of(self) -> None:
+        doc = _policy.task_policy_document(
+            {
+                "kind": "policy",
+                "name": "cap",
+                "appliesTo": ["*"],
+                "when": {
+                    "anyOf": [
+                        {"tool": "pay", "args": {"n": {"gt": 5}}},
+                        {"tool": "refund", "args": {"n": {"gt": 1}}},
+                    ]
+                },
+                "then": "block",
+            }
+        )
+
+        def action(tool: str, n: int) -> str:
+            call = _policy.ToolCallFacts(tool, {"n": n}, lambda: "")
+            with _policy.task_policies([doc]):
+                return _policy.policy_eval_detail("lead", "pre_tool_call", "", call=call).action
+
+        assert [action("pay", 6), action("pay", 2), action("refund", 2), action("other", 9)] == [
+            "block",
+            "allow",
+            "block",
+            "allow",
+        ]

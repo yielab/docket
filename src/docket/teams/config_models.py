@@ -83,6 +83,7 @@ class PolicyWhen(BaseModel):
     matches: str | None = None
     branch: str | None = None
     command: PolicyCommand | None = None
+    args: dict[str, dict[str, Any]] | None = None
     anyOf: list[PolicyWhen] | None = None
     plugin: str | None = None
     with_: dict[str, Any] | None = Field(None, alias="with")

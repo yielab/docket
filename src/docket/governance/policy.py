@@ -27,6 +27,7 @@ from typing import Any
 import docket.governance.plugin_api as _plugin_api
 import docket.kernel.templates as _templates
 from docket.governance import plugins as _plugins
+from docket.governance import policy_args as _args
 from docket.governance import policy_command as _command
 from docket.governance import quota as _quota
 from docket.kernel.errors import CanonicalFormRefused, InvalidInput
@@ -49,7 +50,7 @@ _THEN_TO_ACTION: dict[str, str] = {
     "redact": "redact",
 }
 _WHEN_PREDICATE_KEYS: frozenset[str] = frozenset(
-    {"tool", "notTool", "path", "matches", "branch", "plugin", "command"}
+    {"tool", "notTool", "path", "matches", "branch", "plugin", "command", "args"}
 )
 _WHEN_MODIFIER_KEYS: frozenset[str] = frozenset({"with"})  # meaningful only beside "plugin"
 _POLICY_GLOBS: tuple[str, ...] = ("*.json", "*.yaml", "*.yml")
@@ -91,13 +92,17 @@ def _validate_when(when: Any, label: str) -> str:
     if unknown:
         return (
             f"{label}: unknown predicate key(s) {sorted(unknown)} "
-            "(valid: tool, notTool, path, matches, branch, plugin, command)"
+            "(valid: tool, notTool, path, matches, branch, plugin, command, args)"
         )
     if "notTool" in when and not _not_tool_names(when["notTool"]):
         return f"{label}: when.notTool must be a tool name or a non-empty list of tool names"
     command = when.get("command")
     if command is not None:
         err = _command.validate_command(command, label)
+        if err:
+            return err
+    if "args" in when:
+        err = _args.validate_args(when["args"], label)
         if err:
             return err
     matches = when.get("matches")
@@ -433,9 +438,10 @@ def _path_arg(args: dict[str, Any]) -> str | None:
     return None
 
 
-class _PluginFailClosed(Exception):
-    """A ``when.plugin`` predicate could not be evaluated -- unknown name, import failure, a
-    raise, a non-bool return, or a budget overrun. Raised rather than returned so it wins
+class _FailClosed(Exception):
+    """A ``when`` predicate could not be evaluated -- a ``plugin`` with an unknown name, an import
+    failure, a raise, a non-bool return or a budget overrun, or an ``args`` numeric operator over
+    a value that is not a number. Raised rather than returned so it wins
     wherever it appears in a predicate tree, including inside ``anyOf``."""
 
     def __init__(self, message: str) -> None:
@@ -451,7 +457,7 @@ def _plugin_matches(
     role: str,
     project: str,
 ) -> bool:
-    """Evaluate a ``when.plugin`` predicate. Raises ``_PluginFailClosed`` for an unapplied name
+    """Evaluate a ``when.plugin`` predicate. Raises ``_FailClosed`` for an unapplied name
     or a plugin that fails; otherwise returns the plugin's own verdict."""
     name = str(when["plugin"])
     try:
@@ -460,7 +466,7 @@ def _plugin_matches(
         registry = {}
     pred = registry.get(name)
     if pred is None:
-        raise _PluginFailClosed(f"plugin '{name}' is not applied in scope global or pod:{project}")
+        raise _FailClosed(f"plugin '{name}' is not applied in scope global or pod:{project}")
     tool_call = _plugin_api.ToolCall(
         tool=call.tool if call is not None else "",
         args=dict(call.args) if call is not None else {},
@@ -474,7 +480,7 @@ def _plugin_matches(
     )
     verdict, reason = _plugins.evaluate(pred, tool_call, ctx, dict(when.get("with") or {}))
     if reason:
-        raise _PluginFailClosed(f"plugin '{name}': {reason}")
+        raise _FailClosed(f"plugin '{name}': {reason}")
     return verdict
 
 
@@ -488,7 +494,7 @@ def _predicate_matches(
 ) -> bool:
     """Evaluate one canonical ``when`` mapping: implicit AND across its keys, ``anyOf`` an OR
     over its items AND'd with any siblings. A failing ``plugin`` predicate raises
-    ``_PluginFailClosed`` instead of returning, so the caller fails the whole policy closed."""
+    ``_FailClosed`` instead of returning, so the caller fails the whole policy closed."""
     # A `tool`/`path`/`branch` predicate never matches with `call is None` (a text-only hook);
     # `matches` always can, since it only needs the rendered text every hook already has.
     if "tool" in when and (call is None or call.tool != when["tool"]):
@@ -509,6 +515,12 @@ def _predicate_matches(
         call is not None and _command.command_matches(when["command"], call.tool, call.args)
     ):
         return False
+    if "args" in when:
+        holds, broken = (False, "") if call is None else _args.args_match(when["args"], call.args)
+        if broken:
+            raise _FailClosed(f"when.args: {broken}")
+        if not holds:
+            return False
     if "plugin" in when and not _plugin_matches(when, call, text, get_branch, role, project):
         return False
     any_of = when.get("anyOf")
@@ -592,7 +604,7 @@ def policy_eval_detail(
         if isinstance(when, dict):
             try:
                 fires = _predicate_matches(when, call, text, get_branch, role, project)
-            except _PluginFailClosed as exc:
+            except _FailClosed as exc:
                 consider("block", str(p.get("id", "")), exc.message)
                 continue
         else:
