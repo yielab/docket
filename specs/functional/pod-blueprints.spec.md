@@ -1,8 +1,8 @@
 # Pod Blueprints Specification
 
-**Version**: 4.22.0
+**Version**: 4.23.0
 **Status**: Implemented
-**Last Updated**: 2026-11-29
+**Last Updated**: 2026-12-09
 
 ## Purpose
 
@@ -152,7 +152,9 @@ This specification does NOT cover:
    operator-supplied path (the current directory when none is given), never created by docket.
 2. A `workdir`-kind blueprint's location argument **MUST** be treated as the pod's **shared**
    working directory (one per pod, not per member: the same "one root shared by every member"
-   pattern as a codebase). When no location is given, docket **MUST** auto-provision one at
+   pattern as a codebase). Its tasks share it too, unless the pod sets `taskFolder: own`, which
+   gives each task a fresh empty folder under the home instead and leaves this one unreachable from
+   the task (`pod-dispatch.spec.md` "Task worktrees" requirement 9). When no location is given, docket **MUST** auto-provision one at
    `$DOCKET_HOME/workspaces/pods/<project>/workdir`, next to the pod's scratch directory. docket
    creates the directory when it is absent (`mkdir -p`) and sets its mode to `700`. `docket init`
    always supplies a location (the current directory when none is passed), so the auto-provisioned
@@ -790,7 +792,7 @@ The settable keys of `docket pod set` / `unset` are: `budgetTokens`, `maxReworkC
 `turnTimeoutS`, `verifyTimeoutS`, `approvalMode`, `approvalExpiryHours`, `inputExpiryHours`,
 `allowCommands`, `pipeline`, `projectInstructions`, `mcpServers`, `deniedTools`,
 `requireVerify`, `maxConsultationsPerTask`, `consultMode`, `network`, `profile`, `readOnly`, `prepare`,
-`protects`. The recorded keys, written only by `docket pod update`, are `configSource`,
+`protects`, `taskFolder`. The recorded keys, written only by `docket pod update`, are `configSource`,
 `configDigest` and `exporters`.
 
 ### Built-in blueprints

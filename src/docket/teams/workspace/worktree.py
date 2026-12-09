@@ -6,6 +6,7 @@ from docket.kernel import handoff as _handoff
 from docket.kernel.home import current_home
 from docket.kernel.ports import git as _git
 from docket.teams import fleet as _fleet
+from docket.teams import network_posture as _network_posture
 from docket.teams import pod as _pod
 from docket.teams import pod_settings as _pod_settings
 from docket.teams import task_worktrees as _task_worktrees
@@ -108,6 +109,31 @@ def _pin_hop_tree(
     return _git.git_snapshot_commit(cwd, message)
 
 
+def task_folder_refusal(project: str) -> str | None:
+    """Why ``taskFolder: own`` cannot run for *project*, ``None`` when it can: it keeps one task's
+    files from another's only under the jail, and with isolation off or no backend an allowlisted
+    interpreter reads any path (pod-dispatch.spec.md "Task worktrees" 9c)."""
+    if not _pod_settings.task_folder_is_own(project) or _network_posture.jail_enforces():
+        return None
+    return (
+        f"pod {project!r} sets taskFolder: own, which keeps a task's folder from other tasks only "
+        f"under the jail, and the jail is not running: isolation is off or no sandbox backend is "
+        f"usable ({_network_posture.isolation_fix()})"
+    )
+
+
+def claim_task_folder(
+    project: str, task_id: str
+) -> tuple[dict[str, Any] | None, tuple[str, str] | None]:
+    """``(worktree, refusal)`` for a claimed task of a pod that gives each task its own folder: the
+    empty folder's record (made when it is missing, so a retried task starts clean), or the
+    ``dispatch_refused`` refusal while the jail does not run and no folder is made."""
+    reason = task_folder_refusal(project)
+    if reason is not None:
+        return None, ("dispatch_refused", reason)
+    return _task_worktrees.provision_task_folder(project, task_id), None
+
+
 def ensure_task_worktree(
     project: str, task_id: str, base_ref: str, prepare: str | None
 ) -> tuple[dict[str, Any] | None, tuple[str, str] | None]:
@@ -120,6 +146,8 @@ def ensure_task_worktree(
             return None, ("base_ref", f"{folder}; baseRef {base_ref!r} {_CODEBASE_ONLY}")
         if prepare is not None and not _prepare.is_off(prepare):
             return None, ("prepare", f"{folder}; prepare {prepare!r} {_CODEBASE_ONLY}")
+        if _pod_settings.task_folder_is_own(project):
+            return claim_task_folder(project, task_id)
         return None, None
     implementer = _pod.member_id(project, "implementer")
     codebase = str(_fleet.meta_get(implementer, "codebase", "") or "")

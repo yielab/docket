@@ -379,6 +379,43 @@ class TestPodSettingsPrepare:
         assert pod_settings.PodSettings.load_for("shop").prepare == "make deps"
 
 
+class TestPodSettingsTaskFolder:
+    """`taskFolder` is `shared` or `own`, and `own` belongs to a pod that works in a folder."""
+
+    def test_defaults_to_shared(self) -> None:
+        _write_lead_meta("ops", {"workspaceKind": "workdir"})
+        assert pod_settings.PodSettings.load_for("ops").task_folder == "shared"
+        assert pod_settings.task_folder_is_own("ops") is False
+
+    def test_a_folder_pod_accepts_own_and_reads_it_back(self) -> None:
+        _write_lead_meta("ops", {"workspaceKind": "workdir"})
+        stored = pod_settings.PodSettings.coerce("taskFolder", " Own ", project="ops")
+        assert stored == "own"
+        _write_lead_meta("ops", {"workspaceKind": "workdir", "taskFolder": stored})
+        assert pod_settings.PodSettings.load_for("ops").task_folder == "own"
+        assert pod_settings.task_folder_is_own("ops") is True
+
+    def test_a_pod_with_a_codebase_refuses_own_and_accepts_shared(self) -> None:
+        _write_lead_meta("web")
+        with pytest.raises(
+            pod_settings.PodSettingsError,
+            match=r"^taskFolder: pod 'web' has a codebase; own applies only to a pod that works "
+            r"in a folder \(workspaceKind workdir\)$",
+        ):
+            pod_settings.PodSettings.coerce("taskFolder", "own", project="web")
+        assert pod_settings.PodSettings.coerce("taskFolder", "shared", project="web") == "shared"
+
+    @pytest.mark.parametrize("bad", ["", "yes", "per-task"])
+    def test_any_other_value_is_refused_naming_the_key(self, bad: str) -> None:
+        with pytest.raises(pod_settings.PodSettingsError, match="taskFolder"):
+            pod_settings.PodSettings.coerce("taskFolder", bad)
+
+    def test_a_malformed_stored_value_names_the_key(self) -> None:
+        _write_lead_meta("ops", {"workspaceKind": "workdir", "taskFolder": "sometimes"})
+        with pytest.raises(pod_settings.PodSettingsError, match="taskFolder"):
+            pod_settings.PodSettings.load_for("ops")
+
+
 class TestPodSettingsProtects:
     """`protects` is a comma-joined list of repository globs; it only ever adds to the defaults."""
 

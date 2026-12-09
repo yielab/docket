@@ -24,6 +24,7 @@ from docket.tasks.application.record import (
     UnitContext,
     UnitOutcome,
     claimed_worktree_dir,
+    task_folder,
     trace_locked,
 )
 from docket.tasks.application.repository import TaskRepository
@@ -34,7 +35,6 @@ from docket.teams import fleet as _fleet
 from docket.teams import model_selection as _models_policy
 from docket.teams import pod as _pod
 from docket.teams import pod_settings as _teams_pod_settings
-from docket.teams.models import WorkspaceKind
 from docket.teams.pod import pod_full_roster
 from docket.teams.settings import load_pod_settings
 
@@ -311,20 +311,13 @@ def _checked_commands(
     return [c for c in commands if c]
 
 
-def _folder_dir(project: str) -> str:
-    """The working folder of a ``workdir`` pod, ``""`` for a pod with a codebase."""
-    if _teams_pod_settings.workspace_kind(project) != WorkspaceKind.workdir:
-        return ""
-    return str(_fleet.meta_get(_pod.member_id(project, "lead"), "workDir", "") or "")
-
-
 def _record_protected_hashes(
     ctx: UnitContext, runtime_steps: tuple[_orch.PlannedNode, ...]
 ) -> None:
     """Before a folder pod's first hop, record the digest of each protected file in its folder on
     the task (pod-dispatch.spec.md "A change that edits its own check", 7). A task that has
     them, or any task of a pod with a codebase, is left as it is."""
-    folder = _folder_dir(ctx.project)
+    folder = task_folder(ctx.project, ctx.task)
     if not folder or ctx.task.protected_hashes is not None:
         return
     hashes = _protected.hash_protected(
@@ -344,7 +337,7 @@ def _changed_protected_paths(
     """The protected paths the finished task changed: in its worktree against the task branch's
     base, or in a folder pod's folder against the digests recorded at the start. ``[]`` for a
     task that ran in place."""
-    folder = _folder_dir(ctx.project)
+    folder = task_folder(ctx.project, ctx.task)
     if folder:
         recorded = ctx.task.protected_hashes
         if recorded is None:

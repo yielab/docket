@@ -11,6 +11,7 @@ from tests.support import pods as _support_pods
 from docket.kernel.home import current_home
 from docket.tasks.application.repository import TaskRepository
 from docket.tasks.domain import state as _state
+from docket.tasks.domain.parts import Worktree
 from docket.tasks.domain.task import HopResult, TaskRecord
 from docket.teams import agent_memory as _mem
 from docket.teams import settings as _settings
@@ -195,3 +196,59 @@ class TestClaimNext:
         before = path.read_bytes()
         assert repo.claim_next(resume=True) is None
         assert path.read_bytes() == before
+
+
+class TestTaskFolderRelease:
+    """A terminal task's own folder is removed in the write that ends it."""
+
+    @staticmethod
+    def _folder_task(repo: TaskRepository, name: str = "task-1") -> Path:
+        folder = current_home().workspace_dir("demo-lead") / "tasks" / name
+        folder.mkdir(parents=True)
+        (folder / "f.txt").write_text("x")
+        record = TaskRecord(
+            id=name,
+            description="a",
+            status=_state.Status.running,
+            worktree=Worktree(dir=str(folder), branch="", base_commit=""),
+        )
+        repo.add(record)
+        return folder
+
+    def test_ending_the_task_removes_the_folder_and_records_when(
+        self, repo: TaskRepository
+    ) -> None:
+        folder = self._folder_task(repo)
+        repo.update("task-1", lambda r: setattr(r, "status", _state.Status.done))
+        assert not folder.exists()
+        task = repo.get("task-1")
+        assert task is not None and task.worktree is not None and task.worktree.pruned_at
+
+    def test_a_task_that_is_not_terminal_keeps_it(self, repo: TaskRepository) -> None:
+        folder = self._folder_task(repo)
+        repo.update("task-1", lambda r: setattr(r, "status", _state.Status.waiting_input))
+        assert folder.is_dir()
+
+    def test_a_failed_task_resume_may_reclaim_keeps_it(self, repo: TaskRepository) -> None:
+        folder = self._folder_task(repo)
+
+        def _stale(r: TaskRecord) -> None:
+            r.status = _state.Status.failed
+            r.failure_kind = _state.FailureKind.stale_claim
+
+        repo.update("task-1", _stale)
+        assert folder.is_dir()
+
+    def test_a_git_worktree_is_left_to_prune(self, repo: TaskRepository) -> None:
+        folder = current_home().workspace_dir("demo-implementer") / "tasks" / "task-2"
+        folder.mkdir(parents=True)
+        repo.add(
+            TaskRecord(
+                id="task-2",
+                description="a",
+                status=_state.Status.running,
+                worktree=Worktree(dir=str(folder), branch="docket/demo/task-2", base_commit="abc"),
+            )
+        )
+        repo.update("task-2", lambda r: setattr(r, "status", _state.Status.done))
+        assert folder.is_dir()

@@ -51,7 +51,7 @@ from docket.teams import pod_settings as _pod_settings
 from docket.teams import records as _records
 from docket.teams import role_composer as _role_composer
 from docket.teams import services as _services
-from docket.teams.models import AgentMeta
+from docket.teams.models import AgentMeta, WorkspaceKind
 from docket.teams.roles import BUILTIN_TOOL_KINDS, load_registry
 from docket.teams.workspace import repo_view as _repo_view
 
@@ -287,16 +287,20 @@ def _approval_timeout(raw: str | None) -> int | None:
 
 
 def _validated_pipeline_worktree(agent_id: str, env: dict[str, str] | None) -> str:
-    """Accept a task root only when it is a directory under a same-pod Implementer's
-    ``tasks/`` worktree directory."""
+    """Accept a task root only when it is a directory under a same-pod Implementer's ``tasks/``
+    worktree directory, or, for a pod that works in a folder, under its Lead's ``tasks/`` directory
+    (a ``taskFolder: own`` task's folder)."""
     candidate = str((env or {}).get(PIPELINE_WORKTREE_ENV, "")).strip()
     project = _pod.pod_of(agent_id)
     if not candidate or project is None:
         return ""
     candidate_path = Path(candidate).resolve()
+    holder = (
+        "lead" if _pod_settings.workspace_kind(project) == WorkspaceKind.workdir else "implementer"
+    )
     for registered in _fleet.list_agents():
         parsed = _pod.parse_member_id(registered.id, project)
-        if parsed is None or parsed[0] != "implementer":
+        if parsed is None or parsed[0] != holder:
             continue
         tasks_dir = (current_home().projects_dir / registered.id / "tasks").resolve()
         if candidate_path.parent == tasks_dir and candidate_path.is_dir():

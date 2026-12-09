@@ -51,6 +51,7 @@ from docket.teams.apply import plan as _pod_apply
 from docket.teams.apply import recipes as _recipes
 from docket.teams.apply import review as _review
 from docket.teams.apply import write as _write
+from docket.teams.workspace import worktree as _worktree
 
 _HOOKS = ("pre_input", "pre_tool_call", "pre_output")
 
@@ -489,6 +490,14 @@ def _role_holding(project: str, tool: str) -> str:
     )
 
 
+def _refuse_unrunnable_task_folder(project: str) -> None:
+    """Exit 1 naming ``taskFolder: own`` when *project* sets it and the jail does not run: the pod
+    would refuse every task at claim for the same reason."""
+    reason = _worktree.task_folder_refusal(project) if project else None
+    if reason is not None:
+        _fail(reason, f"docket pod set taskFolder shared --pod {project}, or turn the jail on")
+
+
 def cmd_check(
     text: str | None = typer.Argument(None, help="The command, input or output text to judge"),
     role: str | None = typer.Option(
@@ -514,10 +523,12 @@ def cmd_check(
     required argument. Without --role it checks as the pod's first member that holds the tool and
     says which role that was. With --posture, no text or role: it prints the three powers the
     pod holds and warns when it holds all three.
+    A pod that sets `taskFolder: own` exits 1 while the jail does not run, naming why.
 
     Example: docket pod check "git push origin production" --role implementer"""
     if posture:
         project = _scope_pod(pod)
+        _refuse_unrunnable_task_folder(project)
         render_posture(project, _posture.powers(project))
         return
     if text is None:
@@ -525,6 +536,7 @@ def cmd_check(
     if hook not in _HOOKS:
         _fail(f"Unknown hook '{hook}'", f"Valid: {' '.join(_HOOKS)}", 2)
     project = _scope_pod(pod)
+    _refuse_unrunnable_task_folder(project)
     inferred = role is None
     if role is None:
         role = _role_holding(project, tool)

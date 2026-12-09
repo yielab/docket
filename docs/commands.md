@@ -623,7 +623,7 @@ Example: docket pod plan --pipeline review.yaml
 
 Would the pod's rules allow this? A dry run; no traces are written.
 
-The tool goes through the same gate function a live call does: the command classifier for an exec tool, the high-risk classes for any other tool that acts, an ask for a tool that acts outside the machine, and the policy hook for all. TEXT is the tool's first required argument. Without --role it checks as the pod's first member that holds the tool and says which role that was. With --posture, no text or role: it prints the three powers the pod holds and warns when it holds all three.
+The tool goes through the same gate function a live call does: the command classifier for an exec tool, the high-risk classes for any other tool that acts, an ask for a tool that acts outside the machine, and the policy hook for all. TEXT is the tool's first required argument. Without --role it checks as the pod's first member that holds the tool and says which role that was. With --posture, no text or role: it prints the three powers the pod holds and warns when it holds all three. A pod that sets `taskFolder: own` exits 1 while the jail does not run, naming why.
 
 Example: docket pod check "git push origin production" --role implementer
 

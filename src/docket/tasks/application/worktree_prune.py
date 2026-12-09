@@ -12,7 +12,13 @@ from docket.tasks.application.repository import TaskRepository
 from docket.tasks.domain import state as _state
 from docket.tasks.domain.task import TaskRecord
 from docket.teams import pod
-from docket.teams.task_worktrees import task_worktrees_dir, worktree_branch
+from docket.teams import pod_settings as _pod_settings
+from docket.teams.task_worktrees import (
+    remove_task_folder,
+    task_folders_dir,
+    task_worktrees_dir,
+    worktree_branch,
+)
 
 
 @dataclass(frozen=True)
@@ -43,12 +49,32 @@ def _worktree_owner(project: str, wt_dir: str) -> tuple[str, str] | None:
     return None
 
 
+def _prune_task_folder(project: str, task: TaskRecord, *, dry_run: bool) -> WorktreePruneEntry:
+    """Remove the own folder (``taskFolder: own``) of a finished task: no branch, no git, no
+    unsaved work to keep. The folder is removed only when it sits directly inside the Lead's
+    ``tasks/`` directory."""
+    wt_dir = task.worktree_dir
+    tasks_dir = task_folders_dir(project)
+    if Path(wt_dir).resolve().parent != tasks_dir.resolve():
+        return WorktreePruneEntry(
+            task.id, wt_dir, "kept", "task folder is not inside the pod Lead's tasks dir"
+        )
+    if dry_run:
+        return WorktreePruneEntry(task.id, wt_dir, "would-remove", "task folder")
+    if not remove_task_folder(tasks_dir, wt_dir):
+        return WorktreePruneEntry(task.id, wt_dir, "kept", "task folder could not be removed")
+    return WorktreePruneEntry(task.id, wt_dir, "removed", "task folder")
+
+
 def prune_task_worktree(
     project: str, task: TaskRecord, *, force: bool, dry_run: bool
 ) -> WorktreePruneEntry:
-    """Remove *task*'s worktree and, when merged, its branch: see ``prune_task_worktrees``."""
+    """Remove *task*'s worktree and, when merged, its branch: see ``prune_task_worktrees``. A task
+    folder of a ``taskFolder: own`` pod is not a git worktree and is removed as a plain folder."""
     task_id = task.id
     wt_dir = task.worktree_dir
+    if _pod_settings.is_task_folder(project, wt_dir):
+        return _prune_task_folder(project, task, dry_run=dry_run)
 
     def kept(reason: str) -> WorktreePruneEntry:
         return WorktreePruneEntry(task_id, wt_dir, "kept", reason)

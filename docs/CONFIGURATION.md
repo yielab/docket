@@ -99,7 +99,8 @@ noted.
         │   ├── MEMORY.md               durable project facts
         │   ├── WORKFLOW_AUTO.md        startup contract (versioned, regenerated)
         │   ├── TASK_LIST.json          Lead only, after the first `task add`: the pod's queue
-        │   └── tasks/<taskId>/         implementers in a git repo: one git worktree per task
+        │   └── tasks/<taskId>/         implementers in a git repo: one git worktree per task;
+        │                               the Lead of a `taskFolder: own` pod: an empty folder per task
         └── pods/<pod>/
             ├── .scratch/               first pod   the pod's isolated scratch directory
             ├── cache/                  first pod   the pod's own cache; its `artifacts/` holds the whole text of each tool result a turn cut
@@ -193,7 +194,7 @@ global) — the same three `docket pod show <member> --json` labels per value.
 | How does each *kind* of agent behave, and which tools is it structurally denied? | **Role archetype** | built-in \| global \| pod | built-ins + the operator's `config/roles/` + this pod's own `config/pods/<pod>/roles/` files | `docket pod roles [--pod <p>]`, `docket pod add <role>` |
 | What does *this* agent know about *this* project? | **Workspace instructions** | pod (per-agent) | `SOUL.md`, `AGENTS.md`, `MEMORY.md`; operator-owned `INSTRUCTIONS.md` (never regenerated); the codebase root's `AGENTS.md` by default, or the files `projectInstructions` names | edit `INSTRUCTIONS.md` directly; `docket pod set projectInstructions CONTRIBUTING.md` |
 | What is forbidden or human-gated, across everything? | **Policies + command classifier** | global \| pod | `~/.docket/config/policies/*.yaml|json` + this pod's own `config/pods/<pod>/policies/*.yaml|json` (+ fixed `SAFE_BINS`) | `docket pod policies [--pod <p>]` |
-| What budget, timeouts, approval posture, extra allowed commands, tool/MCP-server denials and verify gate bound this pod? | **Pod settings** | pod | the Lead's `.docket-meta.json` (`verify` on its member's) | `docket pod show`, `pod set`, `pod unset` (`budgetTokens`, `budgetWindow`, `maxReworkCycles`, `turnTimeoutS`, `verifyTimeoutS`, `approvalMode`, `approvalExpiryHours`, `inputExpiryHours`, `requireVerify`, `maxConsultationsPerTask`, `consultMode`, `network`, `profile`, `readOnly`, `prepare`, `protects`, `fetchDomains`, `allowCommands`, `pipeline`, `projectInstructions`, `mcpServers`, `deniedTools`); `pod set verify "<cmd>" --member <id>` |
+| What budget, timeouts, approval posture, extra allowed commands, tool/MCP-server denials and verify gate bound this pod? | **Pod settings** | pod | the Lead's `.docket-meta.json` (`verify` on its member's) | `docket pod show`, `pod set`, `pod unset` (`budgetTokens`, `budgetWindow`, `maxReworkCycles`, `turnTimeoutS`, `verifyTimeoutS`, `approvalMode`, `approvalExpiryHours`, `inputExpiryHours`, `requireVerify`, `maxConsultationsPerTask`, `consultMode`, `network`, `profile`, `readOnly`, `prepare`, `protects`, `fetchDomains`, `taskFolder`, `allowCommands`, `pipeline`, `projectInstructions`, `mcpServers`, `deniedTools`); `pod set verify "<cmd>" --member <id>` |
 
 Authored files resolve through four scopes, nearest first, and the first one that holds a name wins:
 the repository's `.docket/` (prompts and skills only, read from the task's base commit, never from
@@ -719,6 +720,16 @@ built around.
 unanswered request is denied: after `TOOL_APPROVAL_TIMEOUT` (120 s) when a live tool call waits
 in the turn, after `APPROVAL_TIMEOUT` (900 s) at a pipeline `approval:` step, and after the pod's
 `approvalExpiryHours` (default 24) once parked.
+
+**One folder per task.** A pod that works in a folder shares that folder between all its tasks. When
+consecutive tasks belong to different customers, `docket pod set taskFolder own` gives each task a fresh empty
+folder under the home instead (`workspaces/projects/<pod>-lead/tasks/<taskId>`). It is the root of every hop of
+the task and, under the jail, the only place its tools and commands can touch: the pod's shared folder and
+another task's folder are denied, not hidden. docket removes it when the task ends (`done`, `failed` or
+`cancelled`; a failed task `run --resume` can re-claim keeps it) and `docket task prune` removes one that
+survived a crash, so whatever the customer must keep leaves in the task's reply or a `send` tool. The
+setting needs the jail: with isolation off an allowlisted interpreter can read any path, so the claim
+refuses the task (`dispatch_refused`) and `docket pod check` exits 1, both naming `taskFolder: own`.
 
 **Network.** `fetch` refuses every host until you allow it, except for one shape of team. A pod that
 works in a folder (`workspaceKind: workdir`), under an enforced jail (isolation recorded on and a usable
@@ -1442,6 +1453,7 @@ its default, is in [`docket-meta.spec.md`](../specs/data/docket-meta.spec.md)):
 | `maxReworkCycles`, `turnTimeoutS`, `verifyTimeoutS` | pod dispatch, **Lead only** | `pod set` (§3.3) |
 | `approvalMode`, `approvalExpiryHours` | unattended posture for a gated call (`wait`/`park`/`refuse`); how long a parked approval stays open before it expires and denies, **Lead only** | `pod set approvalMode/approvalExpiryHours` (§3.15) |
 | `inputExpiryHours` | how long a parked *question* (`waiting_input`) stays open before it expires to `blocked`, **Lead only** — a separate knob from `approvalExpiryHours`, default 72 | `pod set inputExpiryHours` (§3.15) |
+| `taskFolder` | `shared` (default) or `own`, **Lead only**, on a pod that works in a folder: `own` gives each task a fresh empty folder under the home, its tools' only root and the jail's, removed when the task ends. Refused at claim and by `docket pod check` while the jail does not run | `pod set taskFolder` |
 | `portRangeStart`, `portRangeCount`, `scratchDir` | Implementer environment `DOCKET_PORT_BASE/COUNT`, `DOCKET_SCRATCH_DIR` | provisioning |
 | `sessionKey`, `projectKey` | the base session key; dispatch builds its own per-task session key | provisioning |
 | `templateVersion`, `kind`, `scope`, `stack`, `name`, `description`, `created` | informational. `stack` and `name` fill templates at provisioning | provisioning |

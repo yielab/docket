@@ -41,6 +41,19 @@ def workspace_kind(project: str) -> WorkspaceKind:
     return WorkspaceKind(raw or WorkspaceKind.codebase)
 
 
+def task_folder_is_own(project: str) -> bool:
+    """Whether *project* gives each task its own folder: its Lead's stored ``taskFolder`` is
+    ``own``. Not a validation: a malformed value reads as ``shared`` here and is refused where the
+    settings are loaded."""
+    return str(_fleet.meta_get(member_id(project, "lead"), "taskFolder", "")).strip() == "own"
+
+
+def is_task_folder(project: str, worktree_dir: str) -> bool:
+    """Whether *worktree_dir*, a task's recorded worktree directory, is the task's own folder: a
+    folder pod records one only for ``taskFolder: own``, every other worktree is a git checkout."""
+    return bool(project and worktree_dir) and workspace_kind(project) == WorkspaceKind.workdir
+
+
 def in_a_folder(project: str) -> str:
     """The clause every refusal of a ``workdir`` pod opens with."""
     return f"pod {project!r} works in a folder (workspaceKind {WorkspaceKind.workdir})"
@@ -118,6 +131,7 @@ _SETTING_FIELD_BY_ALIAS: dict[str, str] = {
     "prepare": "prepare",
     "protects": "protects",
     "fetchDomains": "fetch_domains",
+    "taskFolder": "task_folder",
 }
 
 # allowCommands validation: no path segment, no shell metacharacter -- this is
@@ -285,6 +299,12 @@ class PodSettings(BaseModel):
     # ``*.example.org`` (every subdomain, never the apex) or ``*`` (any host, only with the grant).
     fetch_domains: tuple[str, ...] = Field((), alias="fetchDomains")
 
+    # Whether a pod that works in a folder (``workdir``) shares that folder between its tasks
+    # ('shared', today's behavior) or gives each task a fresh empty one under the home ('own',
+    # teams/workspace/worktree.py's ``ensure_task_worktree``). 'own' needs the jail
+    # (``task_folder_refusal``) and a pod with no codebase (``coerce``).
+    task_folder: Literal["shared", "own"] = Field("shared", alias="taskFolder")
+
     # Declaration order the CLI's ``config`` subcommand, ``load_for`` and
     # ``coerce`` all iterate, instead of a second hardcoded key list.
     KEYS: ClassVar[tuple[str, ...]] = (
@@ -310,6 +330,7 @@ class PodSettings(BaseModel):
         "prepare",
         "protects",
         "fetchDomains",
+        "taskFolder",
     )
 
     # Recorded by `apply`, not operator-settable -- deliberately outside `KEYS` so every
@@ -544,6 +565,15 @@ class PodSettings(BaseModel):
             raise InvalidInput("must be 'park' or 'decide'")
         return name
 
+    @field_validator("task_folder", mode="before")
+    @classmethod
+    def _parse_task_folder(cls, value: Any) -> str:
+        """``shared`` or ``own``."""
+        name = str(value).strip().lower()
+        if name not in ("shared", "own"):
+            raise InvalidInput("must be 'shared' or 'own'")
+        return name
+
     @field_validator("exporters", "needs", mode="before")
     @classmethod
     def _parse_recorded_names(cls, value: Any) -> tuple[str, ...]:
@@ -614,6 +644,16 @@ class PodSettings(BaseModel):
             raise PodSettingsError(
                 f"prepare: {in_a_folder(project)}; a prepare command applies only to a pod "
                 "with a codebase"
+            )
+        if (
+            key == "taskFolder"
+            and settings.task_folder == "own"
+            and project
+            and workspace_kind(project) != WorkspaceKind.workdir
+        ):
+            raise PodSettingsError(
+                f"taskFolder: pod {project!r} has a codebase; own applies only to a pod that "
+                f"works in a folder (workspaceKind {WorkspaceKind.workdir})"
             )
         if (
             key == "profile"

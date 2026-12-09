@@ -257,6 +257,10 @@
       "fetchDomains": {
         "value": "docs.python.org",
         "source": "set"
+      },
+      "taskFolder": {
+        "value": "shared",
+        "source": "default"
       }
     },
     "approvalMode": {

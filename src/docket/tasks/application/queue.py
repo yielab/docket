@@ -38,9 +38,10 @@ from docket.teams import fleet as _fleet
 from docket.teams import isolation_posture as _isolation_posture
 from docket.teams import models as _models
 from docket.teams import pod as _pod
+from docket.teams import pod_settings as _pod_settings
 from docket.teams.settings import builtin_tool_names, load_pod_settings, pod_task_list_path
 from docket.teams.workspace import prepare as _prepare
-from docket.teams.workspace.worktree import ensure_task_worktree
+from docket.teams.workspace.worktree import claim_task_folder, ensure_task_worktree
 
 _M = TypeVar("_M", bound=BaseModel)
 
@@ -339,8 +340,8 @@ def prepare_claimed_task(project: str, task: TaskRecord) -> TaskResult | None:
     preparation"); the refusing ``TaskResult`` when the install fails, else ``None``."""
     worktree = task.worktree
     root = worktree.dir if worktree is not None else ""
-    if worktree is None or not root:
-        return None
+    if worktree is None or not root or not worktree.branch:
+        return None  # no worktree, or an own folder: nothing to install into
     try:
         pod_prepare = load_pod_settings(project).prepare
     except DispatchError as exc:
@@ -361,6 +362,18 @@ def prepare_claimed_task(project: str, task: TaskRecord) -> TaskResult | None:
         return refuse_claimed_task(project, task, "prepare", _prepare_reason(spec.command, outcome))
     _store_prepared(project, task, _prepare.record(spec, outcome))
     return None
+
+
+def _reclaim_task_folder(project: str, repo: TaskRepository, claim: Claim) -> Claim:
+    """*claim*, a task that already records its own folder (re-entered after a park, a resume or a
+    retry), with the folder made again when it is gone and the jail check made again."""
+    record = claim.record
+    stored, refusal = claim_task_folder(project, record.id)
+    worktree = record.worktree
+    if stored is not None and worktree is not None and worktree.pruned_at:
+        worktree.pruned_at = None
+        repo.update(record.id, lambda r: setattr(r.worktree, "pruned_at", None))
+    return replace(claim, refusal=refusal)
 
 
 def claim_next_task(
@@ -391,7 +404,9 @@ def claim_next_task(
         return None
     record = claim.record
     if record.worktree is not None:
-        return claim
+        if not _pod_settings.is_task_folder(project, record.worktree.dir):
+            return claim
+        return _reclaim_task_folder(project, repo, claim)
     stored, refusal = ensure_task_worktree(
         project, record.id, record.base_ref or "", record.prepare
     )

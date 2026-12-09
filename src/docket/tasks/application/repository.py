@@ -26,6 +26,7 @@ from docket.tasks.domain.task import HopResult, TaskRecord
 from docket.teams import agent_memory as _mem
 from docket.teams import pod as _pod
 from docket.teams.settings import pod_task_list_path
+from docket.teams.task_worktrees import TASK_WORKTREES_DIRNAME, remove_task_folder
 
 __all__ = ["Claim", "TaskRepository", "claimable"]
 
@@ -151,6 +152,8 @@ class TaskRepository:
         def _tracked(records: list[TaskRecord]) -> bool:
             nonlocal wrote
             wrote = fn(records)
+            if wrote:
+                self._release_task_folders(records)
             return wrote
 
         records = self._store.modify(_tracked)
@@ -158,6 +161,22 @@ class TaskRepository:
             _mem.sync_dispatch_tasks(
                 self._lead_workspace, [r.model_dump(by_alias=True, mode="json") for r in records]
             )
+
+    def _release_task_folders(self, records: Records) -> None:
+        """Remove the own folder of each terminal task (no ``--resume``-able failure) and stamp
+        ``prunedAt`` in the same write (pod-dispatch.spec.md "Task worktrees" 9d)."""
+        tasks_dir = self._lead_workspace / TASK_WORKTREES_DIRNAME
+        for record in records:
+            wt = record.worktree
+            if wt is None or not wt.dir or wt.branch or wt.pruned_at or not record.is_terminal:
+                continue
+            if (
+                record.status == _state.Status.failed
+                and record.failure_kind in _state.RESUMABLE_FAILURE_KINDS
+            ):
+                continue
+            if remove_task_folder(tasks_dir, wt.dir):
+                wt.pruned_at = _clock.iso()
 
     def list(self) -> Records:
         """Every task, oldest first."""

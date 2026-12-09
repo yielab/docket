@@ -382,10 +382,14 @@ def _fetch_sources(ctx: UnitContext, role: str, first_ts: str) -> list[_handoff.
     return [_handoff.HandoffSource(url=url, artifact=path) for url, path in urls.items()]
 
 
-def task_folder(project: str) -> str:
-    """The working folder of a ``workdir`` pod (its Lead's), ``""`` for a pod with a codebase."""
+def task_folder(project: str, task: TaskRecord) -> str:
+    """The folder *task* works in on a ``workdir`` pod: its own folder when the pod gives each task
+    one, else the pod's (its Lead's) shared working directory; ``""`` for a pod with a codebase."""
     if _pod_settings.workspace_kind(project) != WorkspaceKind.workdir:
         return ""
+    own = claimed_worktree_dir(task)
+    if own:
+        return own
     return str(_fleet.meta_get(_pod.member_id(project, "lead"), "workDir", "") or "")
 
 
@@ -471,7 +475,7 @@ def build_hop_result(
     # for the overwhelming majority that never emit one, `_handoff.parse_brief` failing
     # closed on anything else.
     brief = _handoff.parse_brief(hop_output) if hop_ok else None
-    folder = task_folder(ctx.project)
+    folder = task_folder(ctx.project, ctx.task)
     artifact = _handoff.HandoffArtifact(
         summary=(call.summary if call is not None else "") or hop_output,
         verdict=verdict,

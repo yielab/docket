@@ -654,7 +654,7 @@ wired agent's conversation current with the task it is working.
    `verifyTimeoutS`, `approvalMode`, `approvalExpiryHours`, `inputExpiryHours`, `allowCommands`,
    `pipeline`, `projectInstructions`, `mcpServers`, `deniedTools`, `requireVerify`,
    `maxConsultationsPerTask`, `consultMode`, `network`, `profile`, `readOnly`, `prepare`, `protects`,
-   `fetchDomains`, `budgetWindow`) **MUST** be
+   `fetchDomains`, `budgetWindow`, `taskFolder`) **MUST** be
    read through one typed, validated model (`PodSettings.load_for`), not independent ad hoc
    parsers. A missing or blank stored key resolves to that field's declared default (e.g. `None`,
    `1`, `None`, `None` for `budgetTokens`, `maxReworkCycles`, `turnTimeoutS`, `verifyTimeoutS`); a
@@ -1986,8 +1986,9 @@ counts to attribute usage to.
 4. When git is missing, the codebase is not a repo, or `worktree add` fails, the task **MUST** run in
    place and record `worktree = {dir: "", branch: "", baseCommit: "", fallbackReason}`, unless the
    task carries a `baseRef` (requirement 4a). An Implementer with no `codebase` records no worktree,
-   and neither does a `workdir`-kind pod, whose tasks all run in its working directory: the claim
-   reads the pod's workspace kind (its Lead's `workspaceKind`) before any member's `codebase`.
+   and neither does a `workdir`-kind pod, whose tasks all run in its working directory unless the
+   pod sets `taskFolder: own` (requirement 9): the claim reads the pod's workspace kind (its Lead's
+   `workspaceKind`) before any member's `codebase`.
    - 4a. A task with a `baseRef` **MUST** get its worktree created on the new task branch from that
      ref (`git worktree add -b <branch> <dir> <baseRef>`), record `worktree.baseRef` as given, and
      `baseCommit` is the new worktree's HEAD, the commit the ref resolved to. A ref that begins with
@@ -2044,6 +2045,37 @@ counts to attribute usage to.
      tree untouched; a tree equal to HEAD's yields HEAD itself.
    - A failure of either **MUST** leave `commit` `None` (never the unpinned HEAD), so a check step
      receives an empty `DOCKET_HEAD_COMMIT` and fails instead of comparing the base to itself.
+9. The pod setting `taskFolder` (`shared` | `own`, default `shared`, written by `docket pod set`/`unset`
+   and a `pod.yaml` `settings` entry) says whether a `workdir`-kind pod's tasks share its one working
+   directory. `docket pod set taskFolder own` on a pod with a codebase **MUST** be refused, with the
+   stored settings untouched. `shared` changes nothing above. For `own`:
+   - 9a. At claim, a task with no recorded worktree **MUST** get an empty directory
+     `<Lead workspace>/tasks/<taskId>` (mode `700`), recorded as `worktree = {dir, branch: "",
+     baseCommit: ""}` through a locked write of the queue. It is not a git worktree: no branch, git
+     dirs, `prepare`, `info/exclude` or commit. A `baseRef` or a `prepare` command still refuses the
+     claim first, as requirement 4a says for every `workdir` pod.
+   - 9b. Every hop of the task (the Lead's included), verify gate, `run:` step, `when` directory and
+     wait probe **MUST** resolve to that directory, and it **MUST** be the root of the hop's tools:
+     `dispatch_tool`'s containment root and, with the jail on, its only read-write root. The pod's
+     working directory and another task's folder are not among the roots: a built-in file tool
+     denies their paths and a jailed command cannot open them. The hop message's root line **MUST**
+     say that the folder is this task's own, empty when the task began, shared with no other task and
+     removed when the task ends. The protected-path digests and the `files_written` of a hop are
+     taken from it.
+   - 9c. `own` **MUST** be refused when the jail does not run (isolation off or no backend, the
+     `jail_enforces` answer), because with it off an allowlisted interpreter reads any path. A claim
+     of such a pod's task, new or re-entered, **MUST** settle the task `failed` through the
+     claim-time refusal (requirement 4b) with `failureKind: "dispatch_refused"` (resumable: it runs
+     once isolation is on) and a reason that names `taskFolder: own` and isolation, creating no
+     folder. `docket pod check` on such a pod **MUST** exit 1 with the same reason.
+   - 9d. When the task reaches a terminal status its directory **MUST** be removed and
+     `worktree.prunedAt` recorded in the same locked write of the queue, except a `failed` task
+     whose `failureKind` is resumable (requirement 7), which keeps it. A running or parked task
+     never loses its folder. A task re-claimed with no folder on disk (a retry) gets a new empty one
+     and `prunedAt` is cleared.
+   - 9e. `docket task prune` **MUST** remove the folder of a terminal task that still has one, with
+     no `--force`, and **MUST** first check that it resolves directly inside the Lead's `tasks/`
+     directory; `dry_run` changes nothing. No branch is involved.
 
 ### Task preparation (ADR 0029)
 

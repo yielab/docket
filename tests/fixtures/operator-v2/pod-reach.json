@@ -288,6 +288,10 @@
       "fetchDomains": {
         "value": "",
         "source": "default"
+      },
+      "taskFolder": {
+        "value": "shared",
+        "source": "default"
       }
     },
     "approvalMode": {

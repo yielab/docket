@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 from docket.kernel.home import current_home
 from docket.kernel.ports import git as _git
 from docket.kernel.ports import jail as _jail
+from docket.teams import pod as _pod
 
 # Per-task git worktrees live under this directory of the Implementer's workspace.
 TASK_WORKTREES_DIRNAME = "tasks"
@@ -31,6 +33,30 @@ def worktree_branch(project: str, task_id: str) -> str:
 def task_worktrees_dir(member_id: str) -> Path:
     """Where an Implementer's per-task worktrees live: ``<member workspace>/tasks``."""
     return current_home().projects_dir / member_id / TASK_WORKTREES_DIRNAME
+
+
+def task_folders_dir(project: str) -> Path:
+    """Where a ``taskFolder: own`` pod's per-task folders live: its Lead's ``tasks/`` directory."""
+    return task_worktrees_dir(_pod.member_id(project, "lead"))
+
+
+def provision_task_folder(project: str, task_id: str) -> dict[str, str]:
+    """Make the empty folder ``tasks/<task_id>`` (mode 700) of the Lead of *project* and return the
+    worktree record that names it: no branch and no base commit, because it is not a checkout."""
+    folder = task_folders_dir(project) / task_id
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    folder.chmod(0o700)
+    return {"dir": str(folder), "branch": "", "baseCommit": ""}
+
+
+def remove_task_folder(tasks_dir: Path, directory: str) -> bool:
+    """Delete the own folder *directory* of a task if it sits directly inside *tasks_dir*, and say
+    whether it is gone (a subdirectory the task made unreadable can keep it)."""
+    path = Path(directory)
+    if not directory or path.resolve().parent != tasks_dir.resolve():
+        return False
+    shutil.rmtree(path, ignore_errors=True)
+    return not path.exists()
 
 
 def provision_task_worktree(

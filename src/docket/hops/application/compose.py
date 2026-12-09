@@ -146,6 +146,23 @@ _WORKDIR_LINE = (
 )
 
 
+def _task_root(task: TaskRecord, role: str, project: str) -> str:
+    """The task's worktree as *role*'s hop is rooted in it, ``""`` for none: the Lead stays in the
+    pod's codebase or folder, unless the worktree is the task's own folder."""
+    worktree = claimed_worktree_dir(task)
+    if role == "lead" and not _pod_settings.is_task_folder(project, worktree):
+        return ""
+    return worktree
+
+
+#: The root line of a ``workdir``-kind pod that gives each task its own folder.
+_TASK_FOLDER_LINE = (
+    "Working directory: this task's own folder, empty when the task began (your tools start there; "
+    "give paths relative to it). It is shared with no other task and removed when the task ends, so "
+    "what must outlive the task goes in your reply."
+)
+
+
 def _where_block(task: TaskRecord, role: str, project: str, root: str) -> tuple[str, bool]:
     """The lines that say where the hop's tools start and what they reach (``_reach_block``), and
     whether the pod is ``workdir``-kind (every member of a pod shares its kind, which the Lead's
@@ -153,7 +170,10 @@ def _where_block(task: TaskRecord, role: str, project: str, root: str) -> tuple[
     if not root:
         return "", False
     workdir = bool(project) and _pod_settings.workspace_kind(project) == WorkspaceKind.workdir
-    line = _WORKDIR_LINE if workdir else _repo_map.WORKING_DIRECTORY_LINE
+    if workdir and _pod_settings.is_task_folder(project, claimed_worktree_dir(task)):
+        line = _TASK_FOLDER_LINE
+    else:
+        line = _WORKDIR_LINE if workdir else _repo_map.WORKING_DIRECTORY_LINE
     reach = _reach_block(task, role, project, root, workdir)
     return "\n".join(part for part in (line, reach) if part), workdir
 
@@ -414,7 +434,7 @@ def _hop_message(
     instruction text, or a custom role's own ``hopInstruction``/generated fallback, see
     role-archetypes.spec.md). *verify_cmd* is the Implementer's check; *model* the receiver."""
     desc = task.description.strip()
-    worktree = "" if role == "lead" else claimed_worktree_dir(task)
+    worktree = _task_root(task, role, project)
     root = _repo_map.resolve_root(worktree, project, role)
     root_line, workdir = _where_block(task, role, project, root)
     if role == "lead":
@@ -597,19 +617,17 @@ def _compose_hop(
         model=receiver,
     )
     message += consult_note(ctx.task, node.step_id) + _approval_note(ctx.task_id, role)
-    pipeline_worktree = ""
-    if role != "lead":
-        pipeline_worktree = claimed_worktree_dir(ctx.task)
-        if pipeline_worktree:
-            # The task block already names the checkout as the working directory.
-            checkout_note = ""
-            if role != "implementer" and isinstance(node.gate, _gates.VerdictGate):
-                checkout_note = (
-                    "\nYour final message must still end with the verdict marker as its LAST "
-                    "line, with nothing else on that line.\n"
-                )
-            message += checkout_note
-            composition.total_bytes += len(checkout_note.encode("utf-8"))
+    pipeline_worktree = _task_root(ctx.task, role, ctx.project)
+    if pipeline_worktree:
+        # The task block already names the checkout as the working directory.
+        checkout_note = ""
+        if role != "implementer" and isinstance(node.gate, _gates.VerdictGate):
+            checkout_note = (
+                "\nYour final message must still end with the verdict marker as its LAST "
+                "line, with nothing else on that line.\n"
+            )
+        message += checkout_note
+        composition.total_bytes += len(checkout_note.encode("utf-8"))
     trace_locked(
         ctx.project,
         ctx.session_id,

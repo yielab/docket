@@ -246,7 +246,7 @@ def _folder_sources(project: str, task: TaskRecord) -> tuple[list[SourceEvidence
     """``(sources, unreadCitations)`` of a folder task: every address a hop read once, first read
     first, and every ``http``/``https`` address in the files the hops wrote that no hop read, in
     first-found order. A code task has neither."""
-    folder = _record.task_folder(project)
+    folder = _record.task_folder(project, task)
     if not folder:
         return [], []
     stored: dict[str, bool] = {}
