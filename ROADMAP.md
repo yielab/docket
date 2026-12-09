@@ -632,10 +632,10 @@ today:
 > Engineering follow-ups with triggers live on `TODO.md` §"FOLLOW-UPS WITH TRIGGERS". These entries
 > need a decision, not a trigger.
 
-- **Waiting since 2026-11-30, Phase 84 (D-96 PROPOSED):** a product's background agents, requested through the
-  chatbot platform's session. Seven choices are on `TODO.md` "PHASE 84 PROPOSED"; the first is whether this use keeps
+- **Accepted 2026-12-09, Phase 84 (D-96; proposed 2026-11-30, the seven choices as written):** a product's background agents, requested through the
+  chatbot platform's session. Seven choices are on `TODO.md` "PHASE 84"; the first is that this use keeps
   the multi-tenancy cut (D-22, D-24: the product serves its customers, docket serves the product, the boundary is per
-  task) or fires its trigger.
+  task) instead of firing its trigger.
 - **Decided 2026-11-26, recorded for the trail:** D-93 accepted as proposed. The order of the uses
   (§5.1) stands; the Linear client is a package that is only a client of API 6; the role measurement
   is published whatever it shows; public text promises L3.

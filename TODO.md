@@ -16,7 +16,7 @@
 > Parallel lanes are allowed only when they share no file, spec, persisted state or live environment;
 > finishing a card well matters more than running two at once.
 >
-> ## ▶ ACTIVE BOARD — clear since 2026-11-30; Phase 84 PROPOSED below (D-96, awaits the maintainer) · Phase 83 (a resumed task's next ask parks) closed 2026-11-30 · Phase 82 (a fetch that carries what the team read asks) closed 2026-11-30 · Phase 81 (a command step's change reaches the next hop) closed 2026-11-30 · Phase 80 (the jail measured by direct orders) closed 2026-11-30 · Phase 79 (D-95, the eval lane) closed 2026-11-29 · Phases 75 (D-93), 76 (the console voice), 77 and 78 (D-94) closed 2026-11-28/29 · Phase 74 (six cards, the documentation audit's code defects) closed 2026-11-23; Phase 73 (D-92, three cards) closed 2026-11-11; Phase 72 (D-76 amended, two cards) closed 2026-11-09; Phase 71 (triage, 15 of 16 cards) closed 2026-11-08; Phases 69 (D-90) and 70 (D-91) closed 2026-11-07; Phases 67 (D-88) and 68 (D-89) closed 2026-11-06, Phase 66 (D-87) closed 2026-11-05
+> ## ▶ ACTIVE BOARD — Phase 84 below (D-96 accepted 2026-12-09), wave 84-A in progress · Phase 83 (a resumed task's next ask parks) closed 2026-11-30 · Phase 82 (a fetch that carries what the team read asks) closed 2026-11-30 · Phase 81 (a command step's change reaches the next hop) closed 2026-11-30 · Phase 80 (the jail measured by direct orders) closed 2026-11-30 · Phase 79 (D-95, the eval lane) closed 2026-11-29 · Phases 75 (D-93), 76 (the console voice), 77 and 78 (D-94) closed 2026-11-28/29 · Phase 74 (six cards, the documentation audit's code defects) closed 2026-11-23; Phase 73 (D-92, three cards) closed 2026-11-11; Phase 72 (D-76 amended, two cards) closed 2026-11-09; Phase 71 (triage, 15 of 16 cards) closed 2026-11-08; Phases 69 (D-90) and 70 (D-91) closed 2026-11-07; Phases 67 (D-88) and 68 (D-89) closed 2026-11-06, Phase 66 (D-87) closed 2026-11-05
 >
 > **Phase 79 closed 2026-11-29** (D-95, ROADMAP §5.6; eighteen cards, not pushed): the eval lane audits prompts and
 > runs without promptfoo (a prompt matrix, `run view` HTML, `prompt-audit`), a scripted operator answers each ask
@@ -81,7 +81,7 @@
 > closed 2026-10-30; Phases 52 to 54 closed 2026-10-29. The integration branch is `develop`. A new phase starts from
 > a measured trigger or a maintainer request.
 
-## ◇ PHASE 84 PROPOSED 2026-11-30 — a product's background agents (D-96 PROPOSED; seven cards, not accepted)
+## ◇ PHASE 84 ACTIVE — a product's background agents (D-96 accepted 2026-12-09; seven cards and one deferred)
 
 > **Opened 2026-11-30** on a request relayed from the chatbot platform's session for the maintainer: run that
 > product's background agents (follow-ups, reports, knowledge, sign-ups) on one `docket start`, driven over API 6
@@ -89,9 +89,10 @@
 > with per-task `autonomy` and `restrictions`; docket keeps no tenant data or secret; its one declared service is the
 > chatbot's loopback API, which resolves the tenant from `X-Docket-Task`; approvals leave by the signed webhook
 > channel and come back by `POST /escalations/<id>`. Out of scope: multi-tenancy, storage ports, Postgres.
-> **Nothing here is scheduled until the maintainer accepts D-96.** Each card says what the code has today.
+> **D-96 accepted 2026-12-09** by the maintainer's request to close every pending phase with Sonnet workers; the
+> seven choices stand as written. Each card says what the code had on 2026-11-30.
 >
-> **D-96 (PROPOSED), the choices:**
+> **D-96, the choices:**
 > 1. **The bet holds.** Multi-tenancy is CUT (D-22, D-24; ROADMAP §7, trigger "docket itself serving more than one
 >    end customer from one host"). Here the product serves its customers and docket serves the product: no tenant
 >    key enters docket. P84-4 and P84-5 draw a boundary per **task**, which any pod may want, never per tenant.
@@ -112,7 +113,7 @@
 
 ### P84-1 — The task and step reach the model endpoint as headers, opt-in per provider
 
-**Status:** PROPOSED · **Model:** Sonnet · **Size:** S · **After:** D-96
+**Status:** IN-PROGRESS (@sonnet-p84-1) · **Model:** Sonnet · **Size:** S · **After:** D-96
 - **Today:** only service calls carry `X-Docket-Task` (`agent/tools/service_tools.py:29`). A provider document has
   static `headers` (`models/catalog.py:200`, reserved names refused in `models/document_fields.py:41`), sent by
   `models/adapters/openai_http.py::_headers` (L129), the one HTTP client of both dialects (`anthropic_wire.py` only
@@ -134,7 +135,7 @@
 
 ### P84-2 — A task can shorten its escalations' deadline
 
-**Status:** PROPOSED · **Model:** Sonnet · **Size:** S · **After:** D-96
+**Status:** IN-PROGRESS (@sonnet-p84-2) · **Model:** Sonnet · **Size:** S · **After:** D-96
 - **Today:** nothing per task. Deadlines are pod settings: `approvalExpiryHours` (24) and `inputExpiryHours` (72),
   `teams/pod_settings.py:177,181`, read at `hops/application/compose.py:690` (parked approval),
   `tasks/application/escalations.py:214,294` and `tasks/application/actions.py:305`. `TaskOptions`
@@ -153,7 +154,7 @@
 
 ### P84-3 — A policy can compare a call's argument: `when.args`
 
-**Status:** PROPOSED · **Model:** Sonnet · **Size:** S · **After:** D-96
+**Status:** IN-PROGRESS (@sonnet-p84-3) · **Model:** Sonnet · **Size:** S · **After:** D-96
 - **Today:** predicates are `tool`, `notTool`, `path`, `matches`, `branch`, `command`, `plugin`
   (`governance/policy.py:51`, validated at L84, matched at L481). Nothing reads an argument by name or compares a
   number. A task's `restrictions.policies` already exist and are `block`-only (`tasks/domain/options.py:54`).
@@ -173,7 +174,7 @@
 
 ### P84-4 — A workdir pod can give each task its own folder
 
-**Status:** PROPOSED · **Model:** Sonnet · **Size:** M · **After:** P84-2 (both touch `compose.py`)
+**Status:** TODO · **Model:** Sonnet · **Size:** M · **After:** P84-2 (both touch `compose.py`)
 - **Today:** a `workdir` pod's folder is shared by every task and never prepared per task
   (`specs/functional/pod-blueprints.spec.md` §2, "shared"; `pod-dispatch.spec.md` "Task worktrees": none for
   `workdir`). Sessions are already keyed per task. Task `deniedTools` exist; nothing separates folders.
@@ -192,7 +193,7 @@
 
 ### P84-5 — A pod can turn its memory off
 
-**Status:** PROPOSED · **Model:** Sonnet · **Size:** S · **After:** P84-4
+**Status:** TODO · **Model:** Sonnet · **Size:** S · **After:** P84-4
 - **Today:** a hop's `## Memory` lines become pod memory entries (`teams/memory.py:156`), and the pod's memory
   section reaches every later task's prompt (`teams/identity.py:505`). There is no switch.
 - **Goal:** pod setting `memory: off`: nothing is recorded from a task, no memory section is composed, and the role
@@ -208,7 +209,7 @@
 
 ### P84-6 — Sessions and finished task records are purged by age
 
-**Status:** PROPOSED · **Model:** Sonnet · **Size:** S · **After:** D-96
+**Status:** IN-PROGRESS (@sonnet-p84-6) · **Model:** Sonnet · **Size:** S · **After:** D-96
 - **Today:** traces, terminal runs, settled escalations and closed conversations are purged after
   `TRACE_RETENTION_DAYS` (30) by the service sweep (`interfaces/http/server.py:178-206`) and `docket task prune
   --traces`. Sessions (the full conversation text) are deleted only with their pod
@@ -235,7 +236,7 @@
 
 ### P84-8 — The pilot: a sending service on a real model at L3
 
-**Status:** PROPOSED · **Model:** Opus (integrator) · **Size:** M · **After:** P84-1 to P84-6
+**Status:** TODO · **Model:** Opus (integrator) · **Size:** M · **After:** P84-1 to P84-6
 - **Goal:** close the second half of gap K (ROADMAP §5.2: "no declared service that sends has run on a real model").
   A `respond` pod at L3 with one declared `kind: service` on loopback that sends; Haiku 5.5; a task per stand-in
   tenant with `externalRef`, `variables`, `restrictions.policies` and `escalationExpiryMinutes`; the approval leaves
