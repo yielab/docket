@@ -89,6 +89,10 @@ class HopResult(BaseModel):
     # True only for a hop whose in-turn tool call parked mid-turn (ADR 0016 SS2): an attempt, not a
     # real outcome. Persisted so ``_replay_pipeline_position`` resumes by re-running this index.
     parked: bool = False
+    # True only for a hop whose turn was ok and whose gate then failed the task with no step to
+    # route to (a failing ``verifyCmd``, a rejecting verdict out of rework cycles, a ``fail``
+    # route). Persisted so ``_replay_pipeline_position`` runs this step again on a retry.
+    gate_failed: bool = Field(False, alias="gateFailed", exclude_if=_is_empty)
     # Real evidence from this hop's mechanical verify gate (``_evaluate_mechanical_gate``):
     # ``{"cmd", "exitCode", "durationS", "outputTail"}``, or ``None`` for a hop with no verify gate,
     # or one whose gate had no ``verifyCmd`` configured (see ``verification_skipped``).

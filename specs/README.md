@@ -107,7 +107,7 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 | Observability Export | 3.3.0 | Implemented and live |
 | Pipeline Format | 4.11.0 | Implemented |
 | Pod Blueprints | 4.22.0 | Implemented |
-| Pod Dispatch | 13.9.0 | Implemented |
+| Pod Dispatch | 13.10.0 | Implemented |
 | Role Archetypes | 5.16.0 | Implemented |
 | Security Gates | 3.30.0 | Implemented (gate always on; init turns isolation on where a backend is detected) |
 | Service Client | 1.5.1 | Implemented in part (the document, the tools, the call, the writes handling and the OpenAPI 3 or 2 import; not proven against a real service) |
@@ -117,7 +117,7 @@ This table mirrors each spec's own `**Version**`/`**Status**` header, which wins
 | Telegram Integration | 5.0.1 | Implemented |
 | Trace Store | 6.2.0 | Implemented and live |
 | Workspace Structure | 4.4.0 | Complete |
-| CLI Interface | 5.26.0 | Complete |
+| CLI Interface | 5.26.1 | Complete |
 | MCP Client | 3.3.1 | Implemented and wired to the live turn path |
 | Runtime Library | 3.0.0 | Implemented (artifact-tested; **not published to any index**) |
 | MCP Server | 3.0.1 | Implemented |

@@ -15,7 +15,7 @@ def main() -> None:
     obj = _bootstrap.build_app(current_home())
     # A command can write trace records outside any turn (an answer's settlement); export them.
     _driver.start_export()
-    app(obj=obj)
+    app(obj=obj, prog_name="docket")
 
 
 if __name__ == "__main__":

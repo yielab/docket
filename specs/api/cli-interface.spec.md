@@ -1,6 +1,6 @@
 # CLI Interface Contract Specification
 
-**Version**: 5.26.0
+**Version**: 5.26.1
 **Status**: Complete. Every command, verb and flag below is in the live command tree (`docket
 --help`, generated `docs/commands.md`).
 **Last Updated**: 2026-12-09
@@ -52,6 +52,8 @@ a wheel from the sdist nor install it.
 The `[project.scripts]` console-command object MUST be the same entry point that
 `python -m docket` runs (`docket.__main__:main`), which only invokes the Typer
 app, so an installed `docket` and `python -m docket` parse every argv identically.
+Every usage line names the program `docket`, however it was started: the installer's
+launcher runs `python -m docket`, and its help pages read `Usage: docket ...` too.
 There is no command alias table: a name that is not a registered command is Click's
 ordinary unknown-command usage error (`No such command`, exit 2).
 

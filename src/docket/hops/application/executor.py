@@ -178,10 +178,18 @@ def _run_group_node(
         else:
             for oc in child_outcomes:
                 if oc.kind == "failed":
+                    _mark_gate_failed(oc.hops)
                     merged.kind, merged.reason = "failed", oc.reason
                     merged.failure_kind = oc.failure_kind
                     break
     return merged
+
+
+def _mark_gate_failed(hops: list[HopResult]) -> None:
+    """Flag the hop whose gate failed its task: the turn was ok and the gate, or its ``fail``
+    route, ended the run, so a retry runs that step again (``replay_pipeline_position``)."""
+    if hops and hops[-1].ok and not hops[-1].parked:
+        hops[-1].gate_failed = True
 
 
 def resolve_pipeline_steps(
@@ -424,6 +432,8 @@ def _run_pipeline(
             result.reason = f"token budget reached after {answered} turns"
             break
         if outcome.kind == "failed":
+            if isinstance(node, _orch.PlannedUnit):
+                _mark_gate_failed(outcome.hops)
             result.status = "failed"
             result.reason = outcome.reason
             if outcome.failure_kind:
@@ -446,6 +456,7 @@ def _run_pipeline(
                 result.reason = reason
                 break
             if next_index < 0:
+                _mark_gate_failed(outcome.hops)
                 result.status = "failed"
                 result.reason = reason
                 result.failure_kind = _ROUTE_FAILURE_KINDS.get(

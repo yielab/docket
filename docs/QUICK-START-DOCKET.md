@@ -12,7 +12,8 @@ Paths, ids, hashes and token counts differ on your machine.
 > and breaking changes between versions. Verify results against your own install, and treat
 > every token count as docket's own measurement, not a provider's bill.
 
-**You need:** Python 3.11+, Git, Bash, and one model endpoint that supports tool calling: either
+**You need:** Python 3.11+ with its `venv` module (on Debian and Ubuntu:
+`sudo apt install python3-venv`), Git, Bash, curl, and one model endpoint that supports tool calling: either
 the OpenAI chat-completions format or Anthropic's Messages API (the built-in `anthropic`
 provider). Nothing to install for the sandbox: `docket init` turns isolation on when this machine
 has Landlock (Linux 5.13 or newer) or `sandbox-exec` (macOS). When it has neither, isolation
@@ -35,6 +36,9 @@ LM Studio, Ollama all work); a hosted provider is a one-line variant in step 2.
   exit code, a reviewer's verdict) or whether a tool call may run at all (your policies).
 - An **escalation** is a pause that waits on a person: an approval for a gated tool call, or a
   question an agent or a pipeline step asks you. `docket inbox` lists them.
+- A **memory convention** is a note about the repository that an agent proposes to keep for later
+  tasks. It waits in `docket inbox` until you approve or refuse it
+  (`docket pod memory approve <id>`).
 
 ---
 
@@ -58,6 +62,9 @@ curl -fsSL https://raw.githubusercontent.com/yielab/docket/v0.3.0-beta.1/install
 export PATH="$HOME/.local/bin:$PATH"
 docket --version
 ```
+
+`docket --version` prints the version as `0.3.0b1`: the same release, in Python's spelling. The installer
+reports the sandbox as off; that is before `docket init`, which turns it on in step 3.
 
 To upgrade, rerun the installer with the new version number in place of 0.3.0-beta.1. If the new
 install fails, the previous one keeps working.
@@ -107,11 +114,18 @@ result at a small share of the context window you gave with `--ctx`, so a small-
 needs nothing more. `DOCKET_TOOL_MAX_OUTPUT_CHARS` (default 30000 characters) only lowers that cap
 further.
 
-**Hosted provider instead?** Name it and give its key; the preset is applied for you:
+**Hosted provider instead?** Export its key under the name `docket setup` prints for it and name
+the provider; the preset is applied for you. A key typed as `--credential <key>` works too, and
+stays in your shell history:
 
 ```bash
-docket setup provider add openrouter --credential <key>   # or anthropic, openai, google, ai-gateway, ...
+export ANTHROPIC_API_KEY=...             # or OPENROUTER_API_KEY, OPENAI_API_KEY, ...
+docket setup provider add anthropic      # or openrouter, openai, google, ai-gateway, ...
 ```
+
+The preset gives each role a model: with `anthropic`, the Lead runs on claude-haiku-5-5 and the
+Implementer and the vetter on claude-sonnet-5-5. `docket setup model` shows the table and
+`docket setup model set <role> <provider/model>` pins one role.
 
 Fourteen providers ship as documents (`docket setup provider list`); `anthropic` speaks
 Anthropic's Messages API, the others the OpenAI chat-completions format. Mixed setups, gateways
@@ -128,6 +142,16 @@ default Lead + Implementer pod and binds a three-step pipeline with a verify gat
 ```bash
 cd ~/code/myapp
 docket init --recipe secure-build
+```
+
+No repository at hand? Make the one this page uses, a function with a bug and a test for it:
+
+```bash
+mkdir -p ~/code/myapp && cd ~/code/myapp && git init
+printf 'def add(a, b):\n    return a - b\n' > calc.py
+printf 'from calc import add\n\n\ndef test_add():\n    assert add(2, 3) == 5\n' > test_calc.py
+git config user.name "Your Name" && git config user.email you@example.com   # when git has no identity yet
+git add . && git commit -m "A calculator with a bug"
 ```
 
 ```text
@@ -185,6 +209,11 @@ letting it advance:
 docket pod set verify "python3 -m pytest -q" --member myapp-implementer
 docket pod plan                       # what would run, resolved against the real roster
 ```
+
+The verify command runs inside the jail, which has no network, so nothing can be installed
+during a task. Install what the command needs first (on Debian and Ubuntu:
+`sudo apt install python3-pytest`) and run it once by hand: here it must fail on the bug, not on
+a missing tool.
 
 ```text
 ok Set verify command for myapp-implementer: 'python3 -m pytest -q'
@@ -252,7 +281,9 @@ What happened, hop by hop:
    cannot touch the code.
 2. **Implementer** worked in the task's own git worktree on its own branch, made the change, and the
    verify command ran. A failing command ends the task as `failed` with a `verification_failed`
-   event; it never reaches the vetter.
+   event; it never reaches the vetter. `docket task retry <id>` puts a failed task back in the
+   queue: the step that failed runs again, with its verify command, and the steps before it are
+   kept.
 3. **security-vetter** reviewed the diff read-only and ended its reply with `APPROVE`.
    `REQUEST-CHANGES` would have sent the task back to the Implementer once, then failed it.
 

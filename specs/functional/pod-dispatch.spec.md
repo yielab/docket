@@ -1,10 +1,10 @@
 # Pod Dispatch Pipeline Specification
 
-**Version**: 13.9.0
+**Version**: 13.10.0
 **Status**: Implemented and live. `docket run` and the `docket start` sweep claim a pod's
 queued tasks and drive each through its pipeline, one real agent turn per hop, with locked claims,
 crash resume, gates, parked approvals and questions, task worktrees and per-hop evidence.
-**Last Updated**: 2026-11-30
+**Last Updated**: 2026-12-09
 
 ## Purpose
 
@@ -250,6 +250,13 @@ log naming the project, the task and the channel. `source` stays the origin clas
    decision (`nextStep`) keeps following that route. A step that runs again while its latest hop
    failed, and whose session already holds rounds, **MUST** receive the continuation message of
    "Retries and the failure-kind taxonomy" requirement 6 in place of its prompt.
+   A persisted hop whose turn was ok and whose gate then failed the task (a `verifyCmd` that exits
+   non-zero, a verdict that rejects with no rework cycle left, an external gate's failing label, a
+   required `verifyCmd` that is not set, a route to `fail`) is recorded with `gateFailed: true` and
+   **MUST** replay the same way: the position is that hop's own index, so `docket task retry` runs
+   the step and its gate again and never the step after it. The step's next hop is told why a
+   mechanical gate failed (the `GATE FAILED` section a backward route's target gets). A parallel
+   group with such a child runs again. `gateFailed` is absent from every other hop.
 
 ### Deterministic refusal inside a claimed task
 

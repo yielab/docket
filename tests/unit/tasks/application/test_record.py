@@ -114,6 +114,31 @@ class TestReplayPipelinePosition:
         )
         assert pos.pipeline_index == 2
 
+    def test_an_ok_hop_whose_gate_failed_the_task_runs_again(self) -> None:
+        rejected = _hop("reviewer", verdict="request-changes").model_copy(
+            update={"gate_failed": True}
+        )
+        pos = _record.replay_pipeline_position(
+            self._steps(), [_hop("lead"), _hop("implementer"), rejected]
+        )
+        assert pos.pipeline_index == 2
+        assert pos.rework_hop is None
+
+    def test_a_failed_verify_is_carried_to_the_step_that_runs_again(self) -> None:
+        unverified = _hop("implementer").model_copy(
+            update={"gate_failed": True, "verify": {"cmd": "make test", "exitCode": 1}}
+        )
+        pos = _record.replay_pipeline_position(self._steps(), [_hop("lead"), unverified])
+        assert pos.pipeline_index == 1
+        assert pos.rework_hop is unverified
+
+    def test_the_run_after_a_failed_gate_moves_on_once_it_passes(self) -> None:
+        unverified = _hop("implementer").model_copy(update={"gate_failed": True})
+        pos = _record.replay_pipeline_position(
+            self._steps(), [_hop("lead"), unverified, _hop("implementer")]
+        )
+        assert pos.pipeline_index == 2
+
 
 class TestBudgetOutcomeRaise:
     """A hop's ``budget.raise`` names what raises the limit that stopped it, task tokens included."""

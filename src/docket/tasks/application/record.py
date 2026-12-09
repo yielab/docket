@@ -54,9 +54,11 @@ def gate_did_not_pass(verify: dict[str, Any] | None) -> bool:
 
 
 def is_gate_failure_carryover(hop: HopResult | None) -> bool:
-    """Whether *hop* is a routed gate hop whose gate did not pass. A verdict rework hop never has
-    ``next_step``, and a backward ``pass`` route carries no failure."""
-    return hop is not None and hop.next_step is not None and gate_did_not_pass(hop.verify)
+    """Whether *hop* is a gate hop whose gate did not pass, routed or ending its task. A verdict
+    rework hop never has ``next_step``, and a backward ``pass`` route carries no failure."""
+    if hop is None or not gate_did_not_pass(hop.verify):
+        return False
+    return hop.next_step is not None or hop.gate_failed
 
 
 def hop_env(member_id: str, role: str) -> dict[str, str] | None:
@@ -91,7 +93,8 @@ class _ResumePosition:
 
 def _group_complete(node: _orch.PlannedGroup, prior: list[HopResult]) -> bool:
     """Whether every child of a parallel group has a persisted hop whose latest attempt
-    succeeded; a failed or parked child re-runs the whole group on resume."""
+    succeeded and passed its gate; a failed, parked or gate-failed child re-runs the whole group
+    on resume."""
     latest: dict[str, HopResult] = {}
     for hop in prior:
         latest[hop.step_id or hop.role] = hop
@@ -99,6 +102,7 @@ def _group_complete(node: _orch.PlannedGroup, prior: list[HopResult]) -> bool:
         (c.step_id or "") in latest
         and latest[c.step_id or ""].ok
         and not latest[c.step_id or ""].parked
+        and not latest[c.step_id or ""].gate_failed
         for c in node.children
     )
 
@@ -112,7 +116,7 @@ def replay_pipeline_position(
     limit this function's trailing loop implements). Matches a verdict gate's ``rework`` edge
     by step id, not a hardcoded role. A failed hop (not parked, no routing decision) replays to
     its own index with the rework state that led to it, so a retry or resume runs that step
-    again. A graded-failure ``failed`` task is never reclaimed for resume, only an operator's
+    again; so does an ok hop whose gate failed the task (``gate_failed``). A graded-failure ``failed`` task is never reclaimed for resume, only an operator's
     retry or one tagged with a RESUMABLE_FAILURE_KINDS reason."""
     id_to_index = {node.step_id: i for i, node in enumerate(runtime_steps)}
     pi = 0
@@ -140,6 +144,13 @@ def replay_pipeline_position(
         if not hop.ok and not hop.next_step:
             # A failed hop decided nothing: it reached no gate and consumed no cycle. The step
             # runs again from this index with the rework state that led to it.
+            pi = idx
+            continue
+        if hop.gate_failed:
+            # The turn was ok and its gate ended the task: the gate decided, so a retry runs this
+            # step and its gate again, told why a mechanical gate failed, never the step after.
+            if is_gate_failure_carryover(hop):
+                rework_hop = hop
             pi = idx
             continue
         if hop.next_step:

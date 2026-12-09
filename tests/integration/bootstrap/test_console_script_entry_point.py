@@ -47,6 +47,16 @@ def test_entry_point_runs_a_command(tmp_path: Path) -> None:
     assert "Show where a pod stands" in result.stdout
 
 
+def test_the_installer_launcher_names_the_program_docket(tmp_path: Path) -> None:
+    """install.sh's launcher runs ``python -m docket``; its usage line still says ``docket``."""
+    env = {**os.environ, "DOCKET_HOME": str(tmp_path / ".docket")}
+    result = subprocess.run(
+        [sys.executable, "-m", "docket", "task", "--help"], capture_output=True, text=True, env=env
+    )
+    assert "Usage: docket task" in result.stdout
+    assert "python -m docket" not in result.stdout
+
+
 @pytest.mark.parametrize(
     "args",
     [

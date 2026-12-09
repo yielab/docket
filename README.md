@@ -140,8 +140,8 @@ brew install docket-cli
 ```
 
 Or use the installer, which needs no `sudo` and is pinned to a release tag: the
-[quick start](docs/QUICK-START-DOCKET.md#1-install) has the command. You need Python 3.11+, Git,
-Bash and a model endpoint with function tools: the OpenAI chat-completions format, or Anthropic's
+[quick start](docs/QUICK-START-DOCKET.md#1-install) has the command. You need Python 3.11+ with
+its `venv` module (`python3-venv` on Debian and Ubuntu), Git, Bash, curl and a model endpoint with function tools: the OpenAI chat-completions format, or Anthropic's
 Messages API natively (docket marks the prompt cache there). Hosted providers (Anthropic, OpenAI,
 Google, OpenRouter, Vercel AI Gateway and others) and local servers (llama.cpp, vLLM, LM Studio,
 Ollama) both work.
@@ -153,7 +153,7 @@ docket setup                              # shows what is missing; asks for the 
 docket setup provider add local http://127.0.0.1:8081/v1 \
   --model local-model --ctx 32768 --max-tokens 4096
 
-cd ~/code/myapp
+cd ~/code/myapp                           # any git repository with one commit
 docket init                               # a Lead that plans + an Implementer that edits
 docket init --recipe secure-build         # or: that team plus a read-only security vetter
 
