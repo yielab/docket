@@ -19,6 +19,16 @@ import pytest
 SUBJECT = "docket.__main__"
 
 
+_FORCES_COLOUR = ("GITHUB_ACTIONS", "FORCE_COLOR", "PY_COLORS")
+
+
+def _child_env(tmp_path: Path) -> dict[str, str]:
+    """A child re-imports Typer, which forces a Rich terminal under these on a CI runner, so its
+    help would arrive in ANSI and no substring would match; conftest only fixes this process."""
+    env = {k: v for k, v in os.environ.items() if k not in _FORCES_COLOUR}
+    return {**env, "DOCKET_HOME": str(tmp_path / ".docket")}
+
+
 def _entry_point_target() -> str:
     eps = [
         ep for ep in importlib.metadata.entry_points(group="console_scripts") if ep.name == "docket"
@@ -33,7 +43,7 @@ def _run_entry_point(args: list[str], tmp_path: Path) -> subprocess.CompletedPro
         f"import sys; from {module_name} import {attr} as _entry; "
         f"sys.argv = ['docket', *{args!r}]; _entry()"
     )
-    env = {**os.environ, "DOCKET_HOME": str(tmp_path / ".docket")}
+    env = _child_env(tmp_path)
     return subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env)
 
 
@@ -49,7 +59,7 @@ def test_entry_point_runs_a_command(tmp_path: Path) -> None:
 
 def test_the_installer_launcher_names_the_program_docket(tmp_path: Path) -> None:
     """install.sh's launcher runs ``python -m docket``; its usage line still says ``docket``."""
-    env = {**os.environ, "DOCKET_HOME": str(tmp_path / ".docket")}
+    env = _child_env(tmp_path)
     result = subprocess.run(
         [sys.executable, "-m", "docket", "task", "--help"], capture_output=True, text=True, env=env
     )
@@ -78,7 +88,7 @@ def test_a_retired_command_name_is_an_unknown_command(args: list[str], tmp_path:
 
 
 def test_module_invocation_runs_the_app(tmp_path: Path) -> None:
-    env = {**os.environ, "DOCKET_HOME": str(tmp_path / ".docket")}
+    env = _child_env(tmp_path)
     result = subprocess.run(
         [sys.executable, "-m", "docket", "status", "--help"],
         capture_output=True,
